@@ -67,7 +67,7 @@ test('Laravel 0.2.1: rota önekleri, kapılar, kayıt modu, defter, roller, test
 test('API-only ve mobil: UI olmayan evre doğru adlandırılır', () => {
   const api = scan('api-only');
   assert.equal(api.lifecycle.phase, 'code-without-ui');
-  assert.equal(api.routes.web.length, 2);
+  assert.equal(api.routes.web.length, 3);
   const mob = scan('mobile-expo');
   assert.ok(mob.stack.frameworks.includes('Expo (mobile)'));
 });
