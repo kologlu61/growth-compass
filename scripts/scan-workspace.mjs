@@ -568,7 +568,7 @@ const primary = scan(ROOT, LANDING ? 'panel' : 'workspace');
 const landing = LANDING ? scan(LANDING, 'landing') : null;
 primary.quick_signals = quickSignals(primary);
 primary.skill_handoffs = matchSkills(primary.quick_signals);
-const liveSite = args.url ? await scanLiveSite(String(args.url), CLAIM_PATTERNS) : null;
+const liveSite = args.url ? await scanLiveSite(String(args.url), CLAIM_PATTERNS, { allowPrivate: Boolean(args['allow-private']) }) : null;
 const overrides = readOverrides(OUT);
 
 ensureSafeDir(OUT);

@@ -5,7 +5,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { parseOverrides } from '../scripts/lib/overrides.mjs';
-import { extractPage } from '../scripts/lib/live-site.mjs';
+import http from 'node:http';
+import { extractPage, isPrivateAddress, scanLiveSite } from '../scripts/lib/live-site.mjs';
 
 const SCAN = path.resolve('scripts/scan-workspace.mjs');
 const FIX = path.resolve('tests/fixtures');
@@ -73,4 +74,20 @@ test('canlı sayfa ayrıştırıcı: başlık, açıklama, h1, CTA, cümleler', 
   assert.equal(p.title, 'Acme'); assert.equal(p.description, 'Fast hosting');
   assert.ok(p.headings[0].includes('5 seconds')); assert.ok(p.ctas.includes('Start free'));
   assert.ok(p.sentences.some((s) => s.includes('2,000 agencies')));
+});
+
+test('canlı site: özel adres reddedilir, yönlendirme başka hosta izlenmez', async () => {
+  for (const ip of ['127.0.0.1', '10.1.2.3', '169.254.169.254', '192.168.1.1', '172.20.0.1', '::1', 'fd00::1', '::ffff:127.0.0.1']) assert.ok(isPrivateAddress(ip), ip);
+  for (const ip of ['8.8.8.8', '1.1.1.1', '2606:4700::1111']) assert.ok(!isPrivateAddress(ip), ip);
+  const blocked = await scanLiveSite('http://127.0.0.1:9/', []);
+  assert.match(blocked.pages[0].error, /özel\/yerel/);
+  const srv = http.createServer((req, res) => {
+    if (req.url === '/') { res.writeHead(302, { location: 'http://169.254.169.254/latest/meta-data/' }); return res.end(); }
+    res.writeHead(404); res.end();
+  });
+  await new Promise((r) => srv.listen(0, '127.0.0.1', r));
+  const port = srv.address().port;
+  const out = await scanLiveSite(`http://127.0.0.1:${port}/`, [], { allowPrivate: true });
+  srv.close();
+  assert.match(out.pages[0].error, /başka hosta yönlendirme izlenmedi/);
 });
