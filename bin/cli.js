@@ -9,6 +9,7 @@ import { readOverrides } from '../scripts/lib/overrides.mjs';
 import { quickCheck } from '../scripts/lib/quick-check.mjs';
 import { buildBrief } from '../scripts/lib/brief.mjs';
 import { readTelemetry } from '../scripts/lib/telemetry.mjs';
+import { readLedger, addCard, observe } from '../scripts/lib/ledger.mjs';
 
 const PKG_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SCAN = path.join(PKG_ROOT, 'scripts', 'scan-workspace.mjs');
@@ -193,6 +194,32 @@ switch (cmd) {
     console.log(`✓ live-telemetry.json geçerli · ${t.data.window.from}→${t.data.window.to} · kaynak ${t.data.sources.filter((s) => s.ok).length}/${t.data.sources.length} · hücre ${cells.length} · metrik ${cells.reduce((n, [, r]) => n + r.length, 0)}`);
     break;
   }
+  case 'ledger': {
+    // Gözlem kartları: sonuç nedensellik değil gözlemdir. Telemetri live-telemetry.json'dan (ajan yazar).
+    const sub = rest[0];
+    const led = readLedger(out);
+    if (led.errors.length) { for (const e of led.errors) console.log(`✗ ${e}`); process.exit(1); }
+    const tel = readTelemetry(out);
+    const save = () => safeWrite(out, 'impact-ledger.json', JSON.stringify({ version: '0.3', cards: led.cards }, null, 2) + '\n');
+    if (sub === 'add') {
+      const task = opt('task'); const hypothesis = opt('hypothesis'); const metric = opt('metric'); const w = /^(\d+)d$/.exec(opt('window', '14d'));
+      if (!task || !hypothesis || !metric || !w) { console.log('Kullanım: growth-compass ledger add --task T-003 --hypothesis "…" --metric signed_up --window 14d'); process.exit(1); }
+      const c = addCard(led.cards, { task, hypothesis, metric, windowDays: Number(w[1]), now: new Date(), telemetry: tel.data });
+      led.cards.push(c); save();
+      console.log(`${c.id} açıldı · ${metric} · gözlem ${c.observe_after} sonrası · baseline ${c.baseline ? `${c.baseline.value} (${c.baseline.source})` : 'yok'}`);
+    } else if (sub === 'observe') {
+      const thr = Number(opt('threshold', '0.05'));
+      const confounders = (from, to) => { const r = spawnSync('git', ['-C', root, 'log', `--since=${from}`, `--until=${to}`, '--format=%h'], { encoding: 'utf8' }); return r.status === 0 ? r.stdout.split('\n').filter(Boolean).length : 0; };
+      const ch = observe(led.cards, { now: new Date(), telemetry: tel.data, threshold: Number.isFinite(thr) ? thr : 0.05, confounders });
+      if (ch.length) save();
+      console.log(`${ch.length} kart gözlendi${tel.data ? '' : ' (live-telemetry.json yok/geçersiz: VERİ YETERSİZ)'}`);
+      for (const c of ch) { const o = c.observations.at(-1); console.log(`  ${c.id} ${c.metric}: ${o.result} · güven ${o.confidence} · aynı dönemde ${o.confounders} commit · ${o.note}`); }
+    } else if (sub === 'list') {
+      if (!led.cards.length) console.log('Kart yok. Başlat: growth-compass ledger add --task … --hypothesis … --metric … --window 14d');
+      for (const c of led.cards) { const o = c.observations.at(-1); console.log(`${c.id} [${c.status}] ${c.task} · ${c.metric} · baseline ${c.baseline ? c.baseline.value : 'yok'} · ${o ? `${o.result} (${o.confidence})` : `gözlem ${c.observe_after} sonrası`}`); }
+    } else { console.log('Kullanım: growth-compass ledger add|observe|list'); process.exit(1); }
+    break;
+  }
   default:
     console.log(`growth-compass — kod ↔ vitrin ↔ büyüme pusulası
 
@@ -207,6 +234,7 @@ Kullanım:
   npx growth-compass hooks                  # engellemeyen pre-push drift notu
   npx growth-compass rule                   # "yaşayan pusula" kural parçasını yazdır (CLAUDE.md/AGENTS.md için)
   npx growth-compass overrides              # truth-overrides.yaml doğrula
+  npx growth-compass ledger add --task T-3 --hypothesis "..." --metric signed_up --window 14d | observe | list
   npx growth-compass telemetry check        # live-telemetry.json doğrula (kaynak, pencere, kişisel veri yok)
 `);
 }

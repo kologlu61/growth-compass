@@ -33,3 +33,12 @@ Son taramadan beri değişen: rotalar, tablolar, bayraklar, plan limitleri, vitr
 ## E. Gözlem günlüğü (`impact-ledger.json`)
 
 Yayına alınan her değişiklik bir kart: `id, tarih, değişiklik, hipotez, baseline (varsa ölçüm), gözlem penceresi, sonuç, güven (düşük/orta/yüksek), örneklem`. **Öncesi/sonrası nedensellik değildir**; sonuç "gözlem" olarak yazılır. Geri alma önerisi insan kararıdır, otomatik değildir.
+
+Komutlar (kart dosyasını elle yazma):
+
+- `growth-compass ledger add --task T-003 --hypothesis "…" --metric signed_up --window 14d` → kart; baseline `live-telemetry.json`'dan (yoksa "baseline yok").
+- `growth-compass ledger observe [--threshold 0.05]` → penceresi dolan kartlara güncel değer. Sonuç: `GÖZLENDİ-ARTIŞ / GÖZLENDİ-DÜŞÜŞ / DEĞİŞİM YOK / VERİ YETERSİZ`. Güven: `düşük` (aynı dönemde >5 commit ya da baseline <30) / `orta`; `yüksek` verilmez.
+- `growth-compass ledger list`.
+
+Metrik adı `tracking-plan.json` olay adı ya da `live-telemetry.json` metriğidir. Rapora "X, Y'yi artırdı" yazma; "X sonrası Y'de artış gözlendi (güven: düşük, aynı dönemde 12 commit)" yaz.
+
