@@ -1,5 +1,7 @@
 # growth-compass 🧭
 
+**English** · [Türkçe](README.tr.md)
+
 **Your marketing site says one thing, your code does another, and you're not sure the feature you're building today is the one that matters.** growth-compass reads your codebase, finds what your product *really* does, collides it with your business model and your storefront's claims, and shows — with `file:line` evidence — where the weakest link in your growth chain is.
 
 It's a set of **agent skills** (Claude Code, Cursor, Codex, any agent that reads `SKILL.md`) plus a **zero-dependency Node.js scanner**. Your existing AI subscription does the thinking; no extra API key.
@@ -40,6 +42,10 @@ Options: `--landing ../marketing-site` (separate repo), `--url https://yoursite.
 6. **Tool-agnostic.** Plain Markdown + JSON outputs; works with any discipline (TDD, specs, Superpowers, OpenSpec…).
 7. **Optional live data.** Read-only MCPs (Search Console, analytics, payments, ads) fill the map's unknown cells; without them it still works.
 
+## Security
+
+The scanned repository is treated as untrusted. The scanner never reads secret values (only key names from `.env.example`) and never writes through symlinks: if the output folder or file is a link, it refuses.
+
 ## Layout
 
 ```
@@ -55,11 +61,9 @@ connectors/                     trusted-skills.json · mcp-telemetry.md
 docs/                           design notes
 ```
 
+Design rationale (Turkish): [`docs/00-konusma-analizi.md`](docs/00-konusma-analizi.md).
+
 ---
-
-## Türkçe özet
-
-growth-compass, tanıtım sitesi (vitrin) ile ürün kodu (panel) arasındaki boşluğu **kanıtla** bulur, iş modelini teşhis eder ve "şu an yaptığım iş büyüme haritasında nerede, en zayıf halka nerede?" sorusuna cevap verir. Skill metinleri şimdilik Türkçe; çıktılar kullanıcının dilinde. Tasarım gerekçesi: [`docs/00-konusma-analizi.md`](docs/00-konusma-analizi.md).
 
 ## License
 
