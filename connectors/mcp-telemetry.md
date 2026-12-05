@@ -10,6 +10,8 @@ Algılama: tarayıcı yalnız config dosyalarındaki sunucu **adlarını** gör�
 | 1 | Search Console · ürün analitiği (PostHog/Mixpanel/GA4) ya da salt-okunur DB · ödeme (Stripe/iyzico/LemonSqueezy) | Edinme (organik), Aktivasyon, Gelir |
 | 2 | + Google Ads · Meta Ads · anahtar kelime servisi (DataForSEO/Ahrefs/Semrush) | Ücretli edinme, mesaj eşleşmesi, gerçek arama hacmi |
 
+Servis tarifleri: [search-console.md](search-console.md) · [product-analytics.md](product-analytics.md) · [payments.md](payments.md) · [ads.md](ads.md). Şablon: `templates/live-telemetry.json`; doğrulama: `growth-compass telemetry check`.
+
 Çekilen veri `.growth-context/live-telemetry.json`'a özet olarak yazılır (kişisel veri yok, toplu sayılar). Her sayı kaynak + tarih aralığı taşır.
 
 ## Zaman sınırı ve hata kuralları (zorunlu)

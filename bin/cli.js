@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// growth-compass CLI — sıfır bağımlılık. Komutlar: scan | check | brief | install-skills | install-hooks | hooks | rule | overrides | help
+// growth-compass CLI — sıfır bağımlılık. Komutlar: scan | check | brief | telemetry | install-skills | install-hooks | hooks | rule | overrides | help
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -8,6 +8,7 @@ import { safeCopy, safeWrite, assertNoLinkInside, freshInstallDir } from '../scr
 import { readOverrides } from '../scripts/lib/overrides.mjs';
 import { quickCheck } from '../scripts/lib/quick-check.mjs';
 import { buildBrief } from '../scripts/lib/brief.mjs';
+import { readTelemetry } from '../scripts/lib/telemetry.mjs';
 
 const PKG_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SCAN = path.join(PKG_ROOT, 'scripts', 'scan-workspace.mjs');
@@ -182,6 +183,16 @@ switch (cmd) {
     for (const id of ov.expired) console.log(`  ⏰ ${id}`);
     process.exit(ov.errors.length ? 1 : 0);
   }
+  case 'telemetry': {
+    // live-telemetry.json doğrulayıcı (ajan MCP ile yazar; CLI ağ çağrısı yapmaz).
+    if (rest[0] !== 'check') { console.log('Kullanım: growth-compass telemetry check [--out .growth-context]'); process.exit(1); }
+    const t = readTelemetry(out);
+    if (!t.file && !t.errors.length) { console.log(`live-telemetry.json yok (${out}). Şablon: ${path.join(PKG_ROOT, 'templates', 'live-telemetry.json')}`); break; }
+    if (t.errors.length) { console.log(`✗ live-telemetry.json geçersiz (${t.errors.length}):`); for (const e of t.errors) console.log(`  - ${e}`); process.exit(1); }
+    const cells = Object.entries(t.data.cells);
+    console.log(`✓ live-telemetry.json geçerli · ${t.data.window.from}→${t.data.window.to} · kaynak ${t.data.sources.filter((s) => s.ok).length}/${t.data.sources.length} · hücre ${cells.length} · metrik ${cells.reduce((n, [, r]) => n + r.length, 0)}`);
+    break;
+  }
   default:
     console.log(`growth-compass — kod ↔ vitrin ↔ büyüme pusulası
 
@@ -196,6 +207,7 @@ Kullanım:
   npx growth-compass hooks                  # engellemeyen pre-push drift notu
   npx growth-compass rule                   # "yaşayan pusula" kural parçasını yazdır (CLAUDE.md/AGENTS.md için)
   npx growth-compass overrides              # truth-overrides.yaml doğrula
+  npx growth-compass telemetry check        # live-telemetry.json doğrula (kaynak, pencere, kişisel veri yok)
 `);
 }
 
