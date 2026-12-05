@@ -9,3 +9,4 @@ Route::middleware(['auth'])
             Route::get('/checkout', fn () => null);
         });
     });
+Route::post('/register', fn () => null);

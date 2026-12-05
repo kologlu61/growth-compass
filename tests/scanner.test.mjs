@@ -4,20 +4,10 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
+import { scan } from './helpers.mjs';
 import { parseOverrides } from '../scripts/lib/overrides.mjs';
 import http from 'node:http';
 import { extractPage, isPrivateAddress, scanLiveSite } from '../scripts/lib/live-site.mjs';
-
-const SCAN = path.resolve('scripts/scan-workspace.mjs');
-const FIX = path.resolve('tests/fixtures');
-
-function scan(name) {
-  // Fixture'ı geçici klasöre kopyala (git'siz, çıktı fixture'ı kirletmesin)
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), `gc-${name}-`));
-  fs.cpSync(path.join(FIX, name), dir, { recursive: true });
-  execFileSync(process.execPath, [SCAN, '--root', dir, '--quiet']);
-  return JSON.parse(fs.readFileSync(path.join(dir, '.growth-context', 'code-map.json'), 'utf8')).workspace;
-}
 
 test('Next.js SaaS: stack, evre, iddia adayları, i18n eşliği, plan limiti, sinyaller', () => {
   const w = scan('nextjs-saas');
@@ -42,7 +32,7 @@ test('Next.js SaaS: stack, evre, iddia adayları, i18n eşliği, plan limiti, si
 test('Laravel: rotalar, yalnız plans bloğunun sütunları, bayrak, gömülü iddia', () => {
   const w = scan('laravel-mini');
   assert.ok(w.stack.frameworks.includes('Laravel'));
-  assert.equal(w.routes.web.filter((r) => !r.path.startsWith('/app')).length, 2);
+  assert.equal(w.routes.web.filter((r) => !r.path.startsWith('/app')).length, 3, '/, /dashboard, POST /register');
   const cols = w.pricing.limit_enforcement.map((c) => c.column);
   assert.ok(cols.includes('max_sites') && cols.includes('team_member_limit'));
   assert.ok(!cols.includes('domain'), 'sites tablosunun sütunu plans sanılmamalı');
