@@ -1,0 +1,13 @@
+# .github/workflows/growth-compass.yml — PR'larda engellemeyen drift notu
+name: growth-compass
+on: pull_request
+permissions: { contents: read, pull-requests: write }
+jobs:
+  drift:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: kologlu61/growth-compass@main
+        with: { strict: "false", comment: "true" }

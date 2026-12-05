@@ -1,0 +1,11 @@
+# growth-compass — bilinçli istisnalar. Denetim ve `check` bu kararlara saygı duyar.
+# decision: keep-claim   → kodda yok/eksik ama sitede kalsın (ör. yakında yayında)
+#           hide-feature → kodda var ama sitede anılmasın (ör. beta, iç kullanım)
+#           accept-gap   → beklenen modül eksik, bilerek yapılmayacak (iş modeline uymuyor)
+#           defer        → şimdi değil, tarihte tekrar bak
+overrides:
+  - id: ornek-canli-sohbet
+    decision: defer
+    reason: "Destek ekibi kurulana dek boş sohbet güveni düşürür"
+    until: 2027-03-01
+    owner: ""
