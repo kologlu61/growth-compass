@@ -85,7 +85,11 @@ export function extractPage(html) {
   const ctas = [...body.matchAll(/<(a|button)[^>]*>([\s\S]*?)<\/\1>/gi)].map((m) => clean(m[2])).filter((s) => s && s.length <= 40);
   const ctaCounts = {};
   for (const c of ctas) ctaCounts[c] = (ctaCounts[c] || 0) + 1;
-  return { title, description, headings, sentences, ctas: Object.entries(ctaCounts).sort((a, b) => b[1] - a[1]).slice(0, 12).map(([k]) => k), words: text.split(' ').length };
+  // Mağaza bağlantıları ve hreflang: yalnız href/etiket değerleri (script içi metin sayılmaz)
+  const store_links = [...new Set([...body.matchAll(/href=["'](https?:\/\/(?:apps\.apple\.com|itunes\.apple\.com|play\.google\.com\/store)[^"']*)["']/gi)].map((m) => decode(m[1])))];
+  if (/<meta[^>]+name=["']apple-itunes-app["']/i.test(body)) store_links.push('meta:apple-itunes-app');
+  const hreflang = [...new Set([...body.matchAll(/<(?:link|a)\b[^>]*>/gi)].map((m) => m[0].match(/\bhreflang=["']([^"']+)["']/i)?.[1]).filter(Boolean))];
+  return { title, description, headings, sentences, store_links, hreflang, ctas: Object.entries(ctaCounts).sort((a, b) => b[1] - a[1]).slice(0, 12).map(([k]) => k), words: text.split(' ').length };
 }
 
 export async function scanLiveSite(startUrl, claimPatterns, { allowPrivate = false } = {}) {
@@ -107,7 +111,7 @@ export async function scanLiveSite(startUrl, claimPatterns, { allowPrivate = fal
     if (r.status !== 200) { pages.push({ url: u, status: r.status, error: r.error }); continue; }
     const p = extractPage(r.text);
     const claims = p.sentences.map((s) => ({ text: s, tags: claimPatterns.filter(([, re]) => re.test(s)).map(([t]) => t) })).filter((c) => c.tags.length).slice(0, 40);
-    pages.push({ url: u, status: r.status, title: p.title, description: p.description, headings: p.headings, ctas: p.ctas, words: p.words, claim_candidates: claims });
+    pages.push({ url: u, status: r.status, title: p.title, description: p.description, headings: p.headings, ctas: p.ctas, words: p.words, store_links: p.store_links, hreflang: p.hreflang, claim_candidates: claims });
   }
   return { start_url: base.href, host, sitemap_found: sm.status === 200, page_count: pages.length, pages };
 }

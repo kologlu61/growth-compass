@@ -8,6 +8,7 @@ import { scan } from './helpers.mjs';
 import { parseOverrides } from '../scripts/lib/overrides.mjs';
 import http from 'node:http';
 import { extractPage, isPrivateAddress, scanLiveSite } from '../scripts/lib/live-site.mjs';
+import { modeChecks, finalizeModeChecks } from '../scripts/lib/modes.mjs';
 
 test('Next.js SaaS: stack, evre, iddia adayları, i18n eşliği, plan limiti, sinyaller', () => {
   const w = scan('nextjs-saas');
@@ -105,4 +106,35 @@ test('canlı site: özel adres reddedilir, yönlendirme başka hosta izlenmez', 
   const out = await scanLiveSite(`http://127.0.0.1:${port}/`, [], { allowPrivate: true });
   srv.close();
   assert.match(out.pages[0].error, /başka hosta yönlendirme izlenmedi/);
+});
+
+test('extractPage: store_links ve hreflang', () => {
+  const html = '<html><head><meta name="apple-itunes-app" content="app-id=1"><link rel="alternate" hreflang="en" href="/en"><link hreflang="tr" rel="alternate" href="/tr"><link rel="alternate" href="/feed"></head><body><a href="https://play.google.com/store/apps/details?id=a.b">Get</a><a href="https://apps.apple.com/app/id1">iOS</a><a href="https://example.com/play.google.com/store">x</a><script>var u="hreflang=zz https://itunes.apple.com/a";</script></body></html>';
+  const p = extractPage(html);
+  assert.deepEqual(p.hreflang, ['en', 'tr']);
+  assert.ok(p.store_links.includes('https://play.google.com/store/apps/details?id=a.b'));
+  assert.ok(p.store_links.includes('https://apps.apple.com/app/id1'));
+  assert.ok(p.store_links.includes('meta:apple-itunes-app'));
+  assert.equal(p.store_links.length, 3, 'yol içinde geçen ya da script içindeki bağlantı sayılmaz');
+  const q = extractPage('<html><body><p>merhaba</p></body></html>');
+  assert.deepEqual(q.store_links, []); assert.deepEqual(q.hreflang, []);
+});
+
+test('canlı sayfadan store link ve hreflang', async () => {
+  const srv = http.createServer((req, res) => {
+    res.writeHead(200, { 'content-type': 'text/html' });
+    res.end('<html><head><title>T</title><link rel="alternate" hreflang="tr" href="/tr"></head><body><h1>Hello world page</h1><a href="https://apps.apple.com/app/id9">App Store</a></body></html>');
+  });
+  await new Promise((r) => srv.listen(0, '127.0.0.1', r));
+  const live = await scanLiveSite(`http://127.0.0.1:${srv.address().port}/`, [], { allowPrivate: true });
+  srv.close();
+  assert.deepEqual(live.pages[0].hreflang, ['tr']);
+  assert.deepEqual(live.pages[0].store_links, ['https://apps.apple.com/app/id9']);
+  const checks = modeChecks({ modes: ['mobile', 'i18n'], files: [], rd: () => null, routes: [], stack: { frameworks: [], languages: [] }, marketingFiles: [], hasStorefront: false, i18n: {} }).checks;
+  assert.equal(checks.mobile.find((c) => c.check === 'store_links').status, 'kontrol edilmedi');
+  assert.equal(checks.i18n.find((c) => c.check === 'hreflang').status, 'kontrol edilmedi');
+  const out = finalizeModeChecks(checks, { hints: [{ store_links: [], hreflang: [] }, { store_links: [], hreflang: [] }], liveSite: live, hasStorefront: false });
+  const s = out.mobile.find((c) => c.check === 'store_links'); const h = out.i18n.find((c) => c.check === 'hreflang');
+  assert.equal(s.status, 'var'); assert.ok(s.evidence[0].includes('apps.apple.com'));
+  assert.equal(h.status, 'var'); assert.ok(h.evidence[0].includes('tr'));
 });
