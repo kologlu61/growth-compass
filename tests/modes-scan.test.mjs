@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { execFileSync } from 'node:child_process';
+import { execFile } from 'node:child_process';
+import http from 'node:http';
+import { promisify } from 'node:util';
 import { scanDir } from './helpers.mjs';
 import { finalizeModeChecks } from '../scripts/lib/modes.mjs';
 
@@ -26,7 +28,8 @@ test('api-no-quickstart çıkar: README siz api-only', () => {
   const w = scanDir(copy('api-only', (d) => { rm(d, 'README.md'); put(d, 'docs/notes.md', '# Notes\n'); }));
   assert.equal(chk(w, 'api', 'quickstart').status, 'yok');
   const s = sig(w, 'api-no-quickstart');
-  assert.ok(s); assert.equal(s.severity, w.product_modes.modes.find((m) => m.mode === 'api').confidence === 'yüksek' ? 2 : 1);
+  assert.equal(w.product_modes.modes.find((m) => m.mode === 'api').confidence, 'yüksek');
+  assert.ok(s); assert.equal(s.severity, 2);
 });
 test('api-no-quickstart çıkmaz: api-only', () => {
   const w = scanDir(copy('api-only'));
@@ -102,7 +105,8 @@ test('orta güven önem 1 ve doğrula ile biter', () => {
 test('yüksek güven api-no-quickstart önem 2', () => {
   const w = scanDir(copy('api-only', (d) => { rm(d, 'README.md'); put(d, 'docs/notes.md', '# Notes\n'); }));
   const m = w.product_modes.modes.find((x) => x.mode === 'api');
-  if (m.confidence === 'yüksek') assert.equal(sig(w, 'api-no-quickstart').severity, 2);
+  assert.equal(m.confidence, 'yüksek');
+  assert.equal(sig(w, 'api-no-quickstart').severity, 2);
 });
 
 // ---- çıktı biçimi ----
@@ -166,14 +170,38 @@ test('tür yoksa özet bölümü yazmaz', () => {
 });
 
 // ---- --url / --landing ----
-test('quickstart --url ile kontrol edilmedi kalmaz', () => {
-  const checks = { api: [{ check: 'quickstart', status: 'kontrol edilmedi', evidence: [], reason: 'repoda docs/ ve README API başlığı yok; doküman ayrı repoda olabilir' }] };
-  const live = { pages: [{ url: 'https://x.test/', status: 200, title: 'X', headings: [] }] };
-  assert.equal(finalizeModeChecks(checks, { liveSite: live }).api[0].status, 'yok');
-  const withDocs = { pages: [{ url: 'https://x.test/docs/quickstart', status: 200, title: 'Quickstart', headings: [] }] };
-  assert.equal(finalizeModeChecks(checks, { liveSite: withDocs }).api[0].status, 'var');
-  assert.equal(finalizeModeChecks(checks, { liveSite: { error: 'x', pages: [] } }).api[0].status, 'kontrol edilmedi');
-  assert.equal(finalizeModeChecks(checks, {}).api[0].status, 'kontrol edilmedi');
+const QS_UNK = { api: [{ check: 'quickstart', status: 'kontrol edilmedi', evidence: [], reason: 'repoda docs/ ve README API başlığı yok; doküman ayrı repoda olabilir' }] };
+const livePage = (o) => ({ pages: [{ status: 200, title: 'X', headings: [], ...o }] });
+test('quickstart --url: canlı kanıt yoksa kontrol edilmedi kalır, yok olmaz', () => {
+  const r = finalizeModeChecks(QS_UNK, { liveSite: livePage({ url: 'https://x.test/' }) }).api[0];
+  assert.equal(r.status, 'kontrol edilmedi');
+  assert.equal(r.reason, 'canlı sitede (aynı host, ≤25 sayfa) bulunamadı; doküman başka hostta olabilir');
+  assert.equal(finalizeModeChecks(QS_UNK, { liveSite: { error: 'x', pages: [] } }).api[0].status, 'kontrol edilmedi');
+  assert.equal(finalizeModeChecks(QS_UNK, {}).api[0].status, 'kontrol edilmedi');
+});
+test('quickstart --url: canlı sayfada başlangıç kanıtı var', () => {
+  for (const o of [{ url: 'https://x.test/docs/quickstart' }, { url: 'https://x.test/docs/getting-started' }, { url: 'https://x.test/get-started' }, { url: 'https://x.test/hizli-baslangic' },
+    { url: 'https://x.test/docs/api' }, { url: 'https://x.test/docs/reference' }, { url: 'https://x.test/d', title: 'Quickstart | X' }, { url: 'https://x.test/d', headings: ['h1: Getting started'] },
+    { url: 'https://x.test/d', headings: ['h2: Hızlı başlangıç'] }, { url: 'https://x.test/d', title: 'API reference' }]) {
+    assert.equal(finalizeModeChecks(QS_UNK, { liveSite: livePage(o) }).api[0].status, 'var', JSON.stringify(o));
+  }
+});
+test('quickstart --url: yalnız /docs/billing sayfası var sayılmaz', () => {
+  for (const o of [{ url: 'https://x.test/docs/billing', title: 'Billing' }, { url: 'https://x.test/docs/' , title: 'Docs' }]) {
+    assert.equal(finalizeModeChecks(QS_UNK, { liveSite: livePage(o) }).api[0].status, 'kontrol edilmedi', JSON.stringify(o));
+  }
+});
+test('--url ile docs siz api: kontrol edilmedi ve api-no-quickstart sinyali yok', async () => {
+  const srv = http.createServer((req, res) => { res.setHeader('content-type', 'text/html'); res.end('<html><head><title>Home</title></head><body><h1>Hello</h1></body></html>'); });
+  await new Promise((r) => srv.listen(0, '127.0.0.1', r));
+  try {
+    const dir = copy('api-only', (d) => { rm(d, 'README.md'); });
+    await promisify(execFile)(process.execPath, [path.resolve('scripts/scan-workspace.mjs'), '--root', dir, '--quiet', '--url', `http://127.0.0.1:${srv.address().port}/`, '--allow-private']);
+    const w = JSON.parse(fs.readFileSync(path.join(dir, '.growth-context', 'code-map.json'), 'utf8')).workspace;
+    assert.equal(chk(w, 'api', 'quickstart').status, 'kontrol edilmedi');
+    assert.equal(sig(w, 'api-no-quickstart'), undefined);
+    assert.ok(w.panel_surfaces.coverage.skipped.some((x) => x.part === 'mode:api' && /quickstart/.test(x.reason)));
+  } finally { srv.close(); }
 });
 test('--landing i18n birleşimi ve vitrin sayılır', () => {
   const root = copy('mobile-expo');

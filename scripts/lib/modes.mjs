@@ -491,6 +491,10 @@ export function modeChecks({ modes = [], files = [], rd = () => null, routes = [
   return { checks, hints: { store_links: storeHints, hreflang: hreflangHints } };
 }
 
+const QS_LIVE_PATH = /(^|\/)(quick-?start|getting-started|get-started|hizli-baslangic|api-?reference|reference)(\/|$|\.)|(^|\/)(docs?|developers?)\/api(\/|$|\.|-)/i;
+const QS_LIVE_TEXT = /quick\s*-?start|getting\s+started|hızlı\s+başlangıç|api\s+reference/i;
+const LIVE_QS_REASON = 'canlı sitede (aynı host, ≤25 sayfa) bulunamadı; doküman başka hostta olabilir';
+
 // store_links ve hreflang'i landing + canlı sayfa ipuçlarıyla yeniden değerlendirir; diğerlerine dokunmaz.
 export function finalizeModeChecks(checks, { hints = [], liveSite = null, hasStorefront = false } = {}) {
   const pages = (liveSite && !liveSite.error ? liveSite.pages || [] : []).filter((p) => p.status === 200);
@@ -500,11 +504,13 @@ export function finalizeModeChecks(checks, { hints = [], liveSite = null, hasSto
   const out = {};
   for (const [mode, list] of Object.entries(checks)) {
     out[mode] = list.map((c) => {
-      // --url verildiyse "doküman ayrı repoda" gerekçesi kalkar: canlı sayfada başlangıç sayfası varsa var, yoksa yok.
+      // --url: canlı tarama yalnız aynı host ve ≤25 sayfa; kanıt varsa var, yoksa kontrol edilmedi kalır (yok olmaz).
       if (mode === 'api' && c.check === 'quickstart' && c.status === UNK && pages.length) {
-        const QS_LIVE = /quick\s*-?start|getting[\s-]+started|hızlı\s+başlangıç|\/docs?(\/|$)/i;
-        const live = pages.filter((p) => QS_LIVE.test(`${p.url} ${p.title || ''} ${(p.headings || []).join(' ')}`)).map((p) => p.url);
-        return live.length ? mk('quickstart', VAR, live) : mk('quickstart', YOK);
+        const live = pages.filter((p) => {
+          let path = ''; try { path = new URL(p.url).pathname; } catch { path = String(p.url || ''); }
+          return QS_LIVE_PATH.test(path) || QS_LIVE_TEXT.test(`${p.title || ''} ${(p.headings || []).join(' ')}`);
+        }).map((p) => p.url);
+        return live.length ? mk('quickstart', VAR, live) : mk('quickstart', UNK, [], LIVE_QS_REASON);
       }
       if (mode === 'mobile' && c.check === 'store_links') {
         if (c.status === VAR) return c;
