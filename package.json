@@ -6,7 +6,7 @@
   "bin": { "growth-compass": "bin/cli.js" },
   "files": ["bin", "scripts", "skills", "connectors", "README.md", "LICENSE"],
   "engines": { "node": ">=20" },
-  "scripts": { "scan": "node scripts/scan-workspace.mjs", "test": "node --test tests/" },
+  "scripts": { "scan": "node scripts/scan-workspace.mjs", "test": "node --test tests/*.test.mjs" },
   "keywords": ["claude-code", "agent-skills", "growth", "marketing", "saas", "landing-page", "cro", "seo", "strategy"],
   "license": "MIT",
   "repository": { "type": "git", "url": "git+https://github.com/kologlu61/growth-compass.git" }

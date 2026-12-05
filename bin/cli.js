@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
+import { safeCopy, assertNoLinkInside } from '../scripts/lib/safe-fs.mjs';
 
 const PKG_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SCAN = path.join(PKG_ROOT, 'scripts', 'scan-workspace.mjs');
@@ -36,7 +37,7 @@ switch (cmd) {
     const cur = path.join(out, 'code-map.json');
     const prev = path.join(out, 'code-map.prev.json');
     if (!fs.existsSync(cur)) { console.log('Önce `growth-compass scan` çalıştırın.'); process.exit(0); }
-    fs.copyFileSync(cur, prev);
+    safeCopy(out, 'code-map.json', 'code-map.prev.json');
     runScan(['--quiet']);
     const a = JSON.parse(fs.readFileSync(prev, 'utf8')).workspace;
     const b = JSON.parse(fs.readFileSync(cur, 'utf8')).workspace;
@@ -61,7 +62,9 @@ switch (cmd) {
     const dest = { claude: '.claude/skills', cursor: '.cursor/skills', agents: '.agents/skills' }[target];
     if (!dest) { console.error('--target claude|cursor|agents'); process.exit(1); }
     const src = path.join(PKG_ROOT, 'skills');
+    assertNoLinkInside(root, dest);
     for (const d of fs.readdirSync(src)) {
+      assertNoLinkInside(root, `${dest}/growth-compass-${d}`);
       const to = path.join(root, dest, `growth-compass-${d}`);
       fs.cpSync(path.join(src, d), to, { recursive: true });
       console.log(`kuruldu: ${path.relative(root, to)}`);

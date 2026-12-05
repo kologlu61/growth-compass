@@ -9,6 +9,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
+import { ensureSafeDir, safeWrite } from './lib/safe-fs.mjs';
 
 const VERSION = '0.1.0';
 
@@ -449,7 +450,7 @@ function scan(base, role) {
 const primary = scan(ROOT, LANDING ? 'panel' : 'workspace');
 const landing = LANDING ? scan(LANDING, 'landing') : null;
 
-fs.mkdirSync(OUT, { recursive: true });
+ensureSafeDir(OUT);
 const evidenceIndex = { generated_by: `growth-compass scan ${VERSION}`, tests: primary._evidence_tests, landing_tests: landing?._evidence_tests || [] };
 delete primary._evidence_tests; if (landing) delete landing._evidence_tests;
 const codeMap = {
@@ -460,8 +461,8 @@ const codeMap = {
   workspace: primary,
   landing,
 };
-fs.writeFileSync(path.join(OUT, 'code-map.json'), JSON.stringify(codeMap, null, 2));
-fs.writeFileSync(path.join(OUT, 'evidence-index.json'), JSON.stringify(evidenceIndex, null, 2));
+safeWrite(OUT, 'code-map.json', JSON.stringify(codeMap, null, 2));
+safeWrite(OUT, 'evidence-index.json', JSON.stringify(evidenceIndex, null, 2));
 
 // ---------- kompakt özet (ajan ÖNCE bunu okur; büyük JSON'a yalnız hedefli bakar) ----------
 function summaryMd(w, title) {
@@ -492,7 +493,7 @@ function summaryMd(w, title) {
   for (const c of w.lifecycle.recent_commit_subjects.slice(0, 25)) L(`- ${c}`);
   return out.join('\n');
 }
-fs.writeFileSync(path.join(OUT, 'code-map.summary.md'), [
+safeWrite(OUT, 'code-map.summary.md', [
   `# code-map özeti (growth-compass ${VERSION}, ${codeMap.generated_at})`,
   '',
   '> KANIT ADAYIDIR, hüküm değildir. Ayrıntı: `code-map.json` (hedefli oku), test listesi: `evidence-index.json`.',
