@@ -13,6 +13,8 @@ const PKG_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'
 const SCAN = path.join(PKG_ROOT, 'scripts', 'scan-workspace.mjs');
 const [cmd = 'help', ...rest] = process.argv.slice(2);
 
+// Bizim kancamız: komut cli.js'e 'brief --hook' ya da 'check --changed --hook' ile gider (yol klasör adından bağımsız).
+const isOurHook = (h) => /cli\.js"? (brief --hook|check --changed --hook)/.test(JSON.stringify(h).replace(/\\"/g, '"'));
 const opt = (name, def) => { const i = rest.indexOf(`--${name}`); return i >= 0 && rest[i + 1] && !rest[i + 1].startsWith('--') ? rest[i + 1] : def; };
 const root = path.resolve(opt('root', process.env.CLAUDE_PROJECT_DIR || process.cwd()));
 const out = path.resolve(opt('out', path.join(root, '.growth-context')));
@@ -101,7 +103,7 @@ switch (cmd) {
     break;
   }
   case 'brief': {
-    const text = buildBrief(out);
+    const text = buildBrief(out, { inform: rest.includes('--inform') });
     if (rest.includes('--hook')) {
       if (text) process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: text } }));
     } else console.log(text || 'Pusula yok: önce `growth-compass scan` çalıştırın.');
@@ -112,30 +114,58 @@ switch (cmd) {
     const target = opt('target', 'claude');
     if (target !== 'claude') { console.error('Şimdilik yalnız --target claude. Diğer ajanlar için: `growth-compass rule` + `growth-compass hooks` (git).'); process.exit(1); }
     const strict = rest.includes('--strict');
+    const inform = rest.includes('--inform');
+    // --local: yalnız kişisel (gitignore'daki) settings.local.json; CLI kopyalanmaz, bu paket mutlak yoldan çağrılır,
+    // tarama çıktısı --out ile proje dışında tutulabilir. Projenin git'inde hiçbir şey değişmez.
+    const localMode = rest.includes('--local');
     const local = '.claude/growth-compass';
-    const cliCmd = `node "$CLAUDE_PROJECT_DIR/${local}/bin/cli.js"`;
+    const q = (x) => `"${x.replace(/"/g, '\\"')}"`;
+    const cliCmd = localMode ? `node ${q(path.join(PKG_ROOT, 'bin', 'cli.js'))}` : `node "$CLAUDE_PROJECT_DIR/${local}/bin/cli.js"`;
+    const outArg = localMode ? ` --out ${q(out)}` : '';
     const hooks = {
-      SessionStart: [{ hooks: [{ type: 'command', command: `${cliCmd} brief --hook`, timeout: 10 }] }],
-      Stop: [{ hooks: [{ type: 'command', command: `${cliCmd} check --changed --hook${strict ? ' --strict' : ''}`, timeout: 20 }] }],
+      SessionStart: [{ hooks: [{ type: 'command', command: `${cliCmd} brief --hook${inform ? ' --inform' : ''}${outArg}`, timeout: 10 }] }],
+      Stop: [{ hooks: [{ type: 'command', command: `${cliCmd} check --changed --hook${strict ? ' --strict' : ''}${outArg}`, timeout: 20 }] }],
     };
-    const settingsPath = path.join(root, '.claude', 'settings.json');
-    console.log(`Kurulacak (proje: ${root}):\n  1) ${local}/ ← CLI kopyası (bin, scripts, connectors; npm gerekmez)\n  2) .claude/settings.json → hooks:\n${JSON.stringify(hooks, null, 2).replace(/^/gm, '     ')}\n  SessionStart: pusula özetini (≤300 token) bağlama ekler; tarama yoksa sessiz.\n  Stop: tur sonunda değişen dosyalara hızlı denetim; ${strict ? 'uyarı varsa ajanı DURDURUP düzelttirir (strict)' : 'yalnız not düşer, engellemez'}.`);
-    if (!rest.includes('--yes')) { console.log('\nYazmak için aynı komutu --yes ile çalıştırın. Kaldırmak: .claude/settings.json içindeki growth-compass kancalarını ve .claude/growth-compass/ klasörünü silin.'); break; }
-    assertNoLinkInside(root, '.claude/settings.json');
-    const dest = freshInstallDir(root, local);
-    for (const d of ['bin', 'scripts', 'connectors']) fs.cpSync(path.join(PKG_ROOT, d), path.join(dest, d), { recursive: true });
-    fs.copyFileSync(path.join(PKG_ROOT, 'package.json'), path.join(dest, 'package.json'));
+    const settingsName = localMode ? 'settings.local.json' : 'settings.json';
+    const settingsPath = path.join(root, '.claude', settingsName);
+    console.log(`Kurulacak (proje: ${root}):\n  1) ${localMode ? `CLI kopyalanmaz; kancalar ${PKG_ROOT} yolunu çağırır, çıktı: ${out}` : `${local}/ ← CLI kopyası (bin, scripts, connectors; npm gerekmez)`}\n  2) .claude/${settingsName} → hooks:\n${JSON.stringify(hooks, null, 2).replace(/^/gm, '     ')}\n  SessionStart: pusula özetini (≤300 token) bağlama ekler; tarama yoksa sessiz.\n  Stop: tur sonunda değişen dosyalara hızlı denetim; ${strict ? 'uyarı varsa ajanı DURDURUP düzelttirir (strict)' : 'yalnız not düşer, engellemez'}.`);
+    if (!rest.includes('--yes')) { console.log(`\nYazmak için aynı komutu --yes ile çalıştırın. Kaldırmak: growth-compass uninstall-hooks${localMode ? ' --local' : ''}`); break; }
+    assertNoLinkInside(root, `.claude/${settingsName}`);
+    if (!localMode) {
+      const dest = freshInstallDir(root, local);
+      for (const d of ['bin', 'scripts', 'connectors']) fs.cpSync(path.join(PKG_ROOT, d), path.join(dest, d), { recursive: true });
+      safeWrite(dest, 'package.json', fs.readFileSync(path.join(PKG_ROOT, 'package.json')));
+    }
     let settings = {};
     if (fs.existsSync(settingsPath)) {
       try { settings = JSON.parse(fs.readFileSync(settingsPath, 'utf8')); } catch { console.error('.claude/settings.json okunamadı (geçersiz JSON); dokunmuyorum.'); process.exit(1); }
     }
     settings.hooks ??= {};
     for (const [ev, list] of Object.entries(hooks)) {
-      const kept = (settings.hooks[ev] || []).filter((h) => !JSON.stringify(h).includes('growth-compass'));
+      const kept = (settings.hooks[ev] || []).filter((h) => !isOurHook(h));
       settings.hooks[ev] = [...kept, ...list];
     }
-    safeWrite(path.join(root, '.claude'), 'settings.json', JSON.stringify(settings, null, 2) + '\n');
+    fs.mkdirSync(path.join(root, '.claude'), { recursive: true });
+    safeWrite(path.join(root, '.claude'), settingsName, JSON.stringify(settings, null, 2) + '\n');
     console.log('\nkuruldu. Yeni bir Claude Code oturumunda etkin olur.');
+    break;
+  }
+  case 'uninstall-hooks': {
+    const settingsName = rest.includes('--local') ? 'settings.local.json' : 'settings.json';
+    const p = path.join(root, '.claude', settingsName);
+    if (!fs.existsSync(p)) { console.log(`.claude/${settingsName} yok.`); break; }
+    assertNoLinkInside(root, `.claude/${settingsName}`);
+    const settings = JSON.parse(fs.readFileSync(p, 'utf8'));
+    let removed = 0;
+    for (const ev of Object.keys(settings.hooks || {})) {
+      const kept = settings.hooks[ev].filter((h) => !isOurHook(h));
+      removed += settings.hooks[ev].length - kept.length;
+      if (kept.length) settings.hooks[ev] = kept; else delete settings.hooks[ev];
+    }
+    if (settings.hooks && !Object.keys(settings.hooks).length) delete settings.hooks;
+    safeWrite(path.join(root, '.claude'), settingsName, JSON.stringify(settings, null, 2) + '\n');
+    if (!rest.includes('--local')) { assertNoLinkInside(root, '.claude/growth-compass'); fs.rmSync(path.join(root, '.claude/growth-compass'), { recursive: true, force: true }); }
+    console.log(`kaldırıldı: ${removed} kanca (.claude/${settingsName})`);
     break;
   }
   case 'rule': {
@@ -161,7 +191,8 @@ Kullanım:
   npx growth-compass install-skills --target claude|cursor|agents
   npx growth-compass check --changed [dosya…] [--base HEAD]  # yalnız değişen cümle/kapılar, yeniden taramadan (<1 sn)
   npx growth-compass brief                  # oturum başı pusula özeti (≤300 token)
-  npx growth-compass install-hooks [--yes] [--strict]  # Claude Code kancaları (SessionStart: brief, Stop: check --changed)
+  npx growth-compass install-hooks [--yes] [--local] [--inform] [--strict]  # Claude Code kancaları (SessionStart: brief, Stop: check --changed)
+  npx growth-compass uninstall-hooks [--local]
   npx growth-compass hooks                  # engellemeyen pre-push drift notu
   npx growth-compass rule                   # "yaşayan pusula" kural parçasını yazdır (CLAUDE.md/AGENTS.md için)
   npx growth-compass overrides              # truth-overrides.yaml doğrula
