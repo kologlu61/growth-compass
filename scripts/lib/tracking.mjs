@@ -15,23 +15,27 @@ const EVENTS = [
 
 // Var olan olay adları bu eş anlamlılarla eşleşir ([._:-] yok sayılır, küçük harf).
 const SYNONYMS = {
-  landing_viewed: ['pageview', 'pageviewed', 'landing', 'landingviewed'],
-  signed_up: ['signedup', 'signup', 'register', 'registered', 'userregistered', 'usercreated', 'accountcreated'],
-  first_value_reached: ['firstvaluereached', 'activated', 'activation', 'onboardingcompleted', 'aha', /^first/],
+  landing_viewed: ['pageview', 'pageviewed', 'landing', 'landingviewed', 'viewcontent'],
+  signed_up: ['signedup', 'signup', 'register', 'registered', 'userregistered', 'usercreated', 'accountcreated', 'completeregistration'],
+  first_value_reached: ['firstvaluereached', 'activated', 'activation', 'onboardingcompleted', 'aha', /^first(?!visit|open|seen|pageview)[a-z]+/],
   checkout_started: ['checkoutstarted', 'checkout', 'begincheckout', 'initiatecheckout'],
   subscription_started: ['subscriptionstarted', 'subscribed', 'subscriptioncreated', 'purchase', 'purchased'],
   payment_failed: ['paymentfailed', 'invoicepaymentfailed', 'chargefailed'],
   invite_sent: ['invitesent', 'invite', 'invited', 'invitationsent'],
   subscription_canceled: ['subscriptioncanceled', 'subscriptioncancelled', 'cancel', 'canceled', 'cancelled', 'churn', 'churned'],
 };
-const key = (s) => s.toLowerCase().replace(/[._:\s-]/g, '');
+const key = (s) => s.toLowerCase().replace(/[._:\s$-]/g, '');
 
+// Yol parçasına bağlı; ilgisiz alanlar (bülten, cihaz, sipariş) dışarıda. Tümü yazma (POST/handler) ister.
+const seg = (alt) => new RegExp(`(^|/)(${alt})(/|$)`, 'i');
 const ROUTE_PATTERNS = {
-  signed_up: /register|signup|sign-up|join/i,
-  checkout_started: /checkout|purchase|subscribe|billing\/(start|new)/i,
-  invite_sent: /invit/i,
-  subscription_canceled: /cancel/i,
+  signed_up: seg('register|signup|sign-up|join'),
+  checkout_started: seg('checkout|purchase|subscribe|billing/(start|new)'),
+  invite_sent: seg('invite|invites|invitations?'),
+  subscription_canceled: seg('cancel|unsubscribe'),
 };
+const ROUTE_EXCLUDE = /newsletter|devices?|orders?\/|webhooks?|teams?\/[^/]+\/join|mailing|push/i;
+const ROUTE_CONTEXT = { subscription_canceled: /subscri|billing|plan|abonelik/i };
 const FILE_PATTERNS = {
   signed_up: /(Register|Signup|SignUp|CreateNewUser)[A-Za-z]*\.(php|ts|tsx|js|py)$/,
   invite_sent: /Invit[A-Za-z]*\.(php|ts|tsx|js|py)$/,
@@ -46,10 +50,11 @@ const PIXELS = [
   ['meta', /connect\.facebook\.net|fbq\(/],
   ['posthog', /posthog\.init/],
   ['plausible', /plausible\.io/],
-  ['hotjar', /static\.hotjar|hotjar/],
+  ['hotjar', /static\.hotjar|\bhj\(/],
   ['clarity', /clarity\.ms/],
   ['tiktok', /analytics\.tiktok|ttq\./],
 ];
+const CONSENT_TOOL = /cookiebot|onetrust|cookieyes|klaro|didomi|iubenda|usercentrics|termly|consentmanager|gtag\(\s*['"]consent['"]/i;
 const CONSENT_FILE = /cookie.?(consent|banner)|consent.?(manager|banner)|kvkk.?(banner|consent)/i;
 const isCode = (f) => /\.(php|ts|tsx|js|jsx|vue|py|blade\.php)$/.test(f) && !/(^|\/)(tests?|__tests__|fixtures?)\/|\.(test|spec)\./.test(f);
 
@@ -64,7 +69,11 @@ export function buildTrackingPlan({ files, routes, events, stack, planTables, st
     const add = (c) => { if (c && !cands.includes(c) && cands.length < 3) cands.push(c); };
     let confidence = 'low';
     const rp = ROUTE_PATTERNS[def.event];
-    if (rp) for (const r of routes) if (rp.test(r.path) && (/post|handler|resource/i.test(r.method) || def.event !== 'signed_up')) { add(r.file); confidence = 'medium'; }
+    if (rp) for (const r of routes) {
+      if (!rp.test(r.path) || ROUTE_EXCLUDE.test(r.path) || !/post|put|patch|delete|handler|resource/i.test(r.method || '')) continue;
+      if (ROUTE_CONTEXT[def.event] && !ROUTE_CONTEXT[def.event].test(r.path)) continue;
+      add(r.file); confidence = 'medium';
+    }
     const fp = FILE_PATTERNS[def.event];
     if (fp) for (const f of codeFiles) if (fp.test(f)) { add(`${f}:1`); confidence = 'medium'; }
     if (def.event === 'landing_viewed') for (const f of marketingFiles.concat(codeFiles)) if (LAYOUT.test(f) && (marketingFiles.includes(f) || /marketing|public|guest|site/i.test(f))) { add(`${f}:1`); confidence = 'medium'; }
@@ -91,5 +100,6 @@ export function buildTrackingPlan({ files, routes, events, stack, planTables, st
     for (const [vendor, re] of PIXELS) if (re.test(t) && !pixels.some((p) => p.vendor === vendor && p.file === f)) pixels.push({ vendor, file: f });
   }
   const consent_components = files.filter((f) => CONSENT_FILE.test(f.split('/').pop()) && isCode(f));
+  for (const p of new Set(pixels.map((x) => x.file))) if (CONSENT_TOOL.test(rd(p) || '') && !consent_components.includes(p)) consent_components.push(p);
   return { events: plan, consent: { pixels, consent_components, risk: pixels.length > 0 && consent_components.length === 0 } };
 }

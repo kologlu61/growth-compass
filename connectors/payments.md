@@ -14,7 +14,7 @@ Hesap/ürün listesi (tek sayfa, limit 1).
 - Para birimi bazında brüt tahsilat toplamı (opsiyonel; tek sayı).
 
 ## Pusula hücresi ↔ metrik
-`revenue × backend`: `subscriptions_started`, `payments_failed`, `subscriptions_canceled`, `gross_revenue` (birim: para birimi kodu). Plan dağılımı `revenue × panel`: `active_subscriptions_<plan>`.
+`revenue × backend`: `subscription_started`, `payment_failed`, `subscription_canceled` (olay adlarıyla aynı, birim `adet`; ledger bu adla eşler), `gross_revenue` (birim: para birimi kodu). Plan dağılımı `revenue × panel`: `active_subscriptions_<plan>`.
 
 ## Yazılan alanlar
 `sources[] = {name:"payments", tool, ok}`; toplu sayılar.

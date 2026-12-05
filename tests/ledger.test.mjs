@@ -9,6 +9,7 @@ import { readLedger, addCard, observe } from '../scripts/lib/ledger.mjs';
 const tel = (value, from = '2026-01-01', to = '2026-01-14') => ({ generated_at: `${to}T00:00:00Z`, window: { from, to }, sources: [{ name: 'pa', tool: 't', ok: true }], cells: { 'activation × panel': [{ metric: 'signed_up', value, unit: 'olay', source: 'pa', window: { from, to } }] } });
 const base = (t = tel(100)) => addCard([], { task: 'T-003', hypothesis: 'h', metric: 'signed_up', windowDays: 14, now: new Date('2026-01-15T00:00:00Z'), telemetry: t });
 const later = new Date('2026-02-01T00:00:00Z');
+const fresh = (v) => tel(v, '2026-01-15', '2026-01-28');
 const none = () => 0;
 
 test('baseline telemetry\'den alınır', () => {
@@ -21,19 +22,19 @@ test('pencere dolmadan observe değiştirmez', () => {
   assert.deepEqual(observe([base()], { now: new Date('2026-01-20T00:00:00Z'), telemetry: tel(200), threshold: 0.05, confounders: none }), []);
 });
 test('+10% → GÖZLENDİ-ARTIŞ, orta', () => {
-  const [c] = observe([base()], { now: later, telemetry: tel(110), threshold: 0.05, confounders: () => 2 });
+  const [c] = observe([base()], { now: later, telemetry: fresh(110), threshold: 0.05, confounders: () => 2 });
   const o = c.observations.at(-1);
   assert.equal(o.result, 'GÖZLENDİ-ARTIŞ'); assert.equal(o.confidence, 'orta'); assert.equal(c.status, 'GÖZLENDİ');
   assert.equal(o.note, 'Gözlemdir, nedensellik değildir.');
 });
-test('-10% → GÖZLENDİ-DÜŞÜŞ', () => assert.equal(observe([base()], { now: later, telemetry: tel(90), threshold: 0.05, confounders: none })[0].observations[0].result, 'GÖZLENDİ-DÜŞÜŞ'));
-test('+3% → DEĞİŞİM YOK', () => assert.equal(observe([base()], { now: later, telemetry: tel(103), threshold: 0.05, confounders: none })[0].observations[0].result, 'DEĞİŞİM YOK'));
+test('-10% → GÖZLENDİ-DÜŞÜŞ', () => assert.equal(observe([base()], { now: later, telemetry: fresh(90), threshold: 0.05, confounders: none })[0].observations[0].result, 'GÖZLENDİ-DÜŞÜŞ'));
+test('+3% → DEĞİŞİM YOK', () => assert.equal(observe([base()], { now: later, telemetry: fresh(103), threshold: 0.05, confounders: none })[0].observations[0].result, 'DEĞİŞİM YOK'));
 test('baseline yok → VERİ YETERSİZ, çökmez', () => {
   const [c] = observe([base(null)], { now: later, telemetry: tel(100), threshold: 0.05, confounders: none });
   assert.equal(c.observations[0].result, 'VERİ YETERSİZ');
 });
-test('confounders 8 → düşük', () => assert.equal(observe([base()], { now: later, telemetry: tel(150), threshold: 0.05, confounders: () => 8 })[0].observations[0].confidence, 'düşük'));
-test('küçük örneklem (<30) → düşük', () => assert.equal(observe([base(tel(10))], { now: later, telemetry: tel(20), threshold: 0.05, confounders: none })[0].observations[0].confidence, 'düşük'));
+test('confounders 8 → düşük', () => assert.equal(observe([base()], { now: later, telemetry: fresh(150), threshold: 0.05, confounders: () => 8 })[0].observations[0].confidence, 'düşük'));
+test('küçük örneklem (<30) → düşük', () => assert.equal(observe([base(tel(10))], { now: later, telemetry: fresh(20), threshold: 0.05, confounders: none })[0].observations[0].confidence, 'düşük'));
 test('kimlik sırası L-001, L-002', () => {
   const a = base(); const b = addCard([a], { task: 'T-4', hypothesis: 'h', metric: 'x', windowDays: 7, now: later, telemetry: null });
   assert.equal(b.id, 'L-002');
@@ -73,3 +74,18 @@ test('cli ledger add + list uçtan uca', () => {
   assert.equal(o.status, 0);
 });
 test('cli --window bozuksa exit 1', () => assert.equal(cli(tmpRepo(), 'add', '--task', 'T', '--hypothesis', 'h', '--metric', 'm', '--window', 'iki hafta').status, 1));
+
+test('bayat telemetri (pencere kart açılışından önce) → VERİ YETERSİZ', () => {
+  const [c] = observe([base()], { now: later, telemetry: tel(100), threshold: 0.05, confounders: none });
+  assert.equal(c.observations[0].result, 'VERİ YETERSİZ');
+  assert.equal(c.status, 'AÇIK');
+});
+test('farklı uzunlukta pencere → VERİ YETERSİZ', () => {
+  const [c] = observe([base()], { now: later, telemetry: tel(200, '2026-01-16', '2026-01-31'), threshold: 0.05, confounders: none });
+  assert.equal(c.observations[0].result, 'VERİ YETERSİZ');
+});
+test('bozuk kart → errors, çökme yok', () => {
+  const d = tmpRepo(); fs.writeFileSync(path.join(d, '.growth-context', 'impact-ledger.json'), '{"cards":[null,{"id":"L-001"}]}');
+  assert.ok(readLedger(path.join(d, '.growth-context')).errors.length >= 2);
+  const r = cli(d, 'list'); assert.equal(r.status, 1); assert.doesNotMatch(r.stderr, /TypeError/);
+});

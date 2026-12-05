@@ -75,7 +75,7 @@ Her dosya: hangi MCP araç adlarıyla tanınır (ad listesi; ortamda yoksa ⚪),
 
 İlk dalga: `search-console.md` (Edinme × Vitrin: sorgu ↔ sayfa ↔ iddia), `posthog.md` (Aktivasyon/Gelir hunisi), `stripe.md` / `iyzico.md` (Gelir; yalnız toplu), `meta-ads.md` + `google-ads.md` (Edinme ücretli; mesaj eşleşmesi).
 
-`live-telemetry.json` şeması: `{ generated_at, window: {from,to}, sources: [{ name, tool, ok, error? }], cells: { "<huni × katman>": { metric, value, unit, source, window } } }` — her sayı kaynak + pencere taşır.
+`live-telemetry.json` şeması: `{ generated_at, window: {from,to}, sources: [{ name, tool, ok, error? }], cells: { "<huni × katman>": [ { metric, value, unit, source, window } ] } }` — her sayı kaynak + pencere taşır.
 
 ### 4. `impact-ledger` CLI
 

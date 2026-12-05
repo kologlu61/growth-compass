@@ -5,6 +5,7 @@ import path from 'node:path';
 
 const NOTE = 'Gözlemdir, nedensellik değildir.';
 const day = (d) => d.toISOString().slice(0, 10);
+const spanDays = (w) => (w?.from && w?.to ? Math.round((Date.parse(w.to) - Date.parse(w.from)) / 86400000) : NaN);
 
 export function readLedger(dir) {
   const p = path.join(dir, 'impact-ledger.json');
@@ -13,7 +14,12 @@ export function readLedger(dir) {
   try {
     const j = JSON.parse(fs.readFileSync(p, 'utf8'));
     if (!j || !Array.isArray(j.cards)) return { cards: [], errors: ['impact-ledger.json: "cards" dizisi yok'] };
-    return { cards: j.cards, errors: [] };
+    const errors = [];
+    j.cards.forEach((c, i) => {
+      if (!c || typeof c !== 'object' || Array.isArray(c)) errors.push(`kart ${i}: nesne değil`);
+      else if (typeof c.id !== 'string' || typeof c.status !== 'string' || !Array.isArray(c.observations) || typeof c.metric !== 'string' || typeof c.observe_after !== 'string') errors.push(`kart ${i} (${c.id ?? '?'}): id/status/metric/observe_after/observations eksik`);
+    });
+    return errors.length ? { cards: [], errors } : { cards: j.cards, errors: [] };
   } catch (e) { return { cards: [], errors: [`impact-ledger.json okunamadı: ${e.message}`] }; }
 }
 
@@ -38,7 +44,9 @@ export function observe(cards, { now, telemetry, threshold = 0.05, confounders }
     if (c.status !== 'AÇIK' || day(now) < c.observe_after) continue;
     const cur = findMetric(telemetry, c.metric);
     let result; let change = null;
-    if (!c.baseline || !cur || c.baseline.value === 0) result = 'VERİ YETERSİZ';
+    // Güncel pencere kart açıldıktan SONRA başlamalı ve baseline penceresiyle aynı uzunlukta olmalı; yoksa bayat/kıyaslanamaz.
+    const comparable = cur && c.baseline && cur.window?.from >= c.created_at.slice(0, 10) && spanDays(cur.window) === spanDays(c.baseline.window);
+    if (!c.baseline || !cur || c.baseline.value === 0 || !comparable) result = 'VERİ YETERSİZ';
     else {
       change = (cur.value - c.baseline.value) / c.baseline.value;
       result = change > threshold ? 'GÖZLENDİ-ARTIŞ' : change < -threshold ? 'GÖZLENDİ-DÜŞÜŞ' : 'DEĞİŞİM YOK';

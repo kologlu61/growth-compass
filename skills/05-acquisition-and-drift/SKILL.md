@@ -47,5 +47,7 @@ Komutlar (kart dosyasını elle yazma):
 - `growth-compass ledger observe [--threshold 0.05]` → penceresi dolan kartlara güncel değer. Sonuç: `GÖZLENDİ-ARTIŞ / GÖZLENDİ-DÜŞÜŞ / DEĞİŞİM YOK / VERİ YETERSİZ`. Güven: `düşük` (aynı dönemde >5 commit ya da baseline <30) / `orta`; `yüksek` verilmez.
 - `growth-compass ledger list`.
 
+`observe` öncesi `live-telemetry.json`'ı **yenile**: güncel pencere kart açılışından sonra başlamıyorsa ya da baseline penceresiyle aynı uzunlukta değilse sonuç `VERİ YETERSİZ` olur ve kart açık kalır.
+
 Metrik adı `tracking-plan.json` olay adı ya da `live-telemetry.json` metriğidir. Rapora "X, Y'yi artırdı" yazma; "X sonrası Y'de artış gözlendi (güven: düşük, aynı dönemde 12 commit)" yaz.
 

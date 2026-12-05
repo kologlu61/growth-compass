@@ -3,15 +3,23 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-const PII = /(^|_)(e-?mail|user_?id|phone|ip(_address)?|full_?name|address|tc_?kimlik)($|_)/i;
+const PII_PARTS = new Set(['email', 'mail', 'phone', 'ip', 'uid', 'userid', 'distinctid', 'fullname', 'address', 'tckimlik', 'tc', 'ssn', 'iban']);
+// camelCase ve tire/alt çizgi ayrılır; ardışık parçalar da birleştirilerek denenir (user_id → userid, e_mail → email).
+function isPII(key) {
+  const parts = String(key).replace(/([a-z0-9])([A-Z])/g, '$1_$2').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+  for (let i = 0; i < parts.length; i++) for (let j = i; j < Math.min(parts.length, i + 3); j++) if (PII_PARTS.has(parts.slice(i, j + 1).join(''))) return true;
+  return false;
+}
+const PII_VALUE = [/[^\s@]+@[^\s@]+\.[a-z]{2,}/i, /(\+?\d[\d\s().-]{8,}\d)/];
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 function scanKeys(v, errors, seen = new Set()) {
   if (Array.isArray(v)) { for (const x of v) scanKeys(x, errors, seen); return; }
   if (!v || typeof v !== 'object') return;
   for (const [k, x] of Object.entries(v)) {
-    if (PII.test(k) && !seen.has(k)) { seen.add(k); errors.push(`kişisel veri anahtarı: ${k}`); }
-    if (k === 'metric' && typeof x === 'string' && PII.test(x) && !seen.has(x)) { seen.add(x); errors.push(`kişisel veri anahtarı: ${x}`); }
+    if (isPII(k) && !seen.has(k)) { seen.add(k); errors.push(`kişisel veri anahtarı: ${k}`); }
+    if (k === 'metric' && typeof x === 'string' && isPII(x) && !seen.has(x)) { seen.add(x); errors.push(`kişisel veri anahtarı: ${x}`); }
+    if (typeof x === 'string' && !/^(generated_at|from|to|tool|unit|source|name|metric)$/.test(k) && PII_VALUE.some((re) => re.test(x))) errors.push(`kişisel veri değeri: ${k}`);
     scanKeys(x, errors, seen);
   }
 }
