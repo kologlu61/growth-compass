@@ -1,0 +1,11 @@
+{
+  "description": "growth-compass — oturum başında pusula özeti, tur sonunda değişen dosyalara engellemeyen vitrin/kapı denetimi. Tarama (.growth-context/code-map.json) yoksa sessizdir.",
+  "hooks": {
+    "SessionStart": [
+      { "hooks": [{ "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/bin/cli.js\" brief --hook", "timeout": 10 }] }
+    ],
+    "Stop": [
+      { "hooks": [{ "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/bin/cli.js\" check --changed --hook", "timeout": 20 }] }
+    ]
+  }
+}

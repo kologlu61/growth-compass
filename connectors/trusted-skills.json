@@ -10,7 +10,10 @@
       ],
       "source": "https://github.com/coreyhaines31/marketingskills",
       "signals": [
-        "absolute-claims-no-registry"
+        "absolute-claims-no-registry",
+        "approved-not-on-site",
+        "verified-not-in-registry",
+        "on-site-not-approved"
       ]
     },
     {
@@ -84,7 +87,8 @@
       ],
       "source": "https://github.com/coreyhaines31/marketingskills",
       "signals": [
-        "no-product-context"
+        "no-product-context",
+        "closed-flags"
       ]
     },
     {
@@ -120,7 +124,9 @@
       ],
       "source": "https://github.com/obra/superpowers",
       "signals": [
-        "effort-away-from-storefront"
+        "effort-away-from-storefront",
+        "launch-gate-external",
+        "closed-capability-queue"
       ]
     },
     {

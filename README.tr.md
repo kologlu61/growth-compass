@@ -28,12 +28,25 @@ npx growth-compass scan                             # proje kökünde
 npx growth-compass install-skills --target claude   # ya da cursor | agents
 # sonra ajanında:  "bu projede growth-compass'ı çalıştır"
 npx growth-compass check                            # sonra: son taramadan beri ne değişti (engellemez; --strict ile hata verir)
+npx growth-compass check --changed                  # yalnız değişen cümle ve kapılar, yeniden taramadan (<1 sn)
+npx growth-compass brief                            # oturum başı pusula özeti (≤300 token)
+npx growth-compass install-hooks --yes              # Claude Code kancaları: SessionStart → brief, Stop → check --changed
 npx growth-compass hooks                            # engellemeyen pre-push drift notu
 npx growth-compass rule                             # CLAUDE.md / AGENTS.md için "yaşayan pusula" kuralı
 npx growth-compass overrides                        # truth-overrides.yaml doğrula
 ```
 
 `scan` ajan çalıştırmadan da konsola **en önemli 3 sinyali** basar (ör. dönüşüm olayı yok, plan limiti kodda zorlanmıyor, emek vitrinden uzakta). Bunlar hüküm değil, bakılacak yerdir; her biri kanıt taşır.
+
+### Tarayıcı neleri görür (0.2.1)
+
+- **Kapılar:** kodda olup açık olmayan her şey — `fake` sürücüler, env'siz bayraklar, `soon/roadmap` durumları, "doğrulanmış yetenek" listeleri, üretimde açılışı durduran bekçiler. Her kapının **beklediği kanıt türü** (hukuk, mali, ödeme sağlayıcısı, altyapı, sahip kararı) tahmin edilir. Darboğaz kodda değil insandaysa Pusula bunu ayrı sütunda gösterir.
+- **Kayıt modu:** projede iddia kaydı varsa iddiaları yeniden çıkarmaz; kayıtta izinli olup **vitrinde hiç geçmeyenleri** (ürünü küçük satmak), kanıt defterinde doğrulanıp kayıtta olmayanları ve yasak cümleye benzeyen vitrin metinlerini bulur.
+- **Emek haritası:** son 14 günün commit'leri katman × huni hücrelerine; hijyen commit'leri ayrı, günlük hız ve "ajanla üretim" imzası. Eşleme `.growth-context/cell-rules.yaml` ile düzeltilir.
+
+### Kancalar ne zaman yeter, ne zaman yetmez
+
+Kancalar kod yazan ajanın elini yönlendirir: oturum başında en zayıf halkayı hatırlatır, tur sonunda yazılan vitrin cümlesini iddia kaydına karşı denetler. Ama en zayıf halka çoğu zaman kodda değildir (muhasebeci, ödeme sağlayıcısı, bekleyen bir karar). Onu tarayıcının kapı modeli ve Pusula'nın **Dış bağımlılık** sütunu gösterir; kanca yalnız hatırlatır.
 
 PR'larda drift notu için: [`examples/github/growth-compass.yml`](examples/github/growth-compass.yml).
 
@@ -56,9 +69,9 @@ Taranan repo güvenilmez kabul edilir. Tarayıcı sır değeri okumaz (`.env` ye
 ## Klasör yapısı
 
 ```
-bin/cli.js                      scan · check · install-skills · hooks · rule · overrides
+bin/cli.js                      scan · check [--changed] · brief · install-skills · install-hooks · hooks · rule · overrides
 scripts/scan-workspace.mjs      sıfır bağımlılıklı deterministik tarayıcı
-scripts/lib/                    güvenli yazma · canlı site · overrides · stack → araç önerisi
+scripts/lib/                    güvenli yazma · canlı site · overrides · kapılar · kayıt modu · emek haritası · hızlı denetim · brief
 skills/00-compass-orchestrator  ana skill: akış, karar kapıları, Strateji Pusulası (+ references/)
 skills/01-truth-and-limit-audit gerçeklik ve limit denetimi
 skills/02-persona-and-onboarding kitle, baş ağrıları, ilk 5 dakika
@@ -68,7 +81,7 @@ skills/05-acquisition-and-drift edinme kanalları ve drift
 connectors/                     trusted-skills.json (sinyal → uzman skill) · mcp-telemetry.md
 templates/                      TASKS · truth-overrides · plan biçimleri (Superpowers/OpenSpec/düz) · team çıktıları · iddia → kabul testi
 action.yml                      GitHub Action (PR drift notu)
-.claude-plugin/                 Claude Code plugin + marketplace manifesti
+.claude-plugin/ · hooks/         Claude Code plugin + marketplace manifesti, plugin kancaları
 tests/                          tarayıcı testleri, örnek projeler, 50 arketipli benchmark protokolü
 docs/                           tasarım notları, kapsam matrisi
 ```

@@ -1,9 +1,12 @@
 {
   "name": "growth-compass",
-  "owner": { "name": "kologlu61", "url": "https://github.com/kologlu61" },
+  "owner": {
+    "name": "kologlu61",
+    "url": "https://github.com/kologlu61"
+  },
   "metadata": {
     "description": "Align your product's code, storefront and growth with evidence.",
-    "version": "0.2.0",
+    "version": "0.2.1",
     "repository": "https://github.com/kologlu61/growth-compass"
   },
   "plugins": [

@@ -11,3 +11,9 @@ Algılama: tarayıcı yalnız config dosyalarındaki sunucu **adlarını** gör�
 | 2 | + Google Ads · Meta Ads · anahtar kelime servisi (DataForSEO/Ahrefs/Semrush) | Ücretli edinme, mesaj eşleşmesi, gerçek arama hacmi |
 
 Çekilen veri `.growth-context/live-telemetry.json`'a özet olarak yazılır (kişisel veri yok, toplu sayılar). Her sayı kaynak + tarih aralığı taşır.
+
+## Zaman sınırı ve hata kuralları (zorunlu)
+
+- Her MCP çağrısı **tek deneme**, en fazla ≈30 sn. Ajan ortamı zaman aşımı desteklemiyorsa önce en ucuz çağrıyı (ör. özellik/mülk listesi) dene; yanıt gelmezse o kaynağı bu koşuda bırak.
+- Yanıtsız/hatalı kaynak: hücre ⚪, `state.json → live_telemetry.errors[] = { tool, error, at }`. Akış **asla** beklemez.
+- Config'te adı geçen ama bağlanamayan sunucu (ör. bağlantı kapandı) bulgu değildir; `errors[]`'a yazılır ve kullanıcıya bir satırla bildirilir.
