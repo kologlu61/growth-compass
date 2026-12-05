@@ -42,3 +42,18 @@ export function assertNoLinkInside(root, rel) {
     if (isLink(cur)) throw new Error(`güvenlik: yol sembolik bağ içeriyor, kurulmadı: ${cur}`);
   }
 }
+
+// Kurulum klasörünü baştan yaratır: hiçbir bileşen bağ olamaz, mevcut içerik (içindeki bağlar dahil,
+// bağlar izlenmeden) silinir, yeni klasörün gerçek yolu kökün altında kalmalıdır. Sonra kopya taze,
+// bağsız bir hedefe yapılır. Yalnız growth-compass'ın kendi kurulum klasörleri için kullanılır.
+export function freshInstallDir(root, rel) {
+  assertNoLinkInside(root, rel);
+  const dir = path.join(root, rel);
+  fs.rmSync(dir, { recursive: true, force: true });
+  fs.mkdirSync(dir, { recursive: true });
+  assertNoLinkInside(root, rel);
+  const realRoot = fs.realpathSync(root);
+  const realDir = fs.realpathSync(dir);
+  if (realDir !== realRoot && !realDir.startsWith(realRoot + path.sep)) throw new Error(`güvenlik: kurulum klasörü proje dışına çıkıyor: ${realDir}`);
+  return dir;
+}

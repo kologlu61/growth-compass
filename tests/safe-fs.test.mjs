@@ -34,3 +34,20 @@ test('normal klasörde tarama üç çıktıyı yazar', () => {
   const map = JSON.parse(fs.readFileSync(path.join(repo, '.growth-context', 'code-map.json'), 'utf8'));
   assert.ok(map.workspace.stack.frameworks.includes('Next.js'));
 });
+
+test('install-hooks / install-skills: kurulum klasöründeki bağ izlenmez, proje dışına yazılmaz', async () => {
+  const { spawnSync } = await import('node:child_process');
+  const proj = fs.mkdtempSync(path.join(os.tmpdir(), 'gc-link-'));
+  const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'gc-outside-'));
+  fs.mkdirSync(path.join(proj, '.claude/growth-compass'), { recursive: true });
+  fs.symlinkSync(outside, path.join(proj, '.claude/growth-compass/bin'));
+  const r = spawnSync(process.execPath, [path.resolve('bin/cli.js'), 'install-hooks', '--yes', '--root', proj], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(fs.readdirSync(outside), [], 'bağın hedefine hiçbir şey yazılmadı');
+  assert.ok(!fs.lstatSync(path.join(proj, '.claude/growth-compass/bin')).isSymbolicLink());
+  fs.mkdirSync(path.join(proj, '.claude/skills'), { recursive: true });
+  fs.symlinkSync(outside, path.join(proj, '.claude/skills/growth-compass-01-truth-and-limit-audit'));
+  const s = spawnSync(process.execPath, [path.resolve('bin/cli.js'), 'install-skills', '--root', proj], { encoding: 'utf8' });
+  assert.notEqual(s.status, 0, 'bağ olan kurulum klasörü reddedilir');
+  assert.deepEqual(fs.readdirSync(outside), []);
+});
