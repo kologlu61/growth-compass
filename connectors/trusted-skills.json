@@ -39,7 +39,10 @@
       "signals": [
         "effort-away-from-storefront",
         "no-storefront",
-        "paywall-before-value"
+        "paywall-before-value",
+        "api-no-quickstart",
+        "api-key-path-missing",
+        "marketplace-one-sided-onboarding"
       ]
     },
     {
@@ -168,7 +171,20 @@
       ],
       "source": "ortam",
       "signals": [
-        "i18n-parity"
+        "i18n-parity",
+        "i18n-no-hreflang"
+      ]
+    },
+    {
+      "need": "aso",
+      "when": "Mobil mağaza ve uygulamaya geçiş",
+      "skills": [
+        "marketing-skills:aso"
+      ],
+      "source": "https://github.com/coreyhaines31/marketingskills",
+      "signals": [
+        "mobile-no-deep-link",
+        "mobile-no-store-link"
       ]
     }
   ]

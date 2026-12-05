@@ -557,5 +557,8 @@ test('finalizeModeChecks: ipuçları ve vitrin birleşimi', () => {
   assert.equal(chk({ checks: f }, 'i18n', 'hreflang').status, 'var');
   // yalnız tür olmayan kontroller dokunulmaz
   const api = mc({ 'README.md': '# x' }, { modes: ['api'] });
-  assert.deepEqual(finalizeModeChecks(structuredClone(api.checks), { hints: [hint(), hint()], liveSite: live, hasStorefront: true }), api.checks);
+  // quickstart --url ile yeniden değerlendirilir (Task 9); key_path ve usage_metering dokunulmaz
+  const fin = finalizeModeChecks(structuredClone(api.checks), { hints: [hint(), hint()], liveSite: live, hasStorefront: true });
+  assert.deepEqual(fin.api.filter((x) => x.check !== 'quickstart'), api.checks.api.filter((x) => x.check !== 'quickstart'));
+  assert.equal(chk({ checks: fin }, 'api', 'quickstart').status, 'yok');
 });

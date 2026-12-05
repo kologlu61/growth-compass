@@ -500,6 +500,12 @@ export function finalizeModeChecks(checks, { hints = [], liveSite = null, hasSto
   const out = {};
   for (const [mode, list] of Object.entries(checks)) {
     out[mode] = list.map((c) => {
+      // --url verildiyse "doküman ayrı repoda" gerekçesi kalkar: canlı sayfada başlangıç sayfası varsa var, yoksa yok.
+      if (mode === 'api' && c.check === 'quickstart' && c.status === UNK && pages.length) {
+        const QS_LIVE = /quick\s*-?start|getting[\s-]+started|hızlı\s+başlangıç|\/docs?(\/|$)/i;
+        const live = pages.filter((p) => QS_LIVE.test(`${p.url} ${p.title || ''} ${(p.headings || []).join(' ')}`)).map((p) => p.url);
+        return live.length ? mk('quickstart', VAR, live) : mk('quickstart', YOK);
+      }
       if (mode === 'mobile' && c.check === 'store_links') {
         if (c.status === VAR) return c;
         const found = [...hintOf('store_links'), ...liveOf('store_links')];

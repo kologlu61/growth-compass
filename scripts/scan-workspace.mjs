@@ -22,7 +22,7 @@ import { fileURLToPath } from 'node:url';
 import { parseLangPhp, termDrift, readGlossary, glossaryBroken, textLang, normLang } from './lib/terms.mjs';
 import { buildPanelSurfaces, collectTexts, planLimitColumn } from './lib/panel.mjs';
 import { djangoRoutes, railsRoutes, sveltekitRoutes, nuxtRoutes } from './lib/routes-extra.mjs';
-import { extractRoles } from './lib/modes.mjs';
+import { extractRoles, detectModes, modeChecks, finalizeModeChecks } from './lib/modes.mjs';
 const PKG_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 const VERSION = '0.4.0';
@@ -681,8 +681,20 @@ function panelSignals(ps, add) {
   if (strong.length) add('term-drift', 1, `Vitrinin öne çıkardığı terimler panelde geçmiyor: ${strong.slice(0, 5).join(', ')} (eşanlam varsa .growth-context/glossary.yaml).`, `vitrin ilk terimler: ${ps.terms.storefront_top.slice(0, 5).map((x) => `${x.term}×${x.count}`).join(', ')}`);
   const t = ps.trust_entries;
   if (t && t.checked_files > 0 && !t.help && !t.support && !t.status && !t.security_2fa) add('panel-no-help', 1, 'Panel düzeninde/menüsünde yardım, destek, durum ya da 2FA girişi bulunamadı.', `${t.checked_files} düzen/menü dosyası tarandı`);
-  const gaps = ps.coverage.skipped.filter((s) => s.part !== 'all');
+  const gaps = ps.coverage.skipped.filter((s) => s.part !== 'all' && !/^mode/.test(s.part));
   if (gaps.length) add('panel-coverage-gap', 1, `Panel taramasında kontrol edilmeyen bölümler var (bu bölümler 0 değil, kontrol edilmedi: ajan elle doğrulasın): ${gaps.map((g) => `${g.part}: ${g.reason}`).join('; ')}.`, `yığın: ${ps.coverage.stack.join(', ')}`);
+}
+// Tür sinyalleri: önem 2 yalnız tür güveni yüksekse; orta güvende önem 1 ve metin "doğrula" ile biter.
+function modeSignals(w, add) {
+  const conf = (mode) => (w.product_modes?.modes || []).find((m) => m.mode === mode)?.confidence;
+  const status = (mode, check) => (w.mode_checks?.[mode] || []).find((c) => c.check === check);
+  const grade = (mode, text) => (conf(mode) === 'yüksek' ? [2, text] : [1, `${text}; doğrula`]);
+  if (status('api', 'quickstart')?.status === 'yok') { const [sv, t] = grade('api', 'API var ama repoda ve dokümanda hızlı başlangıç (ilk çağrıya götüren kod örneği) bulunamadı'); add('api-no-quickstart', sv, t, 'quickstart: yok'); }
+  if (status('api', 'key_path')?.status === 'yok') { const [sv, t] = grade('api', 'API var ama müşterinin anahtar alacağı yol (anahtar oluşturan yazma rotası) bulunamadı'); add('api-key-path-missing', sv, t, 'key_path: yok'); }
+  if (status('mobile', 'deep_links')?.status === 'yok') add('mobile-no-deep-link', 1, 'Mobil uygulama var ama derin bağlantı (şema, universal link, app link) yapılandırması bulunamadı; web → uygulama geçişi kopuk olabilir.', 'deep_links: yok');
+  if (status('mobile', 'store_links')?.status === 'yok') add('mobile-no-store-link', 2, 'Mobil uygulama var, vitrin var ama vitrinde mağaza bağlantısı (App Store / Google Play) bulunamadı; ziyaretçi uygulamaya geçemez.', 'store_links: yok');
+  if (status('marketplace', 'two_sided_onboarding')?.status === 'yok') { const [sv, t] = grade('marketplace', 'Pazaryeri var ama satıcı tarafı kayıt/başvuru yolu bulunamadı; yalnız alıcı tarafı karşılanıyor olabilir'); add('marketplace-one-sided-onboarding', sv, t, 'two_sided_onboarding: yok'); }
+  if (status('i18n', 'hreflang')?.status === 'yok') add('i18n-no-hreflang', 1, 'Çok dilli vitrin var ama hreflang (dil alternatifi) bulunamadı; arama motoru diller arası eşleştiremez.', 'hreflang: yok');
 }
 function quickSignals(w) {
   const sig = [];
@@ -690,6 +702,7 @@ function quickSignals(w) {
   const tr = w.state_traces || {};
   const mgates = tr.measurement_gates || [];
   panelSignals(w.panel_surfaces, add);
+  modeSignals(w, add);
   const measurementGated = mgates.length && (tr.funnel_or_metrics || []).length;
   if (measurementGated) add('measurement-gated', 3, `Toplu huni ölçümü kodda var ama kapalı (${mgates.map((g) => `${g.key}: ${g.waits_for}`).join(', ')}); açılmadan aktivasyon/gelir ölçülemez${w.analytics_events.count ? '' : '; olay gönderimi de yok'}. Eksik huni olayları: ${(w.tracking_plan?.events || []).filter((e) => e.applies && !e.exists).map((e) => e.event).join(', ') || '-'}.`, `ölçüm kapısı: ${mgates.map((g) => `${g.key} (${g.file})`).join(', ')}; huni kodu: ${tr.funnel_or_metrics.slice(0, 3).join(', ')}`);
   // Ölçüm kapısı sinyali olay yokluğunu da söylüyor: aynı şeyi ikinci sinyalle tekrarlama (brief'te 3 yer var).
@@ -772,7 +785,16 @@ function scan(base, role) {
   const gates = detectGates(files, (f) => read(base, f), lineOf);
   const roles = detectRoles(base, files);
   const stateTraces = detectStateTraces(files, gates);
-  const trackingPlan = buildTrackingPlan({ files, routes, events, stack, planTables: pricing.plan_tables, stateTraces, marketingFiles: surfaces.marketing, rd: (f) => read(base, f) });
+  const rdB = (f) => read(base, f);
+  // Sıra: panel kapsamı -> tür tespiti (API-only kanıtı kapsamdan okunur) -> tür kontrolleri -> ölçüm planı.
+  // Ayrı vitrin deposu panel sayılmaz: panel taraması atlanır.
+  const panelSurfaces = role === 'landing' ? undefined : buildPanelSurfaces({ surfaces, routes, files, rd: rdB, limitColumns: (pricing.limit_enforcement || []).map((c) => c.column), gates, stack });
+  const detected = detectModes({ files, rd: rdB, routes, stack, schema, roles, i18n, panelCoverage: panelSurfaces?.coverage || null });
+  // Landing taramasında yalnız i18n türü çalışır; sonucu ana taramayla birleşir.
+  const productModes = role === 'landing' ? { modes: detected.modes.filter((m) => m.mode === 'i18n'), unchecked: detected.unchecked.filter((u) => u.mode === 'i18n') } : detected;
+  const hasStorefront = surfaces.marketing.length > 0 || role === 'landing' || Boolean(LANDING);
+  const mc = modeChecks({ modes: productModes.modes, files, rd: rdB, routes, stack, marketingFiles: surfaces.marketing, hasStorefront, i18n });
+  const trackingPlan = buildTrackingPlan({ files, routes, events, stack, planTables: pricing.plan_tables, stateTraces, marketingFiles: surfaces.marketing, rd: rdB, modes: productModes.modes });
   const coverage = context._registry_rows.length ? registryCoverage({
     registries: context._registry_rows,
     storefrontTexts: [
@@ -787,9 +809,6 @@ function scan(base, role) {
   for (const f of files.filter((x) => /(^|\/)(package\.json|composer\.json|requirements[^/]*\.txt|pyproject\.toml|go\.mod|Gemfile)$/.test(x) && !x.includes('/fixtures/'))) depsText += (read(base, f) || '') + '\n';
   for (const f of surfaces.marketing.concat(files.filter((x) => /(^|\/)(app|main|layout|_app|_document|root)\.(tsx|jsx|blade\.php)$|views\/layouts\/|PublicLayout/.test(x)))) depsText += (read(base, f) || '').slice(0, 20000) + '\n';
   const toolRecs = recommendTools({ stack, depsText, analyticsEventCount: events.length, flagCount: flags.length, files: files.filter((x) => /sitemap|status/i.test(path.basename(x))) });
-  const rdB = (f) => read(base, f);
-  // Ayrı vitrin deposu panel sayılmaz: panel taraması atlanır.
-  const panelSurfaces = role === 'landing' ? undefined : buildPanelSurfaces({ surfaces, routes, files, rd: rdB, limitColumns: (pricing.limit_enforcement || []).map((c) => c.column), gates, stack });
   const texts = collectTexts({ i18nRaw: i18n._raw, marketingFiles: surfaces.marketing, panelFiles: panelSurfaces ? panelSurfaces.pages.map((p) => p.file) : [], rd: rdB, stack });
   delete i18n._raw;
   return {
@@ -803,7 +822,8 @@ function scan(base, role) {
     evidence: { test_count: evidence.test_count },
     effort, gates, roles, state_traces: stateTraces, tracking_plan: trackingPlan, registry_coverage: coverage, tool_recommendations: toolRecs,
     panel_surfaces: panelSurfaces,
-    _evidence_tests: evidence.tests, _storefront_texts: texts.storefront, _panel_texts: texts.panel,
+    product_modes: productModes, mode_checks: mc.checks,
+    _mode_hints: mc.hints, _evidence_tests: evidence.tests, _storefront_texts: texts.storefront, _panel_texts: texts.panel,
   };
 }
 
@@ -821,6 +841,21 @@ const liveSite = args.url ? await scanLiveSite(String(args.url), CLAIM_PATTERNS,
     if (glossaryBroken(OUT)) ps.coverage.skipped.push({ part: 'terms', reason: 'glossary.yaml biçimi okunamadı (beklenen: - storefront: X / panel: Y)' });
   }
   for (const w of [primary, landing]) if (w) { delete w._storefront_texts; delete w._panel_texts; }
+}
+// Tür kontrolleri: landing + canlı site ipuçlarıyla sonuçlanır; landing'in i18n türü ana taramaya katılır.
+{
+  const pm = primary.product_modes;
+  if (landing?.product_modes.modes.length) {
+    for (const m of landing.product_modes.modes) if (!pm.modes.some((x) => x.mode === m.mode)) { pm.modes.push(m); primary.mode_checks[m.mode] = landing.mode_checks[m.mode] || []; }
+    for (const u of landing.product_modes.unchecked) if (!pm.unchecked.some((x) => x.mode === u.mode && x.reason === u.reason)) pm.unchecked.push(u);
+  }
+  const hasStorefront = primary.surfaces.marketing.count > 0 || Boolean(LANDING);
+  primary.mode_checks = finalizeModeChecks(primary.mode_checks, { hints: [primary._mode_hints, landing?._mode_hints], liveSite, hasStorefront });
+  delete primary._mode_hints; if (landing) delete landing._mode_hints;
+  // Kontrol edilmedi olan her şey kapsama yazılır (sessiz sıfır yok); panel-coverage-gap bu kayıtları saymaz.
+  const sk = primary.panel_surfaces.coverage.skipped;
+  for (const u of pm.unchecked) sk.push({ part: `mode:${u.mode}`, reason: u.reason });
+  for (const [mode, list] of Object.entries(primary.mode_checks)) for (const c of list) if (c.status === 'kontrol edilmedi') sk.push({ part: `mode:${mode}`, reason: `${c.check}: ${c.reason || 'kontrol edilmedi'}` });
 }
 primary.quick_signals = quickSignals(primary);
 primary.skill_handoffs = matchSkills(primary.quick_signals);
@@ -943,6 +978,15 @@ function summaryMd(w, title) {
       const t = ps.trust_entries; if (!t.checked_files) L('- Güven girişleri: kontrol edilmedi (düzen/menü dosyası yok)'); else L(`- Güven girişleri: yardım ${t.help ? '✓' : '✗'} · destek ${t.support ? '✓' : '✗'} · durum ${t.status ? '✓' : '✗'} · 2FA ${t.security_2fa ? '✓' : '✗'}`);
     }
     L(`- Kapsam: şablon ${ps.coverage.adapters.templates.join(', ') || '-'} · rota ${ps.coverage.adapters.routes.join(', ') || '-'}${ps.coverage.skipped.length ? ` · kontrol edilmedi: ${ps.coverage.skipped.map((s) => `${s.part} (${s.reason})`).join('; ')}` : ''}`);
+    L();
+  }
+  if (title === 'Çalışma alanı' && (w.product_modes.modes.length || w.product_modes.unchecked.length)) {
+    L('## Ürün türleri');
+    for (const m of w.product_modes.modes) {
+      L(`- ${m.mode} (güven: ${m.confidence}) — kanıt: ${m.evidence.slice(0, 4).map((e) => e.ref ?? e).join('; ') || '-'}`);
+      for (const c of w.mode_checks[m.mode] || []) L(`  - ${c.check}: ${c.status}${c.status === 'kontrol edilmedi' ? ` (${c.reason || '-'})` : ''}`);
+    }
+    for (const u of w.product_modes.unchecked) L(`- ${u.mode}: kontrol edilmedi (${u.reason})`);
     L();
   }
   L(`### Vitrin sayfaları`);
