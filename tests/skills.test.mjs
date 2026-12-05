@@ -36,14 +36,31 @@ test('05-C mesaj eşleşmesi canlı telemetriye bağlı', () => {
   assert.match(fs.readFileSync('skills/00-compass-orchestrator/references/output-contract.md', 'utf8'), /`EŞLEŞİYOR`/);
 });
 
-test('sürüm 0.3.0 her yerde aynı', () => {
+test('sürüm her yerde aynı', () => {
   const v = JSON.parse(fs.readFileSync('package.json', 'utf8')).version;
-  assert.equal(v, '0.3.0');
+  assert.equal(v, '0.3.1');
   assert.equal(JSON.parse(fs.readFileSync('.claude-plugin/plugin.json', 'utf8')).version, v);
   assert.equal(JSON.parse(fs.readFileSync('.claude-plugin/marketplace.json', 'utf8')).metadata.version, v);
-  assert.match(fs.readFileSync('scripts/scan-workspace.mjs', 'utf8'), /const VERSION = '0\.3\.0'/);
+  assert.match(fs.readFileSync('scripts/scan-workspace.mjs', 'utf8'), /const VERSION = '0\.3\.1'/);
 });
 
 test('README yeni komutları anlatır', () => {
   for (const f of ['README.md', 'README.tr.md']) { const t = fs.readFileSync(f, 'utf8'); assert.match(t, /ledger/, f); assert.match(t, /06-measurement-plan/, f); assert.match(t, /telemetry check/, f); }
+});
+
+test('v0.3.1 skill netleştirmeleri', () => {
+  const s00 = fs.readFileSync('skills/00-compass-orchestrator/SKILL.md', 'utf8');
+  const s01 = fs.readFileSync('skills/01-truth-and-limit-audit/SKILL.md', 'utf8');
+  const s02 = fs.readFileSync('skills/02-persona-and-onboarding/SKILL.md', 'utf8');
+  const oc = fs.readFileSync('skills/00-compass-orchestrator/references/output-contract.md', 'utf8');
+  assert.doesNotMatch(s00, /node <orkestratör-klasörü>\/scripts/);
+  assert.doesNotMatch(s00, /ilk üç bulgusu/);
+  assert.match(s00, /mcp_config_servers/);
+  assert.match(s00, /waits_for_all/);
+  assert.match(s01, /DOĞRU \(kapılı\)/);
+  assert.match(s01, /kayıtta satırı yok/);
+  assert.match(s01, /on_site_gated/);
+  assert.match(s02, /kodda var, kapalı/);
+  assert.match(oc, /karar_veren/);
+  assert.match(oc, /belirsiz/);
 });

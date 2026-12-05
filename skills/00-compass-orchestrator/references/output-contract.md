@@ -38,7 +38,7 @@ Araçtan bağımsızdır: düz Markdown + JSON. İnsan da başka bir ajan da oku
   "audiences": [{ "id": "", "role": "primary|secondary|excluded", "evidence": [""] }],
   "mode": "solo|team",
   "plan_format": "superpowers|openspec|plain",
-  "launch_gate": { "applies": true, "gates": [{ "key": "", "waits_for": "", "evidence": "" }], "owner_queue": [""] },
+  "launch_gate": { "applies": true, "gates": [{ "key": "", "waits_for": "ödeme-sağlayıcı", "waits_for_all": ["ödeme-sağlayıcı", "mali"], "evidence": "", "in_owner_queue": true }], "owner_queue": [{ "file": "", "item": "", "maps_to_gate": "" }] },
   "live_telemetry": { "level": 0, "sources": [""], "errors": [{ "tool": "", "error": "", "at": "ISO" }] },
   "steps": { "truth_audit": "todo|done", "audience": "todo|done", "compass": "todo|done|blocked-low-confidence", "site_map": "todo|done|skipped", "growth_lab": "todo|done|skipped", "acquisition": "todo|done|skipped" },
   "top_findings": [{ "id": "", "summary": "", "ice": [0, 0, 0], "close_by": "code|human|decision", "evidence": [""] }],
@@ -62,6 +62,7 @@ Araçtan bağımsızdır: düz Markdown + JSON. İnsan da başka bir ajan da oku
 | `GİZLİ DEĞER` | Kodda var ve açık, vitrinde yok (ürünü küçük satmak) |
 | `STATİK` | Elle yazılmış, dinamik olmalı |
 | `EŞLEŞİYOR` / `KISMİ` / `KOPUK` | Mesaj eşleşmesi (05-C): sorgu/reklam başlığı ↔ iniş sayfası ↔ kayıt satırı |
+| `DOĞRU (kapılı)` | Cümle vitrinde bayrak/koşul arkasında; kapı kapalıyken görünmüyor. Bulgu değil |
 | `KİTLE UYUMSUZ` | Metin doğru ama hizmet edilemeyen kitleyi çağırıyor (ör. bir rakibin kullanıcılarını çağırıp onların en yaygın ihtiyacını desteklememek) |
 | `KAYNAK ÇELİŞKİSİ` | Girdi belgesi kendi içinde çelişiyor (ör. kayıt kendi yasakladığı cümleyi örnek veriyor) |
 | `ESKİMİŞ` | Girdi belgesi, sonradan tarihlenmiş bir kararla geçersizleşmiş |
@@ -72,12 +73,13 @@ Araçtan bağımsızdır: düz Markdown + JSON. İnsan da başka bir ajan da oku
 ## decisions.md
 
 ```
-| kimlik | tarih | kapı | soru | seçenekler | öneri (ICE) | kanıt | kapatma türü | karar | kim | gerekçe |
+| kimlik | tarih | kapı | soru | seçenekler | öneri (ICE) | kanıt | kapatma türü | kapatan | karar | karar_veren | gerekçe |
 ```
 
 - **kapı:** KAPI 1 / 2 / 3 ya da geliştirme
-- **kapatma türü:** kod / insan (kim: sahip, hukuk, mali, sağlayıcı) / karar
-- Etkileşimsiz koşuda `karar = BEKLİYOR`, `kim` boş; soru ve seçenekler **zorunlu**.
+- **kapatma türü:** kod / insan / karar. **kapatan:** işi yapacak taraf (ajan, sahip, hukuk, mali, sağlayıcı). **karar_veren:** kararı veren kişi (çoğunlukla sahip).
+- **Bekleme türleri (`waits_for`):** ödeme-sağlayıcı · mali · hukuk · canlı-kabul · altyapı · dış-sağlayıcı · sahip-kararı (yalnız açık kanıtla) · belirsiz (tarama kanıt bulamadı; ajan belirler).
+- Etkileşimsiz koşuda `karar = BEKLİYOR`, `karar_veren` boş; soru ve seçenekler **zorunlu**.
 
 ## ICE ölçeği ve birleştirme
 

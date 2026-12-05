@@ -10,10 +10,9 @@ import path from 'node:path';
 import { CLAIM_PATTERNS } from './claims.mjs';
 import { parseRegistry } from './registry.mjs';
 import { detectGates } from './gates.mjs';
+import { tokens, STOREFRONT_NS, gatedAt } from './text.mjs';
 
-const MARKETING_NS = /(?:^|\/)(?:locales|lang|i18n|messages)\/[a-z]{2}(?:[-_][A-Za-z]{2})?\/(marketing|landing|home|welcome|pricing|public|site|website|features?|seo|blog|agency|ajans|security|guvenlik)\.json$/i;
-const norm = (s) => s.toLowerCase().replace(/\{\{[^}]*\}\}/g, ' ').replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
-const tokens = (s) => [...new Set(norm(s).split(' ').filter((w) => w.length >= 4))];
+const MARKETING_NS = new RegExp(`(?:^|/)(?:locales|lang|i18n|messages)/[a-z]{2}(?:[-_][A-Za-z]{2})?/(${STOREFRONT_NS})\\.json$`, 'i');
 const overlap = (a, b) => { const ta = tokens(a); if (ta.length < 2) return 0; const tb = new Set(tokens(b)); return ta.filter((w) => tb.has(w)).length / ta.length; };
 
 function flatStrings(o, pre = '', acc = []) {
@@ -44,7 +43,10 @@ export function quickCheck({ root, codeMap, changed, baseText = () => null }) {
     if (MARKETING_NS.test(f) || marketingFiles.has(f)) {
       let strings = [];
       if (f.endsWith('.json')) { try { strings = flatStrings(JSON.parse(t)); } catch { notes.push({ level: 'warn', file: f, text: 'JSON okunamadı' }); continue; } }
-      else strings = [...t.matchAll(/>\s*([^<>{}\n]{12,200}?)\s*</g)].map((m) => [`satır ${lineOf(t, m.index)}`, m[1].trim()]);
+      else strings = [...t.matchAll(/>\s*([^<>{}\n]{12,200}?)\s*</g)].map((m) => [`satır ${lineOf(t, m.index)}`, m[1].trim(), gatedAt(t, lineOf(t, m.index) - 1)]);
+      // i18n anahtarı: vitrin dosyalarında TAM anahtarın kullanıldığı satır koşul içinde mi?
+      const keyGated = (key) => { for (const mf of marketingFiles) { const mt = mf === f ? null : readSafe(root, mf); if (!mt) continue; const i = mt.split('\n').findIndex((l) => l.includes(`'${key}'`) || l.includes(`"${key}"`) || l.includes(`:${key}'`) || l.includes(`:${key}"`)); if (i >= 0) return gatedAt(mt, i); } return false; };
+      if (f.endsWith('.json')) strings = strings.map(([k, v]) => [k, v, keyGated(k)]);
       // Yalnız yeni/değişen cümleler: önceki sürümde (HEAD) aynı metin varsa atla
       const prev = baseText(f);
       if (prev) {
@@ -54,14 +56,20 @@ export function quickCheck({ root, codeMap, changed, baseText = () => null }) {
         const seen = new Set(old);
         strings = strings.filter(([, v]) => !seen.has(v));
       }
-      for (const [key, val] of strings) {
+      for (const [key, val, isGated] of strings) {
         const tags = CLAIM_PATTERNS.filter(([, re]) => re.test(val)).map(([tg]) => tg);
-        if (!tags.length) continue;
-        if (!rows.length) { if (tags.includes('absolute')) notes.push({ level: 'info', file: `${f}#${key}`, text: `mutlak iddia adayı (iddia kaydı yok): "${val.slice(0, 90)}"` }); continue; }
         let best = null;
         for (const r of rows) for (const s of r.sentences) { const sc = overlap(s, val); if (!best || sc > best.sc) best = { sc, r }; }
-        if (best && best.sc >= 0.8 && (best.r.section === 'forbidden' || best.r.section === 'conditional')) notes.push({ level: 'warn', file: `${f}#${key}`, text: `${best.r.section === 'forbidden' ? 'YASAK' : 'KOŞULLU'} kayıt satırına benziyor (\`${best.r.id}\`, ${best.r.file}): "${val.slice(0, 90)}"` });
-        else if (!best || best.sc < 0.6) notes.push({ level: 'info', file: `${f}#${key}`, text: `kayıtta karşılığı olmayan iddia adayı [${tags.join(',')}]: "${val.slice(0, 90)}"` });
+        // Yasak/koşullu satıra benzerlik iddia etiketinden bağımsız kontrol edilir.
+        if (best && best.sc >= 0.8 && (best.r.section === 'forbidden' || best.r.section === 'conditional')) {
+          const kind = best.r.section === 'forbidden' ? 'YASAK' : 'KOŞULLU';
+          if (isGated) notes.push({ level: 'info', file: `${f}#${key}`, text: `kapılı (koşul arkasında) ${kind} satır cümlesi (\`${best.r.id}\`): kapının kapalıyken gizlediğini doğrula: "${val.slice(0, 90)}"` });
+          else notes.push({ level: 'warn', file: `${f}#${key}`, text: `${kind} kayıt satırına benziyor (\`${best.r.id}\`, ${best.r.file}): "${val.slice(0, 90)}"` });
+          continue;
+        }
+        if (!tags.length) continue;
+        if (!rows.length) { if (tags.includes('absolute')) notes.push({ level: 'info', file: `${f}#${key}`, text: `mutlak iddia adayı (iddia kaydı yok): "${val.slice(0, 90)}"` }); continue; }
+        if (!best || best.sc < 0.6) notes.push({ level: 'info', file: `${f}#${key}`, text: `kayıtta karşılığı olmayan iddia adayı [${tags.join(',')}]: "${val.slice(0, 90)}"` });
       }
     }
     // 2) config kapıları

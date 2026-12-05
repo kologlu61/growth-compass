@@ -54,9 +54,9 @@ test('Laravel 0.2.1: rota önekleri, kapılar, kayıt modu, defter, roller, test
   assert.ok(g.some((x) => x.kind === 'evidence-list'));
   const c = w.registry_coverage;
   const missing = c.approved_not_on_site.map((x) => x.id).sort();
-  assert.deepEqual(missing, ['client-report', 'destek', 'uyari'], 'izinli+açık ama vitrinde yok; kapalı satır hariç, bulk-redeploy vitrinde');
-  assert.deepEqual(c.on_site_not_approved.map((x) => x.id), ['sinirsiz']);
-  assert.deepEqual(c.verified_not_in_registry.map((x) => x.id), ['staging-kopya']);
+  assert.deepEqual(missing, ['client-report', 'destek', 'uyari', 'veri-bolgesi'], 'izinli+açık ama vitrinde yok; kapalı satır hariç, bulk-redeploy vitrinde');
+  assert.deepEqual(c.on_site_not_approved.map((x) => x.id).sort(), ['imzali-webhook', 'sinirsiz']);
+  assert.deepEqual(c.verified_not_in_registry.map((x) => x.id).sort(), ['staging-kopya', 'yedeğe-alma']);
   assert.deepEqual(w.roles[0].values, ['owner', 'developer', 'billing']);
   assert.equal(w.evidence.test_count, 1, '.gitkeep ve fixtures test sayılmaz');
   assert.ok(w.marketing_copy.claim_candidates.some((x) => x.tags.includes('duration') && /5 saniyede/.test(x.text)), 'Türkçe ekli süre');

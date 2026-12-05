@@ -32,7 +32,7 @@ Vitrindeki ana vaat ile kayıt sonrası ilk ekranları yan yana koy: kayıt → 
 - **Ödemeden ilk değere yol var mı?** Ücretsiz katman, deneme, örnek veri, sandbox — hangisi açık (kanıt: bayrak/kapı)? Hepsi kapalıysa ve ödeme de canlı değilse aktivasyon hücresi 🔴 ve kapatma türü genellikle *karar* ya da *insan*.
 - Hero'daki vaat panelde kaç tıkta gerçekleşiyor?
 - Boş durum ekranı kitleye göre farklı mı (ajans vs bireysel)?
-- İlk değer anı (aha) tanımlı ve **ölçülüyor** mu? Olay yoksa tarama `state_traces`'e bak: durum tutuluyorsa (onboarding adımı, gelir sorgusu) bulgu "toplu metrik yok", tutulmuyorsa "ölçüm yok".
+- İlk değer anı (aha) tanımlı ve **ölçülüyor** mu? Olay yoksa tarama `state_traces`'e bak. Üç durum: (1) `measurement_gates` + huni kodu var → "toplu metrik **kodda var, kapalı**" (kapının beklediği: hukuk/bayrak; kapatma türü insan/karar); (2) durum tutuluyor (onboarding adımı, gelir sorgusu) → "toplu metrik yok"; (3) hiçbiri → "ölçüm yok".
 
 ## Çıktı biçimi
 

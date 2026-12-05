@@ -21,7 +21,7 @@ import { buildTrackingPlan } from './lib/tracking.mjs';
 import { fileURLToPath } from 'node:url';
 const PKG_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
-const VERSION = '0.3.0';
+const VERSION = '0.3.1';
 
 // ---------- argümanlar ----------
 const args = parseArgs(process.argv.slice(2));
@@ -450,7 +450,7 @@ function detectContext(base, files) {
   const ledgers = [];
   for (const f of mdFiles.filter((x) => /^docs\//.test(x))) {
     const t = read(base, f) || '';
-    if (/^(DOĞRULANDI|VERIFIED):\s*[a-z0-9-]+/m.test(t) || /^\|\s*`[a-z0-9-]+`\s*\|.*\b(DOĞRULANDI|VERIFIED)\b/m.test(t)) ledgers.push(parseLedger(t, f));
+    if (/^\s*(?:[-*+]\s+)?(?:\*\*)?(DOĞRULANDI|VERIFIED)(?:\*\*)?:/m.test(t) || /^\|\s*`[^`]+`\s*\|.*(DOĞRULANDI|VERIFIED)/m.test(t)) ledgers.push(parseLedger(t, f));
   }
   const docTypes = {
     evidence_ledgers: ledgers.map((l) => `${l.file} (${l.verified_ids.length} doğrulanmış)`),
@@ -521,7 +521,7 @@ function detectDomains(files) {
 // ---------- 13b. Roller (kitle ↔ rol matrisinin girdisi) ----------
 function detectRoles(base, files) {
   const roles = [];
-  for (const f of files.filter((x) => /Role|Permission|Ability/i.test(path.basename(x)) && /\.(php|ts|tsx|py)$/.test(x) && !/(^|\/)tests?\//.test(x))) {
+  for (const f of files.filter((x) => /Role|Permission|Ability/i.test(path.basename(x)) && !wordSet('status|server|availability|node|domain|kind|stage').test(x) && /\.(php|ts|tsx|py)$/.test(x) && !/(^|\/)tests?\//.test(x))) {
     const t = read(base, f); if (!t) continue;
     const cases = [...t.matchAll(/case\s+(\w+)\s*=\s*['"]([\w-]+)['"]/g)].map((m) => m[2]);
     const tsUnion = t.match(/type\s+\w*Role\w*\s*=\s*((?:\s*\|?\s*['"][\w-]+['"])+)/);
@@ -532,13 +532,22 @@ function detectRoles(base, files) {
 }
 
 // ---------- 13c. Durum izleri: "olay yok" ama aktivasyon/gelir durumu tutuluyor mu? ----------
-function detectStateTraces(files) {
-  const pick = (re) => files.filter((f) => re.test(path.basename(f)) && /\.(php|ts|tsx|py)$/.test(f) && !/(^|\/)tests?\/|\.test\./.test(f)).slice(0, 12);
+// Ad parçaları (camelCase/_/-) üzerinden eşleşir: 'ram' AttributionParams'ı, 'log' Catalog'u yakalamasın.
+const nameWords = (f) => path.basename(f).replace(/\.[^.]+$/, '').replace(/([a-z0-9])([A-Z])/g, '$1 $2').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+const wordSet = (list) => { const s = new Set(list.split('|')); return { test: (f) => nameWords(f).some((w) => s.has(w) || s.has(w.replace(/s$/, ''))) }; };
+const RESOURCE = wordSet('server|cpu|memory|ram|disk|bandwidth|resource|node|container|uptime|latency|monitor|monitoring|health');
+function detectStateTraces(files, gates) {
+  const pick = (re, not) => files.filter((f) => re.test(path.basename(f)) && (!not || !not.test(f)) && /\.(php|ts|tsx|py)$/.test(f) && !/(^|\/)tests?\/|\.test\./.test(f)).slice(0, 12);
+  // Ölçümün üçüncü durumu: toplu metrik kodda var ama bayrak/hukuk onayıyla kapalı.
+  const measurement_gates = (gates?.items || []).filter((g) => /measurement|analytics|tracking|attribution|olcum|ölçüm/i.test(g.key) && !/debug|verbose|log(s|ging)?\b/i.test(g.key) && (g.value === 'false' || g.kind === 'env-flag')).map((g) => ({ key: g.key, file: g.file, waits_for: g.waits_for })).slice(0, 10);
   return {
-    activation: pick(/onboarding|activation|welcome|checklist|firstrun|getting.?started/i),
+    activation: pick(/onboarding|activation|welcome|checklist|firstrun|getting.?started/i, wordSet('template|admin')),
     revenue: pick(/revenue|mrr|arr|earning|income|gelir/i),
-    funnel_or_metrics: pick(/funnel|metric|kpi|cohort|retention|analytics(?!Event)/i),
-    note: 'Durum izi ≠ ölçüm. Bunlar varsa "olay yok" bulgusu "toplu metrik yok" olarak yumuşar.',
+    // Güçlü huni adları önce; genel 'metric' adları ancak yer kalırsa. Veri saklama (Audit/Log retention) huni değil.
+    funnel_or_metrics: [...new Set([...pick(/funnel|conversion|attribution|cohort|measurement|kpi/i, RESOURCE), ...pick(/retention|metric|analytics(?!Event)/i, wordSet('server|cpu|memory|ram|disk|bandwidth|resource|node|container|uptime|latency|monitor|monitoring|health|audit|log|backup|cursor|point|row|resolution|cap|push'))])].slice(0, 12),
+    resource_metrics: pick(/metric|usage|monitor/i).filter((f) => RESOURCE.test(f)),
+    measurement_gates,
+    note: 'Durum izi ≠ ölçüm. Huni izi + ölçüm kapısı varsa durum "toplu metrik kodda var, kapalı" olur.',
   };
 }
 
@@ -567,11 +576,17 @@ function effortBucket(f) {
 function quickSignals(w) {
   const sig = [];
   const add = (id, severity, text, evidence) => sig.push({ id, severity, text, evidence });
-  if (w.analytics_events.count === 0) {
-    const tr = w.state_traces || {};
+  const tr = w.state_traces || {};
+  const mgates = tr.measurement_gates || [];
+  const measurementGated = mgates.length && (tr.funnel_or_metrics || []).length;
+  if (measurementGated) add('measurement-gated', 3, `Toplu huni ölçümü kodda var ama kapalı (${mgates.map((g) => `${g.key}: ${g.waits_for}`).join(', ')}); açılmadan aktivasyon/gelir ölçülemez${w.analytics_events.count ? '' : '; olay gönderimi de yok'}. Eksik huni olayları: ${(w.tracking_plan?.events || []).filter((e) => e.applies && !e.exists).map((e) => e.event).join(', ') || '-'}.`, `ölçüm kapısı: ${mgates.map((g) => `${g.key} (${g.file})`).join(', ')}; huni kodu: ${tr.funnel_or_metrics.slice(0, 3).join(', ')}`);
+  // Ölçüm kapısı sinyali olay yokluğunu da söylüyor: aynı şeyi ikinci sinyalle tekrarlama (brief'te 3 yer var).
+  if (w.analytics_events.count === 0 && !measurementGated) {
     const hasTrace = (tr.activation?.length || 0) + (tr.revenue?.length || 0) > 0;
     const missing = (w.tracking_plan?.events || []).filter((e) => e.applies && !e.exists).map((e) => e.event);
-    add('no-conversion-events', 3, hasTrace ? 'Kodda ürün içi dönüşüm olayı yok; aktivasyon/gelir DURUMU tutuluyor ama toplu huni metriği yok.' : 'Kodda ürün içi dönüşüm olayı yok: kayıt → ilk değer → ödeme hunisi ölçülemiyor.', `analitik: ${w.stack.analytics.join(', ') || 'yok'}${hasTrace ? `; durum izi: ${[...(tr.activation || []), ...(tr.revenue || [])].slice(0, 3).join(', ')}` : ''}${missing.length ? `; eksik huni olayları: ${missing.join(', ')}` : ''}`);
+    const mg = tr.measurement_gates || []; const funnelCode = (tr.funnel_or_metrics || []).length > 0;
+    const text = funnelCode && mg.length ? `Toplu huni ölçümü kodda var ama kapalı (${mg.map((g) => `${g.key}: ${g.waits_for}`).join(', ')}); olay gönderimi de yok.` : hasTrace ? 'Kodda ürün içi dönüşüm olayı yok; aktivasyon/gelir DURUMU tutuluyor ama toplu huni metriği yok.' : 'Kodda ürün içi dönüşüm olayı yok: kayıt → ilk değer → ödeme hunisi ölçülemiyor.';
+    add('no-conversion-events', 3, text, `analitik: ${w.stack.analytics.join(', ') || 'yok'}${mg.length ? `; ölçüm kapısı: ${mg.map((g) => `${g.key} (${g.file})`).join(', ')}; huni kodu: ${tr.funnel_or_metrics.slice(0, 3).join(', ')}` : ''}${hasTrace ? `; durum izi: ${[...(tr.activation || []), ...(tr.revenue || [])].slice(0, 3).join(', ')}` : ''}${missing.length ? `; eksik huni olayları: ${missing.join(', ')}` : ''}`);
   }
   if (w.surfaces.panel.count > 0 && w.surfaces.marketing.count === 0 && !w.topology.separate_landing) add('no-storefront', 3, 'Panel var, vitrin bulunamadı (ayrı repo ise --landing, canlı site ise --url verin).', `panel sayfası: ${w.surfaces.panel.count}`);
   const unenforced = (w.pricing.limit_enforcement || []).filter((c) => c.code_refs === 0);
@@ -594,14 +609,17 @@ function quickSignals(w) {
   if (g?.count) {
     const guards = g.items.filter((x) => x.kind === 'launch-guard');
     const stubs = g.items.filter((x) => x.kind === 'stub-driver');
-    const external = [...new Set([...guards, ...stubs].map((x) => x.waits_for).filter((k) => k !== 'sahip-kararı'))];
+    const external = [...new Set([...guards, ...stubs].map((x) => x.waits_for).filter((k) => k !== 'sahip-kararı' && k !== 'belirsiz'))];
     if (guards.length || stubs.some((x) => /ödeme|mali/.test(x.waits_for))) add('launch-gate-external', 3, `Açılış ${guards.length} bekçi ve ${stubs.length} stub sürücüye bağlı; bekledikleri kanıt türleri: ${external.join(', ') || 'sahip kararı'}. Darboğaz kod dışında olabilir.`, [...guards, ...stubs].slice(0, 4).map((x) => `${x.key} (${x.file})`).join(', '));
     const flagsOff = g.items.filter((x) => x.kind === 'literal-flag' && x.value === 'false').length;
     if (flagsOff >= 3) add('closed-flags', 2, `${flagsOff} env'siz kapı bayrağı kapalı; bir kısmının kanıtı hazır olabilir ("yalnız bayrak kararı" en ucuz kazanımdır).`, g.items.filter((x) => x.kind === 'literal-flag' && x.value === 'false').slice(0, 4).map((x) => x.key).join(', '));
   }
   const cov = w.registry_coverage;
   if (cov?.approved_not_on_site?.length) add('approved-not-on-site', 3, `Kayıtta izinli ve kapalı olmayan ${cov.approved_not_on_site.length} iddia vitrinde geçmiyor: ürün olduğundan küçük satılıyor olabilir.`, cov.approved_not_on_site.slice(0, 5).map((x) => x.id).join(', '));
+  if (cov?.invalid_ledger_marks?.length) add('ledger-mark-invalid', 2, `Kanıt defterinde ${cov.invalid_ledger_marks.length} işaret satır başında değil (madde imli/girintili); defter okuyucuları bunları doğrulanmış saymayabilir.`, cov.invalid_ledger_marks.slice(0, 3).map((x) => `${x.id} @ ${x.line}`).join(', '));
+  if (cov?.registry_claims_evidence_missing?.length) add('registry-evidence-missing', 2, `${cov.registry_claims_evidence_missing.length} kayıt satırı defter kanıtı gösteriyor ama defterde geçerli DOĞRULANDI işareti yok.`, cov.registry_claims_evidence_missing.slice(0, 3).map((x) => x.id).join(', '));
   if (cov?.verified_not_in_registry?.length) add('verified-not-in-registry', 2, `Kanıt defterinde doğrulanmış ${cov.verified_not_in_registry.length} kimliğin kayıtta satırı yok (gizli değer adayı).`, cov.verified_not_in_registry.slice(0, 5).map((x) => x.id).join(', '));
+  if (cov?.forbidden_terms_on_site?.length) add('forbidden-term-on-site', 2, `Kayıtta yasak/koşullu ${cov.forbidden_terms_on_site.length} konunun terimi vitrinde kapısız geçiyor (doğrula: anlatılıyor mu, yalnız anılıyor mu?).`, cov.forbidden_terms_on_site.slice(0, 3).map((x) => `${x.id}:${x.term} @ ${x.where}`).join(', '));
   if (cov?.on_site_not_approved?.length) add('on-site-not-approved', 3, `Koşullu/yasak ${cov.on_site_not_approved.length} kayıt satırının cümlesi vitrinde geçiyor gibi.`, cov.on_site_not_approved.slice(0, 3).map((x) => `${x.id} @ ${x.where}`).join(', '));
   if (!w.context.context_docs.some((d) => /product-marketing|PRODUCT/i.test(d))) add('no-product-context', 1, 'Ürün/konumlandırma bağlam dosyası yok; pazarlama skilleri her seferinde baştan sorar.', 'context_docs');
   for (const r of (w.tool_recommendations?.recommendations || []).filter((x) => ['analytics', 'live_chat'].includes(x.need) && !sig.some((s) => s.id === 'no-conversion-events' && x.need === 'analytics'))) add(`missing-${r.need}`, 1, r.signal, r.options.join(' / '));
@@ -641,15 +659,15 @@ function scan(base, role) {
   const effort = effortMap(effortRaw, effortBucket, readCellRules(OUT));
   const gates = detectGates(files, (f) => read(base, f), lineOf);
   const roles = detectRoles(base, files);
-  const stateTraces = detectStateTraces(files);
+  const stateTraces = detectStateTraces(files, gates);
   const trackingPlan = buildTrackingPlan({ files, routes, events, stack, planTables: pricing.plan_tables, stateTraces, marketingFiles: surfaces.marketing, rd: (f) => read(base, f) });
   const coverage = context._registry_rows.length ? registryCoverage({
     registries: context._registry_rows,
     storefrontTexts: [
-      ...Object.entries(i18n._raw).flatMap(([lang, nss]) => Object.entries(nss).filter(([ns]) => /^(marketing|landing|home|welcome|pricing|public|site|website|features?|seo|blog|agency|ajans|security|guvenlik)$/i.test(ns)).flatMap(([, v]) => Object.entries(v.keys).filter(([, val]) => typeof val === 'string').map(([k, val]) => ({ text: val, where: `${v.file}#${k}` })))),
+      ...Object.entries(i18n._raw).flatMap(([lang, nss]) => Object.entries(nss).filter(([ns]) => /^(marketing|landing|home|welcome|pricing|public|site|website|features?|seo|blog|agency|ajans|security|guvenlik|help|yardim|status|durum|faq|sss|docs|legal)$/i.test(ns)).flatMap(([, v]) => Object.entries(v.keys).filter(([, val]) => typeof val === 'string').map(([k, val]) => ({ text: val, where: `${v.file}#${k}` })))),
       ...surfaces.marketing.map((f) => ({ text: (read(base, f) || '').replace(/<[^>]+>/g, ' '), where: f })),
     ],
-    storefrontCode: surfaces.marketing.map((f) => read(base, f) || ''),
+    storefrontCode: surfaces.marketing.map((f) => ({ file: f, text: read(base, f) || '' })),
     ledgers: context._ledgers,
   }) : null;
   delete context._registry_rows; delete context._ledgers;
@@ -726,7 +744,7 @@ function summaryMd(w, title) {
     const e = w.effort;
     L(`### Emek haritası — son ${e.window_days} gün: ${e.commits} commit, ${e.files_changed} dosya değişimi, hijyen ${e.hygiene_commits}, kapalı doğan ${e.closed_born_commits}`);
     L(`- Katman: ${Object.entries(e.layers).map(([k, v]) => `${k} ${v}`).join(' · ')}`);
-    L(`- Huni: ${Object.entries(e.funnel).map(([k, v]) => `${k} ${v}`).join(' · ')}`);
+    L(`- Huni: ${Object.entries(e.funnel).map(([k, v]) => `${k} ${v}`).join(' · ')}${e.unknown_share >= 0.3 ? ` · ⚠ eşlenemeyen pay %${Math.round(e.unknown_share * 100)}: hücre sayılarını cell-rules.yaml ile düzeltmeden yorumlama` : ''}`);
     L(`- En yoğun hücreler: ${Object.entries(e.top_cells).slice(0, 8).map(([k, v]) => `${k} ${v}`).join(' · ')}`);
     L(`- Hız: günde en çok ${e.velocity.max_per_day}, ortalama ${e.velocity.avg_per_day}. ${e.caveat}${e.rules_applied ? ` (cell-rules: ${e.rules_applied} kural)` : ' Eşlemeyi düzeltmek için: .growth-context/cell-rules.yaml'}`);
     L();
@@ -751,7 +769,9 @@ function summaryMd(w, title) {
     L(`### Kayıt modu — ${c.registry_rows} kayıt satırı (${Object.entries(c.by_section).map(([k, v]) => `${k} ${v}`).join(', ')})`);
     L(`- **İzinli ama vitrinde yok (${c.approved_not_on_site.length}):** ${c.approved_not_on_site.slice(0, 15).map((x) => `\`${x.id}\``).join(', ') || '-'}`);
     L(`- **Defterde doğrulanmış, kayıtta yok (${c.verified_not_in_registry.length}):** ${c.verified_not_in_registry.slice(0, 10).map((x) => `\`${x.id}\``).join(', ') || '-'}`);
-    L(`- **Koşullu/yasak ama vitrinde geçiyor gibi (${c.on_site_not_approved.length}):** ${c.on_site_not_approved.slice(0, 10).map((x) => `\`${x.id}\``).join(', ') || '-'}`);
+    L(`- **Kapılı (bayrak/koşul arkasında) koşullu/yasak cümle (${(c.on_site_gated || []).length}):** ${(c.on_site_gated || []).map((x) => `\`${x.id}\``).join(', ') || '-'}`);
+    L(`- **Yasak konu terimi vitrinde (${(c.forbidden_terms_on_site || []).length}):** ${(c.forbidden_terms_on_site || []).slice(0, 10).map((x) => `\`${x.id}\`:${x.term}`).join(', ') || '-'}`);
+    L(`- **Koşullu/yasak ama vitrinde kapısız geçiyor gibi (${c.on_site_not_approved.length}):** ${c.on_site_not_approved.slice(0, 10).map((x) => `\`${x.id}\``).join(', ') || '-'}`);
     L(`- Yöntem: ${c.method}`);
     L();
   }
