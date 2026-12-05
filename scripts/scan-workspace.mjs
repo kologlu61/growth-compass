@@ -10,8 +10,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { ensureSafeDir, safeWrite } from './lib/safe-fs.mjs';
+import { readOverrides } from './lib/overrides.mjs';
+import { scanLiveSite } from './lib/live-site.mjs';
+import { recommendTools } from './lib/stack-tools.mjs';
+import { fileURLToPath } from 'node:url';
+const PKG_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
-const VERSION = '0.1.0';
+const VERSION = '0.2.0';
 
 // ---------- argümanlar ----------
 const args = parseArgs(process.argv.slice(2));
@@ -330,7 +335,42 @@ function detectPricing(base, files, schema) {
   const byName = {};
   for (const s of limitSignals) (byName[s.name] ??= []).push(s.file);
   const configPlans = files.filter((f) => /config\/.*(plan|pricing|billing|subscription)\w*\.(php|ts|js|json)$/i.test(f));
-  return { plan_tables: planTables, plan_config_files: configPlans, limit_symbols: Object.entries(byName).sort((a, b) => b[1].length - a[1].length).slice(0, 60).map(([name, fs_]) => ({ name, count: fs_.length, sample: fs_.slice(0, 3) })) };
+  // Plan tablosu sütunları (migration'lardan) ve her limit sütununun kodda kaç yerde geçtiği.
+  // Hiç geçmeyen limit sütunu = "vitrinde/katalogda var ama zorlanmıyor olabilir" sinyali (hüküm değil).
+  const planColumns = [];
+  const planTableObjs = schema.filter((t) => planTables.includes(t.name));
+  for (const t of planTableObjs) {
+    const migFiles = files.filter((f) => /migrations\/.*\.php$/.test(f) && new RegExp(`Schema::(create|table)\\(\\s*['"]${t.name}['"]`).test(read(base, f) || ''));
+    for (const f of migFiles) {
+      const full = read(base, f) || '';
+      // Yalnız bu tablonun Schema bloğu: eşleşmeden bir sonraki Schema:: çağrısına kadar
+      for (const blk of full.matchAll(new RegExp(`Schema::(?:create|table)\\(\\s*['"]${t.name}['"]`, 'g'))) {
+      const rest = full.slice(blk.index + 10);
+      const endRel = rest.search(/Schema::/);
+      const txt = full.slice(0, blk.index + 10 + (endRel < 0 ? rest.length : endRel));
+      const from = blk.index;
+      for (const m of txt.slice(from).matchAll(/\$table->(\w+)\(\s*['"](\w+)['"]/g)) {
+        m.index += from;
+        if (['foreign', 'index', 'unique', 'dropColumn', 'renameColumn', 'primary'].includes(m[1])) continue;
+        if (!planColumns.some((c) => c.table === t.name && c.column === m[2])) planColumns.push({ table: t.name, column: m[2], type: m[1], file: `${f}:${lineOf(full, m.index)}` });
+      }
+      }
+    }
+    for (const f of files.filter((x) => x.endsWith('.prisma'))) {
+      const txt = read(base, f) || '';
+      const block = txt.match(new RegExp(`model\\s+${t.name}\\s*\\{([\\s\\S]*?)\\}`, 'i'));
+      if (block) for (const m of block[1].matchAll(/^\s*(\w+)\s+(\w+)/gm)) planColumns.push({ table: t.name, column: m[1], type: m[2], file: f });
+    }
+  }
+  const limitCols = planColumns.filter((c) => /limit|max|quota|count|seats?|allow|disk|storage|bandwidth|sites?|users?|members?|preview|cron|backup/i.test(c.column) && !/^(id|name|slug|created_at|updated_at)$/.test(c.column));
+  const codeFiles = files.filter((x) => /\.(php|ts|tsx|js|py)$/.test(x) && !/migrations|\/tests?\/|\.test\.|\.spec\.|locales|seeders?|factories/.test(x));
+  const enforcement = limitCols.map((c) => {
+    const re = new RegExp(`\\b${c.column}\\b`);
+    const refs = [];
+    for (const f of codeFiles) { const txt = read(base, f); if (txt && re.test(txt)) { refs.push(f); if (refs.length >= 20) break; } }
+    return { ...c, code_refs: refs.length, sample: refs.slice(0, 4) };
+  });
+  return { plan_tables: planTables, plan_config_files: configPlans, plan_columns: planColumns.length, limit_enforcement: enforcement, limit_symbols: Object.entries(byName).sort((a, b) => b[1].length - a[1].length).slice(0, 60).map(([name, fs_]) => ({ name, count: fs_.length, sample: fs_.slice(0, 3) })) };
 }
 
 // ---------- 9. Analitik / dönüşüm olayları ----------
@@ -385,7 +425,8 @@ function detectLifecycle(base, files, surfaces, routes, stack) {
   const codeFiles = files.filter((f) => /\.(php|ts|tsx|js|jsx|vue|py|go|rb|dart|svelte)$/.test(f)).length;
   const hasPanel = surfaces.panel.length > 0 || routes.some((r) => /dashboard|\/app\b|panel|settings/.test(r.path));
   const hasMarketing = surfaces.marketing.length > 0;
-  const phase = codeFiles < 5 ? 'idea' : hasPanel && hasMarketing ? 'panel+storefront' : hasPanel ? 'panel-only' : hasMarketing ? 'storefront-only' : 'code-without-ui';
+  const noProduct = codeFiles === 0 || (routes.length === 0 && !hasPanel && !hasMarketing && codeFiles < 3);
+  const phase = noProduct ? 'idea' : hasPanel && hasMarketing ? 'panel+storefront' : hasPanel ? 'panel-only' : hasMarketing ? 'storefront-only' : 'code-without-ui';
   const prodSignals = [];
   if (tags.some((t) => /^v?\d+\.\d+/.test(t))) prodSignals.push(`release tags (${tags.length})`);
   for (const i of stack.infra) if (/prod|Vercel|Netlify|Fly|Render|Workers/.test(i)) prodSignals.push(i);
@@ -416,6 +457,76 @@ function detectDomains(files) {
   return { areas: Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 40).map(([name, n]) => ({ name, files: n })), service_classes: [...new Set(services)].sort() };
 }
 
+// ---------- 14. Emeğin dağılımı (son 14 gün) — Strateji Pusulası girdisi ----------
+// Sayımdır, tahmin değil: değişen dosyalar yüzeylere ayrılır. Hangi halkaya emek gittiğini gösterir.
+function effortBucket(f) {
+  const p = f.toLowerCase();
+  if (/(^|\/)(tests?|__tests__|e2e|spec)\/|\.(test|spec)\.|test\.php$/.test(p)) return 'test';
+  if (/^docs\/|\.md$/.test(p)) return 'docs';
+  if (/(^|\/)(locales|lang)\/[^/]+\/(marketing|landing|home|welcome|pricing|seo|blog)\b/.test(p)) return 'storefront';
+  if (/(^|\/)components\/marketing\//.test(p)) return 'storefront';
+  const surf = classifySurface(p);
+  if (surf === 'marketing') return 'storefront';
+  if (surf === 'admin') return 'admin/operator';
+  if (surf === 'panel' || surf === 'auth') return 'panel-ui';
+  if (/(^|\/)(dockerfile|compose[^/]*\.ya?ml|nginx|ops|docker|\.github|deploy|infra)/.test(p)) return 'infra';
+  if (/migrations\//.test(p)) return 'data-model';
+  if (/routes\/api|\/api\/|controllers\/api/.test(p)) return 'api';
+  if (/\.(php|py|go|rb)$|(^|\/)(server|backend|services?)\//.test(p)) return 'backend';
+  if (/\.(tsx|jsx|vue|svelte|ts|js|css)$/.test(p)) return 'frontend-shared';
+  return 'other';
+}
+function detectEffort(base) {
+  const raw = git(base, ['log', '--since=14.days', '--name-only', '--format=@@%s']);
+  if (!raw) return { window_days: 14, commits: 0, buckets: {} };
+  const buckets = {}; let commits = 0; const bySubject = [];
+  for (const block of raw.split('@@').filter(Boolean)) {
+    const [subject, ...fl] = block.split('\n').filter(Boolean);
+    commits++;
+    const seen = new Set(fl.map(effortBucket));
+    for (const b of seen) buckets[b] = (buckets[b] || 0) + 1;
+    if (bySubject.length < 60) bySubject.push({ subject, buckets: [...seen] });
+  }
+  return { window_days: 14, commits, unit: 'commit sayısı (bir commit birden çok kovaya düşebilir)', buckets: Object.fromEntries(Object.entries(buckets).sort((a, b) => b[1] - a[1])), commits_sample: bySubject };
+}
+
+// ---------- 15. Hızlı sinyaller (ajansız, 30 sn) ----------
+// Deterministik ve kanıtlı; "kesin sorun" değil "bakılması gereken yer". Önem: 3 yüksek, 2 orta, 1 düşük.
+function quickSignals(w) {
+  const sig = [];
+  const add = (id, severity, text, evidence) => sig.push({ id, severity, text, evidence });
+  if (w.analytics_events.count === 0) add('no-conversion-events', 3, 'Kodda ürün içi dönüşüm olayı yok: kayıt → ilk değer → ödeme hunisi ölçülemiyor.', `analitik: ${w.stack.analytics.join(', ') || 'yok'}`);
+  if (w.surfaces.panel.count > 0 && w.surfaces.marketing.count === 0 && !w.topology.separate_landing) add('no-storefront', 3, 'Panel var, vitrin bulunamadı (ayrı repo ise --landing, canlı site ise --url verin).', `panel sayfası: ${w.surfaces.panel.count}`);
+  const unenforced = (w.pricing.limit_enforcement || []).filter((c) => c.code_refs === 0);
+  if (unenforced.length) add('plan-limit-unreferenced', 3, `${unenforced.length} plan limiti sütunu migration dışında kodda hiç geçmiyor; vitrinde/katalogda vaat ediliyorsa zorlanmıyor olabilir.`, unenforced.slice(0, 5).map((c) => `${c.table}.${c.column} (${c.file})`).join(', '));
+  const absolute = w.marketing_copy.claim_candidates.filter((c) => c.tags.includes('absolute'));
+  if (absolute.length && !w.context.claim_registries.length) add('absolute-claims-no-registry', 2, `${absolute.length} mutlak iddia adayı (sınırsız/garanti/güvenli/KVKK…) var ve projede iddia kaydı yok.`, absolute.slice(0, 3).map((c) => `${c.file}:${c.key}`).join(', '));
+  if (w.i18n.parity_issues.length) add('i18n-parity', 2, `${w.i18n.parity_issues.length} çeviri ad alanında diller arası eksik anahtar var; bir dildeki vaat diğerinde eksik olabilir.`, w.i18n.parity_issues.map((p) => `${p.namespace}(${p.counts.join('/')})`).join(', '));
+  if (w.marketing_copy.hardcoded_text_count > 0 && w.i18n.languages.length > 1) add('hardcoded-storefront-copy', 2, `Çok dilli projede vitrin sayfalarına gömülü ${w.marketing_copy.hardcoded_text_count} metin var.`, w.marketing_copy.hardcoded_text_in_marketing_pages.slice(0, 3).map((h) => h.file).join(', '));
+  const e = w.effort;
+  if (e && e.commits >= 10) {
+    const sf = e.buckets.storefront || 0; const total = e.commits;
+    if (sf / total < 0.1 && (w.lifecycle.lifecycle_guess === 'pre-launch?')) add('effort-away-from-storefront', 2, `Son 14 günde ${total} commit'in yalnız ${sf}'i vitrine dokundu; açılış öncesi projede vitrin ve aktivasyon halkası geride kalıyor olabilir.`, Object.entries(e.buckets).map(([k, v]) => `${k}:${v}`).join(', '));
+    const admin = e.buckets['admin/operator'] || 0;
+    if (admin > sf * 2 && admin >= 10) add('effort-operator-heavy', 1, `Son 14 günde operatör/admin yüzeyine (${admin}) vitrinden (${sf}) çok daha fazla emek gitti.`, 'effort.buckets');
+  }
+  if (!w.context.context_docs.some((d) => /product-marketing|PRODUCT/i.test(d))) add('no-product-context', 1, 'Ürün/konumlandırma bağlam dosyası yok; pazarlama skilleri her seferinde baştan sorar.', 'context_docs');
+  for (const r of (w.tool_recommendations?.recommendations || []).filter((x) => ['analytics', 'live_chat'].includes(x.need) && !sig.some((s) => s.id === 'no-conversion-events' && x.need === 'analytics'))) add(`missing-${r.need}`, 1, r.signal, r.options.join(' / '));
+  return sig.sort((a, b) => b.severity - a.severity);
+}
+
+// ---------- 16. İhtiyaç → uzman skill eşleştirme ----------
+function matchSkills(signals) {
+  let reg;
+  try { reg = JSON.parse(fs.readFileSync(path.join(PKG_ROOT, 'connectors', 'trusted-skills.json'), 'utf8')); } catch { return []; }
+  const out = [];
+  for (const h of reg.handoffs || []) {
+    const hit = (h.signals || []).filter((id) => signals.some((s) => s.id === id));
+    if (hit.length) out.push({ need: h.need, because: hit, skills: h.skills, source: h.source });
+  }
+  return out;
+}
+
 // ---------- çalıştır ----------
 function scan(base, role) {
   const t0 = Date.now();
@@ -433,6 +544,11 @@ function scan(base, role) {
   const lifecycle = detectLifecycle(base, files, surfaces, routes, stack);
   const evidence = detectEvidence(files);
   const domains = detectDomains(files);
+  const effort = detectEffort(base);
+  let depsText = '';
+  for (const f of files.filter((x) => /(^|\/)(package\.json|composer\.json|requirements[^/]*\.txt|pyproject\.toml|go\.mod|Gemfile)$/.test(x) && !x.includes('/fixtures/'))) depsText += (read(base, f) || '') + '\n';
+  for (const f of surfaces.marketing.concat(files.filter((x) => /(^|\/)(app|main|layout|_app|_document|root)\.(tsx|jsx|blade\.php)$|views\/layouts\/|PublicLayout/.test(x)))) depsText += (read(base, f) || '').slice(0, 20000) + '\n';
+  const toolRecs = recommendTools({ stack, depsText, analyticsEventCount: events.length, flagCount: flags.length, files: files.filter((x) => /sitemap|status/i.test(path.basename(x))) });
   delete i18n._raw;
   return {
     role, root: base, file_count: files.length, scan_ms: Date.now() - t0,
@@ -443,12 +559,17 @@ function scan(base, role) {
     i18n, marketing_copy: copy, flags: { count: flags.length, items: flags }, pricing,
     analytics_events: { count: events.length, items: events.slice(0, 200) }, context,
     evidence: { test_count: evidence.test_count },
+    effort, tool_recommendations: toolRecs,
     _evidence_tests: evidence.tests,
   };
 }
 
 const primary = scan(ROOT, LANDING ? 'panel' : 'workspace');
 const landing = LANDING ? scan(LANDING, 'landing') : null;
+primary.quick_signals = quickSignals(primary);
+primary.skill_handoffs = matchSkills(primary.quick_signals);
+const liveSite = args.url ? await scanLiveSite(String(args.url), CLAIM_PATTERNS) : null;
+const overrides = readOverrides(OUT);
 
 ensureSafeDir(OUT);
 const evidenceIndex = { generated_by: `growth-compass scan ${VERSION}`, tests: primary._evidence_tests, landing_tests: landing?._evidence_tests || [] };
@@ -458,6 +579,8 @@ const codeMap = {
   generated_at: new Date().toISOString(),
   principle: 'Bu dosya KANIT ADAYIDIR, hüküm değildir. Her bulgu dosya:satır taşır; anlamsal eşleştirmeyi (iddia ↔ kod) ajan yapar ve kanıtsız hüküm geçersizdir.',
   live_url: args.url || null,
+  overrides,
+  live_site: liveSite,
   workspace: primary,
   landing,
 };
@@ -486,6 +609,31 @@ function summaryMd(w, title) {
   L(`- **Ajan ortamı:** ${Object.entries(w.context.agent_tooling).filter(([, v]) => v && (!Array.isArray(v) || v.length)).map(([k, v]) => (Array.isArray(v) ? `${k}[${v.length}]` : typeof v === 'number' ? `${k}:${v}` : k)).join(', ')}`);
   L(`- **MCP (config adları; canlı erişim ajan tarafından doğrulanır):** ${JSON.stringify(w.context.mcp_config_servers)}`);
   L();
+  if (w.quick_signals) {
+    L(`### Hızlı sinyaller (deterministik; hüküm değil, bakılacak yer)`);
+    for (const q of w.quick_signals) L(`- [${'!'.repeat(q.severity)}] **${q.id}** — ${q.text} _(kanıt: ${q.evidence})_`);
+    L();
+  }
+  if (w.effort?.commits) {
+    L(`### Emeğin dağılımı — son ${w.effort.window_days} gün, ${w.effort.commits} commit`);
+    L(Object.entries(w.effort.buckets).map(([k, v]) => `${k} ${v}`).join(' · '));
+    L();
+  }
+  if (w.pricing.limit_enforcement?.length) {
+    L(`### Plan limiti sütunları ↔ kod referansı`);
+    for (const c of w.pricing.limit_enforcement) L(`- ${c.table}.${c.column} (${c.type}) — kodda ${c.code_refs >= 20 ? '20+' : c.code_refs} dosya${c.code_refs === 0 ? ' ⚠' : ''} · ${c.file}`);
+    L();
+  }
+  if (w.tool_recommendations?.recommendations?.length) {
+    L(`### Stack'e göre eksik altyapı önerileri (tarafsız, ortaklık bağlantısı yok)`);
+    for (const r of w.tool_recommendations.recommendations) L(`- **${r.need}**: ${r.options.join(' / ')} — ${r.signal}`);
+    L();
+  }
+  if (w.skill_handoffs?.length) {
+    L(`### Önerilen uzman skill devirleri`);
+    for (const h of w.skill_handoffs) L(`- ${h.need}: ${h.skills.join(', ')} (sinyal: ${h.because.join(', ')})`);
+    L();
+  }
   L(`### Vitrin sayfaları`);
   for (const f of w.surfaces.marketing.files) L(`- ${f}`);
   L();
@@ -500,7 +648,8 @@ safeWrite(OUT, 'code-map.summary.md', [
   '',
   summaryMd(primary, 'Çalışma alanı'),
   landing ? '\n' + summaryMd(landing, 'Ayrı vitrin') : '',
-  args.url ? `\n## Canlı vitrin URL'si\n- ${args.url} (ajan sayfaları tarayıcı/fetch ile okur)` : '',
+  liveSite ? `\n## Canlı vitrin: ${liveSite.start_url || args.url}\n${liveSite.error ? `- HATA: ${liveSite.error}` : `- ${liveSite.page_count} sayfa (sitemap: ${liveSite.sitemap_found ? 'var' : 'yok'})\n` + liveSite.pages.map((pg) => `- ${pg.url} — ${pg.status}${pg.title ? ` · "${pg.title}"` : ''}${pg.claim_candidates ? ` · iddia adayı ${pg.claim_candidates.length}` : ''}`).join('\n')}` : '',
+  overrides.file ? `\n## truth-overrides.yaml\n- ${overrides.items.length} istisna${overrides.errors.length ? `\n- ⚠ biçim hataları: ${overrides.errors.join('; ')}` : ''}${overrides.expired.length ? `\n- ⚠ süresi geçen: ${overrides.expired.join(', ')}` : ''}` : '',
 ].join('\n'));
 
 if (!QUIET) {
@@ -513,5 +662,11 @@ if (!QUIET) {
   L(`i18n: ${w.i18n.languages.join(', ') || '-'} (eşlik sorunu: ${w.i18n.parity_issues.length} ad alanı)  ·  iddia adayı: ${w.marketing_copy.claim_candidates.length}  ·  vitrinde gömülü metin: ${w.marketing_copy.hardcoded_text_count}`);
   L(`Bayrak/kapı: ${w.flags.count}  ·  analitik olay: ${w.analytics_events.count}  ·  test: ${w.evidence.test_count}  ·  iddia kaydı: ${w.context.claim_registries.map((r) => `${r.file} (${r.row_ids})`).join(', ') || 'yok'}`);
   L(`MCP (yalnız config adları): ${JSON.stringify(w.context.mcp_config_servers)}`);
+  if (w.quick_signals?.length) {
+    L(`\nİlk bakış — en önemli ${Math.min(3, w.quick_signals.length)} sinyal:`);
+    for (const q of w.quick_signals.slice(0, 3)) L(`  ${'!'.repeat(q.severity).padEnd(3)} ${q.text}`);
+  }
+  if (liveSite && !liveSite.error) L(`Canlı vitrin: ${liveSite.page_count} sayfa okundu (${liveSite.host})`);
+  if (overrides.errors.length) L(`⚠ truth-overrides.yaml: ${overrides.errors.join('; ')}`);
   L(`→ ${path.join(OUT, 'code-map.json')}`);
 }

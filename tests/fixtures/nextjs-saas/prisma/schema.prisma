@@ -1,0 +1,9 @@
+model Plan {
+  id        String @id
+  name      String
+  seatLimit Int
+  projectLimit Int
+}
+model Project {
+  id String @id
+}
