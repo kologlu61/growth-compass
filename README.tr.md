@@ -60,6 +60,14 @@ npx growth-compass ledger add --task T-3 --hypothesis "..." --metric signed_up -
 - **Sessiz sıfır yok:** tarayıcının bakamadığı her şey (desteklenmeyen şablon dili, rota adaptörü olmayan framework, izlenemeyen kayıt yönlendirmesi, okunmayan i18n biçimi) `coverage.skipped`'e yazılır ve `panel-coverage-gap` sinyalini doğurur; ajan elle tamamlar.
 - **`skills/07-panel-growth-surfaces`** adayları doğrular, `SÜRDÜRÜYOR / ZAYIF / KOPUK / KAPILI` hükmü verir, her bulguyu bir ölçüm olayına bağlar ve görsel işi `templates/team/design-brief.md` ile tasarım skill'ine devreder.
 
+### Ürün türleri (0.4.1)
+
+- **`product_modes`:** tarayıcı ürünün API, mobil uygulama, çift taraflı pazaryeri ve/veya çok dilli olup olmadığını koddan, kanıtıyla bulur (`modes[]` + `confidence`; tespit kısmiyse `unchecked[]`). Türler birbirini dışlamaz.
+- **`mode_checks`:** her türün kontrolü `var | yok | kontrol edilmedi`; repo dışında yaşayabilen şey (doküman, mağaza bağlantısı, çatının ürettiği hreflang) asla "yok" yazılmaz. Özete `## Ürün türleri` bölümü eklenir.
+- **Yeni sinyaller:** `api-no-quickstart`, `api-key-path-missing`, `mobile-no-deep-link`, `mobile-no-store-link`, `marketplace-one-sided-onboarding`, `i18n-no-hreflang`; önem 2 yalnız yüksek tür güveninde.
+- **Devirler:** mağaza ve derin bağlantı boşlukları için yeni `aso` devri (toplam 15). Tür olayları ölçüm planına girer (en fazla 8).
+- **Skill'ler:** `skills/00-compass-orchestrator/references/product-modes.md` her tür için ilk değeri, KAPI 1 sorusunu ve 02 / 06 / 07 adımlarını tanımlar.
+
 ### Kancalar ne zaman yeter, ne zaman yetmez
 
 Kancalar kod yazan ajanın elini yönlendirir: oturum başında en zayıf halkayı hatırlatır, tur sonunda yazılan vitrin cümlesini iddia kaydına karşı denetler. Ama en zayıf halka çoğu zaman kodda değildir (muhasebeci, ödeme sağlayıcısı, bekleyen bir karar). Onu tarayıcının kapı modeli ve Pusula'nın **Dış bağımlılık** sütunu gösterir; kanca yalnız hatırlatır.

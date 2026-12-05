@@ -60,6 +60,14 @@ Even without an agent, `scan` prints the **top 3 signals** (e.g. no conversion e
 - **No silent zeros:** whatever the scanner cannot check (unsupported template language, a framework without a route adapter, an untraceable signup redirect, unread i18n formats) is listed in `coverage.skipped` and raises `panel-coverage-gap`; the agent completes it by hand.
 - **`skills/07-panel-growth-surfaces`** verifies the candidates, rules `SÜRDÜRÜYOR / ZAYIF / KOPUK / KAPILI`, ties every finding to a tracking event and hands visual work to a design skill with `templates/team/design-brief.md`.
 
+### Product modes (0.4.1)
+
+- **`product_modes`:** the scanner detects, from code and with evidence, whether the product is an API, a mobile app, a two-sided marketplace and/or multilingual (`modes[]` with `confidence`, `unchecked[]` when detection is partial). Modes are not exclusive.
+- **`mode_checks`:** per mode, each check is `var | yok | kontrol edilmedi`; what can live outside the repo (docs, store links, framework-generated hreflang) is never reported as missing. The summary gains a `## Ürün türleri` section.
+- **New signals:** `api-no-quickstart`, `api-key-path-missing`, `mobile-no-deep-link`, `mobile-no-store-link`, `marketplace-one-sided-onboarding`, `i18n-no-hreflang`; severity 2 only at high mode confidence.
+- **Handoffs:** a new `aso` handoff (15 in total) for store and deep-link gaps. Per-mode events are added to the tracking plan (still at most 8).
+- **Skills:** `skills/00-compass-orchestrator/references/product-modes.md` defines the first value, gate question and 02 / 06 / 07 steps per mode.
+
 ### When hooks are enough, and when they are not
 
 Hooks steer the coding agent: a compass reminder at session start, a registry check on storefront copy at the end of each turn. But the weakest link is often not in code (an accountant, a payment provider, a pending decision). The gate model and the compass's **external dependency** column show that; hooks only remind.

@@ -1,6 +1,6 @@
 {
   "name": "growth-compass",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "Align your product's code, storefront and growth: an evidence-based strategy compass for AI coding agents (Claude Code, Cursor, Codex…). Zero-dependency Node.js scanner + agent skills.",
   "type": "module",
   "bin": {
