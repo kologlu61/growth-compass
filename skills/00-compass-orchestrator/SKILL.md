@@ -31,7 +31,7 @@ Sürdürme döngüsü insansız da işler: `npx growth-compass hooks` (git), `in
 
 ```
 Adım 0  Tarama (0 token)      npx growth-compass scan [--landing ../site] [--url https://...]
-                              (kurulu skill: node <orkestratör-klasörü>/scripts/scan-workspace.mjs --root .)
+                              (npx yoksa: depo kökünden node scripts/scan-workspace.mjs --root <proje>; kurulu skill klasöründe scripts/ yoktur)
 Adım 1  Bağlam ve teşhis      → state.json             (evre, yaşam döngüsü, arketip(ler), vitrin hedefi, mod)  [KAPI 1]
 Adım 2  Gerçeklik denetimi    → 01-truth-audit.md      (kayıt varsa KAYIT MODU)                                 [KAPI 2]
 Adım 3  Kitle ve acılar       → 02-audience-pains.md   (rol matrisi, kitle×özellik×fayda, 4-5 baş ağrısı, ilk 5 dk)
@@ -45,7 +45,7 @@ Adım 7  Edinme ve drift       → 05-acquisition-drift.md (mesaj eşleşmesi, �
 
 **Evre özel akışları:** `phase=idea` (kod yok) → `references/idea-stage.md`. `lifecycle=production` → her öneri `references/production-safety.md` süzgecinden geçer.
 
-**Kademeli derinlik:** Varsayılan `quick` = Adım 0–2 + **02-D (ilk 5 dakika)** + Adım 4'ün ilk üç bulgusu. Aktivasyon hücresi ilk 5 dakika olmadan yazılamaz. `--deep` ya da "derinleştir" → tüm adımlar. Her çıktı dosyasının başında **5 satırlık yönetici özeti**.
+**Kademeli derinlik:** Varsayılan `quick` = Adım 0–2 + **02-D (ilk 5 dakika)** + Adım 4'ün **en zayıf 3 halkası** (Pusula tablosu + her halka için kapatma türü ve tek öneri; tam ICE tablosu `--deep`'te). Aktivasyon hücresi ilk 5 dakika olmadan yazılamaz. `--deep` ya da "derinleştir" → tüm adımlar. Her çıktı dosyasının başında **5 satırlık yönetici özeti**.
 
 **Bağlam disiplini (token):** Önce `code-map.summary.md` (hızlı sinyaller, kapılar, kayıt modu, emek haritası orada). `code-map.json` yalnız hedefli okunur. Her adım sonunda kararlar `state.json`'a; sonraki adım önceki sohbeti değil `state.json` + kendi girdisini okur.
 
@@ -73,7 +73,7 @@ Her arketip için **beklenen modülleri** kontrol listesiyle işaretle (kanıtla
 Soru: *"Şu an yapılan iş haritada nerede; en zayıf halka başka yerde mi — ve o halka kodla mı kapanır, insanla mı?"*
 
 1. **Harita.** Satırlar: **(pre-launch ise) Açılış kapısı** → Edinme → Vitrin vaadi → Aktivasyon (kayıt + ilk 5 dk) → Çekirdek değer → Gelir → Elde tutma → Tavsiye. Sütunlar: Vitrin / Panel / Ölçüm / Güven-Operasyon / **Dış bağımlılık** (sahip · hukuk · mali · ödeme sağlayıcısı · altyapı · dış sağlayıcı). Hücre: 🟢 kanıtlı güçlü / 🟡 kısmi / 🔴 kopuk / ⚪ bilinmiyor + 1 satır kanıt.
-   - Açılış kapısı satırı tarama `gates` listesinden beslenir: `launch-guard`, `stub-driver`, `evidence-list`. Her kapının `waits_for` türü Dış bağımlılık sütununa yazılır; sahip iş kuyruğundaki maddelerle eşleştir.
+   - Açılış kapısı satırı tarama `gates` listesinden beslenir: `launch-guard`, `stub-driver`, `env-flag`, `stack-list`, `evidence-list`. Kapı birden çok şey bekleyebilir: `waits_for_all` (ör. ödeme + mali + canlı kabul) Dış bağımlılık sütununa yazılır. `belirsiz` = tarama kanıt bulamadı; yanındaki yorumu/sahip kuyruğunu okuyup sen belirle. `sahip-kararı`'nı yalnız açık yorum/karar belgesi kanıtıyla ver; "yalnız bayrak kararı bekliyor" demeden önce kapının kabul/sağlayıcı/hukuk ihtiyacı olmadığını doğrula. Kapıları sahip iş kuyruğundaki maddelerle eşleştir; **kuyrukta olmayan açılış kapısı bulgudur**.
 2. **Emek nerede.** Tarama `effort` haritasını verir: katman × huni hücreleri, hijyen kovası ayrı, günlük hız. Kullanım kuralları:
    - Sayımdır, yüzde uydurma değil; "son 14 günde hijyen dışı N commit'in M'i şu hücreye dokundu" biçiminde yaz.
    - `agent_swarm_signature` varsa (günde 60+ commit) commit sayısını **eğilim** olarak oku, "emek" diye sunma.
@@ -105,4 +105,4 @@ Tüm dosyalar `.growth-context/` altında; şemalar, hüküm sözlüğü, karar 
 
 ## Canlı veri (opsiyonel)
 
-Araç listesinde GSC, analitik, ödeme, reklam MCP'leri varsa `connectors/mcp-telemetry.md`'ye göre salt-okunur ve **zaman sınırlı** veri çekilir; ⚪ hücreler dolar. Yoksa sistem tam çalışır; o hücreler ⚪ kalır ve "ölçüm boşluğu" bulgusu olur.
+Önce taramanın `mcp_config_servers` listesine bak (projede yapılandırılmış sunucu adları), sonra kendi araç listende bu adların araçlarını ara: yapılandırılmış ama bağlanamayan sunucu `live_telemetry.errors[]`'a yazılır ve kullanıcıya bir satırla bildirilir. Araç listesinde GSC, analitik, ödeme, reklam MCP'leri varsa `connectors/mcp-telemetry.md`'ye göre salt-okunur ve **zaman sınırlı** veri çekilir; ⚪ hücreler dolar. Yoksa sistem tam çalışır; o hücreler ⚪ kalır ve "ölçüm boşluğu" bulgusu olur.

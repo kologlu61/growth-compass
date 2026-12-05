@@ -13,3 +13,9 @@ export function scan(name) {
   execFileSync(process.execPath, [SCAN, '--root', dir, '--quiet']);
   return JSON.parse(fs.readFileSync(path.join(dir, '.growth-context', 'code-map.json'), 'utf8')).workspace;
 }
+
+// Hazır bir klasörü (ör. değiştirilmiş fixture kopyası) tara.
+export function scanDir(dir) {
+  execFileSync(process.execPath, [SCAN, '--root', dir, '--quiet']);
+  return JSON.parse(fs.readFileSync(path.join(dir, '.growth-context', 'code-map.json'), 'utf8')).workspace;
+}

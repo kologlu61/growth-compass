@@ -80,3 +80,11 @@ Konuşmada olmayan ama ilk gerçek koşunun gösterdiği eksikler:
 | Rota önekleri, ilk commit tarihi, şişik test sayısı | düzeltildi, testli |
 | Telemetri koşuyu 30 dk kilitledi | tek deneme, ≈30 sn, ⚪'ye düş kuralı |
 | Hüküm sözlüğü dar, karar kaydında soru/seçenek yoktu | `KİTLE UYUMSUZ`, `KAYNAK ÇELİŞKİSİ`, `ESKİMİŞ`; `decisions.md` sütunları; ICE çarpım kuralı |
+
+## v0.3.1 — ikinci saha testinden doğruluk düzeltmeleri
+
+- Kapılar: adı bekçi olmayan üretim kontrolleri (`isLive`/`production` + `throw` + ihlal dili), `*_enabled=false` env bayrakları (`env-flag`), yığın/izin listeleri (`stack-list`); varsayılanı açık `require_*` ve `live` durumu kapı değil; çoklu bekleme türü (`waits_for_all`), kanıtsızsa `belirsiz`, `sahip-kararı` yalnız açık yorumla, yeni tür `canlı-kabul`.
+- Kayıt: cümlesiz yasak satırlar anahtar ifade/terim olarak aranır (`forbidden_terms_on_site`); kapılı cümleler ayrı (`on_site_gated`, hüküm `DOĞRU (kapılı)`); vitrin derlemi yardım/durum/SSS ad alanlarını içerir; Türkçe `İ` sözcük kırılması düzeltildi.
+- Defter: Unicode kimlikler; madde imli işaret geçersiz (`invalid_ledger_marks`); kayıt kanıt iddia ediyor ama defterde yok (`registry_claims_evidence_missing`, koşul cümleleri hariç).
+- Emek: belgeler huniye sayılmaz; eşleşmeyen `unknown` (yalnız başka hücresiz commit), pay ≥%30 ise uyarı; ücretsiz/deneme/uyku → aktivasyon; ekip/üye → çekirdek değer.
+- Ölçüm: üçüncü durum "toplu metrik kodda var, kapalı" (`measurement_gates`, sinyal `measurement-gated`); kaynak metrikleri huniden ayrı; durum/sunucu enum'ları rol değil.

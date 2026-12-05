@@ -29,7 +29,7 @@ test('check --changed: yalnız yeni cümleler; yasak satıra benzeyen uyarı, ka
   assert.equal(r.status, 0, 'varsayılan engellemez');
   assert.match(r.stdout, /YASAK kayıt satırına benziyor \(`sinirsiz`/);
   assert.doesNotMatch(r.stdout, /home\.hero/, 'değişmeyen eski cümle tekrar raporlanmaz');
-  assert.match(r.stdout, /kapı değişti\/eklendi: literal-flag:marketing\.features\.client-report=true/);
+  assert.match(r.stdout, /kapı kaldırıldı\/değişti: literal-flag:marketing\.features\.client-report=false/);
   assert.equal(run(['check', '--changed', '--strict', '--root', dir]).status, 1, 'strict uyarıda hata verir');
   const hook = run(['check', '--changed', '--hook', '--root', dir], { input: '{}' });
   assert.ok(JSON.parse(hook.stdout).systemMessage.includes('sinirsiz'));
