@@ -185,3 +185,8 @@ test('planLimitColumn: boyut son ekleri limit, kimlik/indirim/ülke değil', asy
   for (const c of ['storage_gb', 'disk_mb', 'bandwidth_tb', 'max_projects', 'seats', 'users_limit']) assert.equal(planLimitColumn(c), true, c);
   for (const c of ['account_id', 'discount_percent', 'country', 'created_at', 'user_id', 'users', 'projects', 'item_count']) assert.equal(planLimitColumn(c), false, c);
 });
+
+test('yapılandırma .tpl dosyaları arayüz şablonu değil', () => {
+  for (const f of ['ops/server/daemon.json.tpl', 'deploy/edge.yaml.tpl', 'infra/guard.nft.tpl', 'etc/app.conf.tpl', 'src/x/app.env.tpl', 'scripts/run.sh.tpl']) assert.equal(isUnsupportedTemplate(f, {}), null, f);
+  assert.equal(isUnsupportedTemplate('templates/home.tpl', {}), 'tpl');
+});

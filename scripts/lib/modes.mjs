@@ -74,7 +74,7 @@ const ev = (type, strength, ref) => ({ type, strength, ref });
 // ---------- api ----------
 const KEY_TABLES = new Set(['api_key', 'api_token', 'access_key']);
 const THIRD_PARTY_COL = /^(provider|service|vendor|encrypted_key)$/;
-const SDK_MANIFEST = /(^|\/)(sdks?|packages\/[^/]+-sdk|clients\/[^/]+)\/(?:.*\/)?(package\.json|pyproject\.toml|setup\.py|go\.mod|[^/]+\.gemspec|composer\.json)$/;
+const SDK_MANIFEST = /(^|\/)(sdks?|packages\/[^/]+-sdk|clients\/(?!(?:web|www|site|admin|dashboard|frontend|app|mobile|desktop|ios|android|panel)\/)[^/]+)\/(?:.*\/)?(package\.json|pyproject\.toml|setup\.py|go\.mod|[^/]+\.gemspec|composer\.json)$/;
 const DOCS = /(^|\/)docs\/(?:.*\/)?quickstart[^/]*$|(^|\/)docs\/api\//i;
 const OPENAPI = /(^|\/)(openapi|swagger)[^/]*\.(ya?ml|json)$/i;
 
@@ -330,10 +330,12 @@ function apiChecks({ files, rd, routes, stack }) {
   const out = [];
   const docs = files.filter((f) => /(^|\/)README(\.[\w]+)?$/i.test(f) || (/(^|\/)docs\//.test(f) && /\.(md|mdx|rst|txt)$/i.test(f)));
   const hit = docs.find((f) => quickstartHit(rd(f) || ''));
-  const hasDocsDir = files.some((f) => /(^|\/)docs\//.test(f));
+  // yok yalnız repoda API dokümanı görünüp örnek yoksa; iç docs/ (ADR vb.) tek başına yetmez
+  const apiDocs = docs.some((f) => (/(^|\/)docs\//.test(f) && /\/(api|reference|quick-?start|getting-started|sdk|guides?)(\/|[-_.])/i.test(f))
+    || (/(^|\/)docs\//.test(f) && new RegExp(QS_HEAD.source, 'im').test(rd(f) || '')));
   const readmeHead = docs.some((f) => /README/i.test(f) && new RegExp(QS_HEAD.source, 'im').test(rd(f) || ''));
   if (hit) out.push(mk('quickstart', VAR, [hit]));
-  else if (!hasDocsDir && !readmeHead) out.push(mk('quickstart', UNK, [], 'repoda docs/ ve README API başlığı yok; doküman ayrı repoda olabilir'));
+  else if (!apiDocs && !readmeHead) out.push(mk('quickstart', UNK, [], 'repoda API dokümanı yok; doküman ayrı yerde olabilir'));
   else out.push(mk('quickstart', YOK));
 
   out.push(writeRouteCheck('key_path', /(^|\/)(api[-_]?keys?|tokens|access[-_]?keys?)(\/|$|\[|:|\{)/i, /(^|\/)(ApiKey\w*Controller\.\w+|api[-_]keys?\/route\.\w+|apiKeys?\.\w+)$/i, { files, rd, routes, stack }));
@@ -370,7 +372,7 @@ function writeRouteCheck(name, pathRe, fileRe, { files, rd, routes, stack }) {
   if (!routes.length) return mk(name, UNK, [], 'rota bulunamadı');
   // Express'te çözülmemiş router montajı: rota yolu eksik olabilir
   if (webFrameworks(stack).includes('Express')) {
-    const mount = files.filter((f) => /\.(js|jsx|ts|tsx|mjs|cjs)$/.test(f)).slice(0, 800).find((f) => /\.use\(\s*['"`]\/[^'"`]*['"`]\s*,\s*(?:require\(|[A-Za-z_$][\w$.]*\s*[,)])/.test((rd(f) || '').replace(/express\.static\([^)]*\)/g, '')));
+    const mount = files.filter((f) => /\.(js|jsx|ts|tsx|mjs|cjs)$/.test(f)).find((f) => /\.use\(\s*['"`]\/[^'"`]*['"`]\s*,\s*(?:require\(|[A-Za-z_$][\w$.]*\s*[,)])/.test((rd(f) || '').replace(/express\.static\([^)]*\)/g, '')));
     if (mount) return mk(name, UNK, [], `Express router montajı çözülemedi (${mount})`);
   }
   return mk(name, YOK);
@@ -481,7 +483,7 @@ export function modeChecks({ modes = [], files = [], rd = () => null, routes = [
   const names = new Set(modes.map((m) => (typeof m === 'string' ? m : m.mode)));
   const storefront = hasStorefront ?? marketingFiles.length > 0;
   const storeHints = storeLinkHints(ev_, rd);
-  const hreflangHints = ev_.filter((f) => CODE_EXT.test(f)).slice(0, 1500).filter((f) => HREFLANG.test(rd(f) || ''));
+  const hreflangHints = ev_.filter((f) => CODE_EXT.test(f)).filter((f) => HREFLANG.test(rd(f) || ''));
   const input = { files: ev_, rd, routes, stack, hasStorefront: storefront, storeHints, hreflangHints, i18n };
   const checks = {};
   if (names.has('api')) checks.api = apiChecks(input);
