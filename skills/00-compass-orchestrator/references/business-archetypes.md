@@ -23,3 +23,15 @@ Her satır bir **beklenti**, kural değil. Kodda yoksa bulgu olur ("beklenen mod
 - Marketplace: *Hangi taraf önce gelmeli (tavuk-yumurta)?*
 - Devtool: *İlk başarılı API çağrısına kaç adım var?*
 - Mobil: *Web'den indirmeye geçiş nasıl ölçülüyor?*
+
+## Melez ürünler
+
+Gerçek ürünlerin çoğu birden çok arketipi birleştirir (ör. self-serve kayıt + ajans + barındırma). Teşhis:
+
+1. `archetype_primary` = **gelir motoru**: parayı kim, hangi akıştan ödüyor? KAPI 1'de bu sorulur.
+2. `archetype_secondary[]` = destekleyen modeller. Her birinin beklenen modülleri ayrı kontrol listesiyle işaretlenir (`state.json → business_model.expected_modules`), ama öncelik birincilin listesindedir.
+3. Arketipler çatışıyorsa (ör. PLG "ücretsiz başla" vs ajans "deneme sitesi") bu bir bulgudur: hangi kitle hangi kapıdan girer, iki kapı da açık mı?
+
+## Kitle ↔ desteklenen yığın uyumu
+
+Vitrin bir kitleyi çağırıyorsa (sayfa, karşılaştırma, rakip alternatifi), o kitlenin **en yaygın ihtiyacı** kodda açık olmalı. Örnek: ajanslar çoğunlukla WordPress kurar; WordPress kapalıysa ajans sayfası ve "X alternatifi" sayfaları `KİTLE UYUMSUZ` adayıdır. Her çağrılan kitle için: en yaygın 3 ihtiyaç → kodda açık mı (kanıt) → değilse kitle sırası ya da sayfa metni değişmeli.

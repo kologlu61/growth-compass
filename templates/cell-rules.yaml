@@ -1,0 +1,12 @@
+# growth-compass — emek haritası eşleme düzeltmeleri (.growth-context/cell-rules.yaml)
+# Tarayıcı commit'lerin dokunduğu dosyaları katman × huni hücrelerine kendi kurallarıyla atar.
+# Projenize uymayan yerleri buradan düzeltin. İlk eşleşen kural kazanır.
+# match: yol içinde geçen düz metin ya da /regex/
+# layer: storefront | panel-ui | admin/operator | backend | api | data-model | infra | test | docs | frontend-shared
+# funnel: acquisition | storefront-promise | activation | core-value | revenue | retention | referral | trust-ops
+rules:
+  - match: app/Services/Billing/
+    funnel: revenue
+  - match: /resources\/js\/pages\/marketing\//
+    layer: storefront
+    funnel: storefront-promise

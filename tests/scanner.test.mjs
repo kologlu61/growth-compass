@@ -42,13 +42,36 @@ test('Next.js SaaS: stack, evre, iddia adayları, i18n eşliği, plan limiti, si
 test('Laravel: rotalar, yalnız plans bloğunun sütunları, bayrak, gömülü iddia', () => {
   const w = scan('laravel-mini');
   assert.ok(w.stack.frameworks.includes('Laravel'));
-  assert.equal(w.routes.web.length, 2);
+  assert.equal(w.routes.web.filter((r) => !r.path.startsWith('/app')).length, 2);
   const cols = w.pricing.limit_enforcement.map((c) => c.column);
   assert.ok(cols.includes('max_sites') && cols.includes('team_member_limit'));
   assert.ok(!cols.includes('domain'), 'sites tablosunun sütunu plans sanılmamalı');
   assert.equal(w.pricing.limit_enforcement.find((c) => c.column === 'team_member_limit').code_refs, 0);
   assert.ok(w.flags.items.some((f) => f.env === 'FEATURE_LIVE_CHAT'));
   assert.ok(w.marketing_copy.hardcoded_text_in_marketing_pages.some((h) => h.tags.includes('absolute')));
+});
+
+test('Laravel 0.2.1: rota önekleri, kapılar, kayıt modu, defter, roller, test sayımı', () => {
+  const w = scan('laravel-mini');
+  const paths = w.routes.web.map((r) => r.path);
+  assert.ok(paths.includes('/app/welcome'), 'grup öneki çözülür');
+  assert.ok(paths.includes('/app/billing/checkout'), 'iç içe önek');
+  const g = w.gates.items;
+  assert.ok(g.some((x) => x.kind === 'stub-driver' && x.key === 'payment_gateway_driver' && x.waits_for === 'ödeme-sağlayıcı'));
+  assert.ok(g.some((x) => x.kind === 'launch-guard' && x.key === 'CheckoutLaunchGuard' && x.invoked_from.length === 1));
+  assert.ok(g.some((x) => x.kind === 'literal-flag' && x.key === 'marketing.features.client-report' && x.value === 'false'));
+  assert.ok(g.some((x) => x.kind === 'status' && x.value === 'roadmap'));
+  assert.ok(g.some((x) => x.kind === 'evidence-list'));
+  const c = w.registry_coverage;
+  const missing = c.approved_not_on_site.map((x) => x.id).sort();
+  assert.deepEqual(missing, ['client-report', 'destek', 'uyari'], 'izinli+açık ama vitrinde yok; kapalı satır hariç, bulk-redeploy vitrinde');
+  assert.deepEqual(c.on_site_not_approved.map((x) => x.id), ['sinirsiz']);
+  assert.deepEqual(c.verified_not_in_registry.map((x) => x.id), ['staging-kopya']);
+  assert.deepEqual(w.roles[0].values, ['owner', 'developer', 'billing']);
+  assert.equal(w.evidence.test_count, 1, '.gitkeep ve fixtures test sayılmaz');
+  assert.ok(w.marketing_copy.claim_candidates.some((x) => x.tags.includes('duration') && /5 saniyede/.test(x.text)), 'Türkçe ekli süre');
+  const ids = w.quick_signals.map((q) => q.id);
+  for (const id of ['launch-gate-external', 'approved-not-on-site', 'verified-not-in-registry', 'on-site-not-approved']) assert.ok(ids.includes(id), id);
 });
 
 test('API-only ve mobil: UI olmayan evre doğru adlandırılır', () => {

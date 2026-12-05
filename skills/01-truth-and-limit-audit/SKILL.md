@@ -8,13 +8,24 @@ description: Use when checking whether a product's marketing site tells the trut
 Girdi: `state.json`, `code-map.summary.md`, hedefli `code-map.json`, vitrin sayfaları + i18n metinleri, varsa iddia kaydı ve ürün bağlamı.
 Çıktı: `.growth-context/01-truth-audit.md`
 
+## Mod seçimi
+
+- **Kayıt modu** (tarama `registry_coverage` doluysa — projede iddia kaydı var): kayıt **doğru kabul edilir**, yeniden iddia çıkarılmaz. Yalnız:
+  1. **Ters kapsam:** `approved_not_on_site` — kayıtta izinli + açık, vitrinde yok. Her biri için tarama eşleşme puanını doğrula (vitrinde başka sözcüklerle geçiyor olabilir), sonra `GİZLİ DEĞER`. Genelde en değerli çıktıdır; savunma düzenleri bunu yakalamaz.
+  2. **Defter ↔ kayıt:** `verified_not_in_registry` — kanıt defterinde doğrulanmış, kayıtta satırı yok → kayıt satırı öner.
+  3. **Aşırı vaat adayları:** `on_site_not_approved` — koşullu/yasak satırın cümlesi vitrinde; koşul kapısı (prop/hook) var mı kontrol et.
+  4. **Kayıtta olmayan vitrin cümleleri:** `claim_candidates` içinde kayıt kimliğiyle eşleşmeyenler.
+  5. **Kaydın iç tutarlılığı:** kendi yasakladığını örnek veren, çelişen satırlar → `KAYNAK ÇELİŞKİSİ`.
+  6. **Tazelik:** kayıt satırı ile daha yeni karar belgeleri arasında çelişki → `ESKİMİŞ`.
+- **Tam mod** (kayıt yok): aşağıdaki A–E bütünüyle yapılır ve sonunda kayıt şablonu önerilir.
+
 **İki yönlü denetim.** Yalnız "sitede yazan kodda var mı" değil, "kodda olan sitede var mı" da sorulur. Çoğu ekibin asıl kaybı ikincisidir: ürünü olduğundan **küçük** satmak.
 
 ## A. Vitrin → Kod (iddia doğrulama)
 
 1. Vitrindeki her **somut** iddiayı çıkar (i18n marketing metinleri + sayfa bileşenleri). Somut = özellik, sayı, süre, fiyat, mutlak sıfat (sınırsız, anında, güvenli, KVKK/GDPR), rakip karşılaştırması.
 2. Her iddia için kanıt ara: rota, servis, tablo, test adı, bayrak. Taramadaki `claim_candidates` başlangıçtır, tamamı değil.
-3. Hüküm: `DOĞRU / ABARTI / YOK / KAPALI / KANIT YOK` (sözleşme: `output-contract.md`).
+3. Hüküm: `DOĞRU / ABARTI / YOK / KAPALI / KİTLE UYUMSUZ / KAYNAK ÇELİŞKİSİ / ESKİMİŞ / KANIT YOK` (sözleşme: `output-contract.md`).
 4. Projede **iddia kaydı** varsa (`claim_registries`): her vitrin cümlesinin kayıttaki izinli cümleyle örtüşüp örtüşmediğini kontrol et. Kayıt yoksa: denetimin sonunda kayıt şablonu öner (kimlik · izinli cümle · kapsam sınırı · kanıt · durum).
 5. **Bayrak kapılı** özelliklerde: iddia, bayrak kapalıyken görünüyor mu? Görünme koşulu kodda mı (prop/hook), elle mi yazılmış?
 
@@ -23,7 +34,8 @@ Girdi: `state.json`, `code-map.summary.md`, hedefli `code-map.json`, vitrin sayf
 1. Müşteriye dönük yetenekleri listele: panel sayfaları, `/api` uçları, servis sınıfları, müşteri tabloları. Admin/operatör yüzeyini ayır.
 2. Her yetenek için: canlıda açık mı (bayrak), vitrinde geçiyor mu (i18n + sayfa), hangi kitleye değer?
 3. `GİZLİ DEĞER` listesi: canlıda açık + kanıtlı + vitrinde yok. Kitleye göre sırala. Bu liste genelde denetimin en değerli çıktısıdır.
-4. Kapalı yetenekler ayrı tabloda: ne bekliyor (kabul, hukuk, ölçüm)? Kaç tanesi aynı engelde birikmiş? (Darboğaz sinyali → Pusula'ya.)
+4. Kapalı yetenekler ayrı tabloda (tarama `gates`: `literal-flag`, `status`, `evidence-list`, `stub-driver`): ne bekliyor (kabul, hukuk, ölçüm, sağlayıcı, **yalnız sahibin bayrak kararı**)? Kaç tanesi aynı engelde birikmiş? Kanıtı hazır olup yalnız bayrak kararı bekleyenler **en ucuz kazanımdır**; ayrı listele. (Darboğaz sinyali → Pusula'ya.)
+5. **Kitle uyumu:** vitrinin çağırdığı her kitle (sayfa, rakip alternatifi, karşılaştırma) için en yaygın ihtiyacı kodda açık mı? Değilse `KİTLE UYUMSUZ` (`business-archetypes.md` → kitle ↔ yığın uyumu).
 
 ## C. Statik ↔ dinamik
 
@@ -45,7 +57,9 @@ Kodda var ama vitrinde yok: 2FA, rol/izin, veri dışa aktarma, hesap silme, den
 ```
 # 01 — Gerçeklik denetimi
 ## Yönetici özeti (5 satır)
-## A. İddia matrisi            (| kimlik | iddia (dosya:anahtar) | hüküm | kanıt | ICE | öneri | karar |)
+## Mod: kayıt | tam
+## A. İddia matrisi            (| kimlik | konu (dosya:anahtar) | hüküm | kanıt | ICE | öneri | karar |)
+## A2. (kayıt modu) Ters kapsam · defter ↔ kayıt · aşırı vaat adayları · iç tutarlılık
 ## B. Gizli değer              (kitleye göre)
 ## B2. Kapalı yetenekler ve engelleri
 ## C. Statik → dinamik

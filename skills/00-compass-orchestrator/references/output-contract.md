@@ -17,32 +17,72 @@ Araçtan bağımsızdır: düz Markdown + JSON. İnsan da başka bir ajan da oku
 | `TASKS.md` | orkestratör | Onaylanan işler: atomik, kabul kriterli, devir hedefli |
 | `impact-ledger.json` | 05 (faz 2) | Yayına alınan değişikliklerin gözlem günlüğü |
 
-## state.json şeması
+## state.json şeması (0.2)
+
+Şema dışı alan eklemek serbesttir; bilinmeyen alanı okuyan taraf yok sayar.
 
 ```json
 {
-  "version": "0.1",
+  "version": "0.2",
   "updated_at": "ISO",
-  "project": { "root": "", "phase": "", "lifecycle": "", "lifecycle_confirmed": false },
-  "business_model": { "archetype": "", "evidence": [""], "confidence": "low|medium|high" },
+  "run_mode": "interactive|non-interactive",
+  "project": { "root": "", "phase": "", "lifecycle": "", "lifecycle_confirmed": false, "lifecycle_evidence": [""] },
+  "business_model": {
+    "archetype_primary": "", "archetype_secondary": [""],
+    "revenue_engine": "", "evidence": [""], "confidence": "low|medium|high",
+    "expected_modules": [{ "module": "", "archetype": "", "status": "var|kısmi|yok", "evidence": "" }]
+  },
   "storefront_goal": { "value": "", "evidence": [""] },
   "audiences": [{ "id": "", "role": "primary|secondary|excluded", "evidence": [""] }],
   "mode": "solo|team",
-  "steps": { "truth_audit": "todo|done", "audience": "todo|done", "compass": "todo|done", "site_map": "todo|done|skipped", "growth_lab": "todo|done|skipped", "acquisition": "todo|done|skipped" },
-  "top_findings": [{ "id": "", "summary": "", "ice": [0, 0, 0], "evidence": [""] }],
+  "plan_format": "superpowers|openspec|plain",
+  "launch_gate": { "applies": true, "gates": [{ "key": "", "waits_for": "", "evidence": "" }], "owner_queue": [""] },
+  "live_telemetry": { "level": 0, "sources": [""], "errors": [{ "tool": "", "error": "", "at": "ISO" }] },
+  "steps": { "truth_audit": "todo|done", "audience": "todo|done", "compass": "todo|done|blocked-low-confidence", "site_map": "todo|done|skipped", "growth_lab": "todo|done|skipped", "acquisition": "todo|done|skipped" },
+  "top_findings": [{ "id": "", "summary": "", "ice": [0, 0, 0], "close_by": "code|human|decision", "evidence": [""] }],
+  "open_questions": [""],
   "pending_decisions": ["D-001"]
 }
 ```
 
-## Bulgu satırı
+## Bulgu satırı (tüm dosyalarda aynı)
 
-`| kimlik | hüküm | kanıt | ICE (I/C/E) | öneri | karar |`
+`| kimlik | konu (iddia / yetenek / hücre) | hüküm | kanıt | ICE (I/C/E) | öneri | karar |`
 
-- **hüküm** değerleri: `DOĞRU` (iddia kodla örtüşüyor) · `ABARTI` (kod var, iddia kapsamı aşıyor) · `YOK` (kodda yok) · `KAPALI` (kod var, bayrakla kapalı) · `GİZLİ DEĞER` (kodda var, vitrinde yok) · `STATİK` (dinamik olmalı) · `KANIT YOK` (karar verilemedi)
-- **karar** değerleri: `BEKLİYOR` · `ŞİMDİ` · `BACKLOG` · `RED (gerekçe)` · `OVERRIDE`
+**Hüküm sözlüğü**
 
-## ICE ölçeği
+| Hüküm | Anlam |
+|---|---|
+| `DOĞRU` | İddia kodla örtüşüyor |
+| `ABARTI` | Kod var, iddia kapsamı aşıyor |
+| `YOK` | Kodda yok |
+| `KAPALI` | Kod var, bayrak/kapıyla kapalı |
+| `GİZLİ DEĞER` | Kodda var ve açık, vitrinde yok (ürünü küçük satmak) |
+| `STATİK` | Elle yazılmış, dinamik olmalı |
+| `KİTLE UYUMSUZ` | Metin doğru ama hizmet edilemeyen kitleyi çağırıyor (ör. bir rakibin kullanıcılarını çağırıp onların en yaygın ihtiyacını desteklememek) |
+| `KAYNAK ÇELİŞKİSİ` | Girdi belgesi kendi içinde çelişiyor (ör. kayıt kendi yasakladığı cümleyi örnek veriyor) |
+| `ESKİMİŞ` | Girdi belgesi, sonradan tarihlenmiş bir kararla geçersizleşmiş |
+| `KANIT YOK` | Karar verilemedi |
 
-- **I (etki):** Bu değişiklik huninin hangi halkasını ne kadar açar? 10 = akışı tamamen kesen halkayı kapatır.
-- **C (güven):** Kanıt ne kadar güçlü? 10 = kod + ölçüm verisi; 5 = kod kanıtı, ölçüm yok; 2 = yalnız sektör sezgisi.
-- **E (kolaylık):** 10 = birkaç saat, mevcut bileşenle; 1 = yeni altyapı.
+**Karar değerleri:** `BEKLİYOR` · `ŞİMDİ` · `BACKLOG` · `RED (gerekçe)` · `OVERRIDE`
+
+## decisions.md
+
+```
+| kimlik | tarih | kapı | soru | seçenekler | öneri (ICE) | kanıt | kapatma türü | karar | kim | gerekçe |
+```
+
+- **kapı:** KAPI 1 / 2 / 3 ya da geliştirme
+- **kapatma türü:** kod / insan (kim: sahip, hukuk, mali, sağlayıcı) / karar
+- Etkileşimsiz koşuda `karar = BEKLİYOR`, `kim` boş; soru ve seçenekler **zorunlu**.
+
+## ICE ölçeği ve birleştirme
+
+- **I (etki):** Bu değişiklik huninin hangi halkasını ne kadar açar? 10 = akışı tamamen kesen halkayı kapatır. **Pre-launch'ta** I "açılışa etkisi" olarak okunur: 10 = açılışı doğrudan engelleyen kapı; 7 = açılıştan sonraki ilk müşterinin ilk 5 dakikasını kesen; 4 = açılıştan sonra büyümeyi etkileyen.
+- **C (güven):** 10 = kod + ölçüm verisi; 5 = kod kanıtı, ölçüm yok; 2 = yalnız sezgi.
+- **E (kolaylık):** 10 = birkaç saat, mevcut bileşenle; 1 = yeni altyapı. *İnsanla kapanan* halkada E, o insanın işinin kolaylığıdır (bir e-posta = 9; hukuki onay = 3).
+- **Birleştirme:** sıralama **I × C × E çarpımı** ile (bir boyuttaki zayıflık gizlenmez); eşitlikte önce I, sonra C. Rapor üç sayıyı ve çarpımı birlikte gösterir: `8/6/7 = 336`.
+
+## Tazelik kontrolü
+
+Her girdi belgesi için tarih (dosya adından ya da son commit tarihinden) yazılır. Daha yeni tarihli bir karar kaydı aynı konuda farklı karar veriyorsa eski belgeye dayanan bulgu `ESKİMİŞ` işaretlenir ve yeni karar kanıt olarak gösterilir.

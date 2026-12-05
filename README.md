@@ -28,12 +28,25 @@ npx growth-compass scan                       # in your project root
 npx growth-compass install-skills --target claude   # or cursor | agents
 # then in your agent:  "run growth-compass on this project"
 npx growth-compass check                      # later: what changed since last scan (non-blocking; --strict to fail)
+npx growth-compass check --changed            # only changed sentences and gates, no rescan (<1 s)
+npx growth-compass brief                      # session-start compass summary (≤300 tokens)
+npx growth-compass install-hooks --yes        # Claude Code hooks: SessionStart → brief, Stop → check --changed
 npx growth-compass hooks                      # non-blocking pre-push drift note
 npx growth-compass rule                       # "living compass" rule for CLAUDE.md / AGENTS.md
 npx growth-compass overrides                  # validate truth-overrides.yaml
 ```
 
 Even without an agent, `scan` prints the **top 3 signals** (e.g. no conversion events, plan limits not enforced in code, effort going away from the storefront). They are places to look, not verdicts; each carries evidence.
+
+### What the scanner sees (0.2.1)
+
+- **Gates:** everything that exists in code but is not switched on — `fake` drivers, literal flags, `soon/roadmap` statuses, "verified capability" lists, production launch guards. Each gate gets the **kind of evidence it waits for** (legal, accounting, payment provider, infrastructure, owner decision), so the compass can show when the bottleneck is a person, not code.
+- **Registry mode:** if the project already has a claim registry, it does not re-extract claims; it finds approved claims that **never appear on the site** (selling the product smaller than it is), ledger-verified capabilities missing from the registry, and site copy resembling forbidden rows.
+- **Effort map:** the last 14 days of commits mapped to layer × funnel cells, hygiene commits separated, daily velocity and an "agent swarm" signature. Correct the mapping with `.growth-context/cell-rules.yaml`.
+
+### When hooks are enough, and when they are not
+
+Hooks steer the coding agent: a compass reminder at session start, a registry check on storefront copy at the end of each turn. But the weakest link is often not in code (an accountant, a payment provider, a pending decision). The gate model and the compass's **external dependency** column show that; hooks only remind.
 
 Drift notes on pull requests: [`examples/github/growth-compass.yml`](examples/github/growth-compass.yml).
 
@@ -56,9 +69,9 @@ The scanned repository is treated as untrusted. The scanner never reads secret v
 ## Layout
 
 ```
-bin/cli.js                      scan · check · install-skills · hooks · rule · overrides
+bin/cli.js                      scan · check [--changed] · brief · install-skills · install-hooks · hooks · rule · overrides
 scripts/scan-workspace.mjs      zero-dependency deterministic scanner
-scripts/lib/                    safe writes · live site · overrides · stack → tool suggestions
+scripts/lib/                    safe writes · live site · overrides · gates · registry mode · effort map · quick check · brief
 skills/00-compass-orchestrator  main skill: flow, gates, strategy compass (+ references/)
 skills/01-truth-and-limit-audit
 skills/02-persona-and-onboarding
@@ -68,7 +81,7 @@ skills/05-acquisition-and-drift
 connectors/                     trusted-skills.json (signal → specialist skill) · mcp-telemetry.md
 templates/                      TASKS · truth-overrides · plan formats (Superpowers/OpenSpec/plain) · team outputs · claim → acceptance test
 action.yml                      GitHub Action (PR drift note)
-.claude-plugin/                 Claude Code plugin + marketplace manifest
+.claude-plugin/ · hooks/         Claude Code plugin + marketplace manifest, plugin hooks
 tests/                          scanner tests, fixture projects, 50-archetype benchmark protocol
 docs/                           design notes
 ```

@@ -10,7 +10,7 @@ Girdi: `state.json` (iş modeli, kitleler), `01-truth-audit.md` (gizli değer li
 
 ## A. Rol ve kitle matrisi
 
-Koddaki roller (enum, policy, middleware, izin tabloları) ile pazarlama kitlelerini eşle. Bir rol ≠ bir kitle: "owner" rolü hem ajans sahibini hem bireysel geliştiriciyi kapsayabilir. Her kitle için: koddaki karşılığı (rol, bayrak, görünüm ayarı — ör. "müşteri katmanı gizli"), panelde gördüğü farklılık.
+Koddaki roller (tarama `roles`: enum değerleri; ayrıca policy, middleware, izin tabloları) ile pazarlama kitlelerini eşle. Bir rol ≠ bir kitle: "owner" rolü hem ajans sahibini hem bireysel geliştiriciyi kapsayabilir. Her kitle için: koddaki karşılığı (rol, bayrak, görünüm ayarı — ör. "müşteri katmanı gizli"), panelde gördüğü farklılık.
 
 ## B. Kitle × özellik × fayda envanteri (en ince ayrıntı)
 
@@ -28,10 +28,11 @@ Sıralama: acının şiddeti × ürünün o acıyı **bugün** kanıtlı çözme
 
 ## D. İlk 5 dakika (vitrin vaadi → panel)
 
-Vitrindeki ana vaat ile kayıt sonrası ilk ekranları yan yana koy: kayıt → ilk ekran → boş durum → ilk değer anı. Her adım için kanıt (sayfa dosyası, rota). Sorular:
+Vitrindeki ana vaat ile kayıt sonrası ilk ekranları yan yana koy: kayıt → ilk ekran → boş durum → ilk değer anı. Her adım için kanıt (sayfa dosyası, **önekleri çözülmüş** rota; tarama `routes.web[].path`, `declared` alanı dosyadaki yazımdır). `quick` modda bile bu bölüm zorunludur. Sorular:
+- **Ödemeden ilk değere yol var mı?** Ücretsiz katman, deneme, örnek veri, sandbox — hangisi açık (kanıt: bayrak/kapı)? Hepsi kapalıysa ve ödeme de canlı değilse aktivasyon hücresi 🔴 ve kapatma türü genellikle *karar* ya da *insan*.
 - Hero'daki vaat panelde kaç tıkta gerçekleşiyor?
 - Boş durum ekranı kitleye göre farklı mı (ajans vs bireysel)?
-- İlk değer anı (aha) tanımlı ve **ölçülüyor** mu (olay/izleme)? Ölçülmüyorsa bu bir ölçüm boşluğu bulgusudur.
+- İlk değer anı (aha) tanımlı ve **ölçülüyor** mu? Olay yoksa tarama `state_traces`'e bak: durum tutuluyorsa (onboarding adımı, gelir sorgusu) bulgu "toplu metrik yok", tutulmuyorsa "ölçüm yok".
 
 ## Çıktı biçimi
 

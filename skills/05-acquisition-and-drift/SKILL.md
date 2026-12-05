@@ -26,7 +26,10 @@ Kampanya varsa (MCP ya da kullanıcı beyanı): reklam başlığı ↔ açılı�
 
 ## D. Drift kontrolü (engellemeyen)
 
-Son taramadan beri değişen: rotalar, tablolar, bayraklar, plan limitleri, vitrin metinleri. Etkilenen iddia/sayfa listesi. Varsayılan **bilgi notu**; build kırmak yalnız kullanıcı `strict: true` derse. Komut: `growth-compass check` (önceki `code-map.json` ile karşılaştırır).
+Son taramadan beri değişen: rotalar, tablolar, bayraklar, plan limitleri, vitrin metinleri. Etkilenen iddia/sayfa listesi. Varsayılan **bilgi notu**; build kırmak yalnız kullanıcı `strict: true` derse. Üç katman:
+- `growth-compass check` — tam karşılaştırma (önceki `code-map.json` ile): rotalar, tablolar, bayraklar, **kapılar**, plan limitleri, iddia adayları, hızlı sinyaller, süresi geçen `truth-overrides`.
+- `growth-compass check --changed <dosyalar>` — yalnız değişen dosyalar, saniyenin altında: vitrin metninde kayıtta olmayan/yasak iddia, kapı/bayrak değişimi, plan migration'ı. Ajan kancası (Stop) bunu çağırır.
+- PR: `action.yml` (base ↔ head) yorum yazar.
 
 ## E. Gözlem günlüğü (`impact-ledger.json`)
 
