@@ -10,6 +10,7 @@ test('parseLangPhp iç içe tek satır', () => {
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { collectTexts } from '../scripts/lib/panel.mjs';
 import { scanDir } from './helpers.mjs';
 import { stem, nounCandidates, termDrift, readGlossary, normLang, textLang } from '../scripts/lib/terms.mjs';
 const tr = (...a) => a.map((text) => ({ text, lang: 'tr' }));
@@ -67,4 +68,19 @@ test('lang ayrıştırma hatası kapsamda', () => {
   assert.ok(w.i18n.unparsed.includes('lang/tr/x.php') && w.i18n.unparsed.includes('messages/en.json'));
   assert.ok(!w.i18n.unparsed.includes('lang/tr/empty.php'));
   assert.ok(w.panel_surfaces.coverage.skipped.some((s) => s.part === 'terms' && /okunamadı/.test(s.reason)));
+});
+
+test('textLang spec sırası', () => {
+  for (const x of ['Ucretsiz deneyin', 'Hemen basla', 'Ekle', 'Ayarlar die değiştir']) assert.equal(textLang(x), 'tr', x);
+  assert.equal(textLang('Los Angeles office'), 'en');
+  assert.equal(textLang('Galleries'), 'en');
+  assert.equal(textLang('Yeni proje yedek'), 'en');
+  assert.equal(textLang('Projeleriniz'), 'tr');
+  assert.equal(textLang('Привет мир'), null);
+  assert.equal(textLang('Façade école'), null);
+});
+test('collectTexts bölge kodlu anahtar tr sayılır', () => {
+  const t = collectTexts({ i18nRaw: { tr_TR: { home: { file: 'x', keys: { a: 'Otomatik yedek', b: 'Yedek geri' } } } }, marketingFiles: [], panelFiles: [], rd: () => null, stack: {} });
+  assert.ok(t.storefront.length);
+  assert.deepEqual(nounCandidates(t.storefront)[0].lang, 'tr');
 });

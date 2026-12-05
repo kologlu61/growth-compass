@@ -78,19 +78,19 @@ const STOP = new Set(('için ile veya daha çok tüm her gibi olan olarak sizin 
 
 // Yerel kod → yalın dil (tr_TR, tr-TR, TR → tr).
 export const normLang = (code) => String(code || '').split(/[-_]/)[0].slice(0, 2).toLowerCase();
-const OTHER_LANG_CHARS = /[äßñéèàâêëîôûœãõìòùáíóú]/i;
-const OTHER_LANG_WORDS = new Set('und der die das für mit nicht ist ein les des pour avec une dans el los las para con por una der het een voor'.split(' '));
-const TR_WORDS = new Set('hazir icin ve ile bir yeni proje projeler yedek ayarlar giris kayit sifre hesap'.split(' '));
-const TR_SUFFIX = /(leri|lari|leriniz|lariniz|lerimiz|larimiz|inizi|ınızı)$/;
-// Dil tahmini: ipucu varsa o; yoksa tr / en, emin değilse null (sayılmaz).
+const OTHER_CHARS = /[äßéèêàâîôûñåøãõ]/i;
+const FOREIGN_WORDS = new Set('für und der das mit nicht pour avec não för'.split(' '));
+const TR_WORDS = new Set('ve icin ile bir bu daha hemen ucretsiz hazir yok olarak ekle olustur'.split(' '));
+const TR_SUFFIX = /(leriniz|lariniz|lerimiz|larimiz)$/;
+// Dil tahmini (spec §6.2, sırayla): ipucu varsa o; yoksa tr / en, emin değilse null (sayılmaz).
 export function textLang(text, hint) {
   if (hint) return normLang(hint);
   const t = String(text);
+  if (/[ğışİĞŞ]/.test(t)) return 'tr';
+  if (OTHER_CHARS.test(t) || /[^\p{Script=Latin}\P{L}]/u.test(t)) return null;
   const words = t.toLowerCase().split(/[^\p{L}]+/u).filter(Boolean);
-  if (OTHER_LANG_CHARS.test(t) || words.some((w) => OTHER_LANG_WORDS.has(w))) return null;
-  if (/[çğıöşüÇĞİÖŞÜ]/.test(t)) return 'tr';
-  if (!/^[\x00-\x7F]*$/.test(t.replace(/[^\x00-\x7F\p{L}]/gu, ''))) return null;
-  if (words.some((w) => TR_WORDS.has(w) || (w.length > 6 && TR_SUFFIX.test(w)))) return 'tr';
+  if (words.some((w) => TR_WORDS.has(w) || (w.length >= 7 && TR_SUFFIX.test(w)))) return 'tr';
+  if (/[çöü]/i.test(t)) return words.some((w) => FOREIGN_WORDS.has(w)) ? null : 'tr';
   return 'en';
 }
 const TR_A = /(ler|lar)(imiz|ımız|iniz|ınız)?(i|ı|e|a|de|da|den|dan|in|ın)?$/;
