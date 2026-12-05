@@ -83,7 +83,7 @@ Rol değerleri şu kaynaklardan okunur: `detectRoles`; Prisma, TS ya da PHP enum
 
 `host/guest`, `provider/client` ve `vendor/customer` çifti tek başına yetmez; destekleyici bir kanıt ister. Destekleyici kanıtlar:
 - listing tablosu ya da modeli (`listings`, `gigs`, `ads`, `ilanlar`; `offers` yalnız satıcı yabancı anahtarıyla);
-- satıcı yabancı anahtarlı ürün tablosu (`products.vendor_id`, `products.seller_id`; `columnsOf` ile);
+- satıcı yabancı anahtarlı ürün tablosu (`products.vendor_id`, `products.seller_id`; `columnsOf` ile). Uygulama notu: `vendors + customers` çiftinde `vendor_id` destek sayılmaz — ERP'de bu sütun çiftin kendi ilişkisidir ("erp pazaryeri değil" testi);
 - ödeme dağıtımı (`payouts`, `application_fee`; `transfers` yalnız aynı dosyada `stripe` ya da `connect` geçiyorsa; `commission` yalnız satıcı yabancı anahtarlı tabloda).
 
 Güven: taraf çifti + ≥2 destekleyici → `yüksek`; aksi → `orta`.
