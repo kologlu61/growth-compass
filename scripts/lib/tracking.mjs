@@ -11,19 +11,37 @@ const EVENTS = [
   { event: 'payment_failed', funnel: 'revenue', layer: 'backend', revenue: true },
   { event: 'invite_sent', funnel: 'referral', layer: 'panel' },
   { event: 'subscription_canceled', funnel: 'retention', layer: 'panel', revenue: true },
+  // Tür olayları: yalnız tür tespit edildiyse plana girer
+  { event: 'api_key_created', funnel: 'activation', layer: 'panel', mode: 'api' },
+  { event: 'first_api_call', funnel: 'activation', layer: 'backend', mode: 'api' },
+  { event: 'app_installed', funnel: 'acquisition', layer: 'storefront', mode: 'mobile' },
+  { event: 'deep_link_opened', funnel: 'acquisition', layer: 'panel', mode: 'mobile' },
+  { event: 'seller_signed_up', funnel: 'activation', layer: 'panel', mode: 'marketplace' },
+  { event: 'first_listing_created', funnel: 'activation', layer: 'panel', mode: 'marketplace' },
+  { event: 'first_transaction', funnel: 'revenue', layer: 'backend', mode: 'marketplace' },
 ];
+const MAX_EVENTS = 8;
+// Kırpma sırası: ilk düşen başta. Bunda olmayanlar (signed_up, ilk değer, gelir olayı) hiç düşmez.
+const TRIM_ORDER = ['invite_sent', 'payment_failed', 'subscription_canceled', 'deep_link_opened', 'landing_viewed', 'api_key_created', 'seller_signed_up', 'checkout_started', 'app_installed'];
 export const TEMPLATE_EVENTS = EVENTS;
 
 // Var olan olay adları bu eş anlamlılarla eşleşir ([._:-] yok sayılır, küçük harf).
 const SYNONYMS = {
   landing_viewed: ['pageview', 'pageviewed', 'landing', 'landingviewed', 'viewcontent'],
   signed_up: ['signedup', 'signup', 'register', 'registered', 'userregistered', 'usercreated', 'accountcreated', 'completeregistration'],
-  first_value_reached: ['firstvaluereached', 'activated', 'activation', 'onboardingcompleted', 'aha', /^first(?!visit|open|seen|pageview)[a-z]+/],
+  first_value_reached: ['firstvaluereached', 'activated', 'activation', 'onboardingcompleted', 'aha', /^first(?!visit|open|seen|pageview|apicall|listing|transaction)[a-z]+/],
   checkout_started: ['checkoutstarted', 'checkout', 'begincheckout', 'initiatecheckout'],
   subscription_started: ['subscriptionstarted', 'subscribed', 'subscriptioncreated', 'purchase', 'purchased'],
   payment_failed: ['paymentfailed', 'invoicepaymentfailed', 'chargefailed'],
   invite_sent: ['invitesent', 'invite', 'invited', 'invitationsent'],
   subscription_canceled: ['subscriptioncanceled', 'subscriptioncancelled', 'cancel', 'canceled', 'cancelled', 'churn', 'churned'],
+  api_key_created: ['apikeycreated', 'apikeygenerated', 'createapikey', 'apitokencreated'],
+  first_api_call: ['firstapicall', 'apicall', 'apicallmade', 'firstapirequest'],
+  app_installed: ['appinstalled', 'applicationinstalled', 'install', 'installed', 'firstopen'],
+  deep_link_opened: ['deeplinkopened', 'deeplink', 'deeplinkclicked', 'universallinkopened'],
+  seller_signed_up: ['sellersignedup', 'sellersignup', 'sellerregistered', 'vendorsignedup', 'hostsignedup'],
+  first_listing_created: ['firstlistingcreated', 'listingcreated', 'listingpublished', 'listingposted', 'gigcreated'],
+  first_transaction: ['firsttransaction', 'transaction', 'transactioncompleted', 'ordercompleted', 'orderplaced', 'payoutcreated'],
 };
 const key = (s) => s.toLowerCase().replace(/[._:\s$-]/g, '');
 
@@ -34,6 +52,10 @@ const ROUTE_PATTERNS = {
   checkout_started: seg('checkout|purchase|subscribe|billing/(start|new)'),
   invite_sent: seg('invite|invites|invitations?'),
   subscription_canceled: seg('cancel|unsubscribe'),
+  api_key_created: seg('api[-_]?keys?|access[-_]?keys?|tokens?|keys?'),
+  seller_signed_up: seg('sell|become-a-(seller|host)|(sellers?|vendors?|hosts?|merchants?)/(register|signup|sign-up|new|apply|onboarding)'),
+  first_listing_created: seg('listings?|gigs?|ads|ilanlar|ilan'),
+  first_transaction: seg('orders?|payouts?|transfers?|payments?|purchase'),
 };
 const ROUTE_EXCLUDE = /newsletter|devices?|orders?\/|webhooks?|teams?\/[^/]+\/join|mailing|push/i;
 const ROUTE_CONTEXT = { subscription_canceled: /subscri|billing|plan|abonelik/i };
@@ -41,7 +63,13 @@ const FILE_PATTERNS = {
   signed_up: /(Register|Signup|SignUp|CreateNewUser)[A-Za-z]*\.(php|ts|tsx|js|py)$/,
   invite_sent: /Invit[A-Za-z]*\.(php|ts|tsx|js|py)$/,
   subscription_canceled: /Cancel[A-Za-z]*\.(php|ts|tsx|js|py)$/,
+  api_key_created: /ApiKey[A-Za-z]*(Controller|Action)\.(php|ts|js|py)$/,
 };
+// Tür adayları: yol (guard/middleware) ya da içerik (linking, attribution SDK) ile bulunur
+const API_AUTH_FILE = /(middleware|guard)/i;
+const API_AUTH_NAME = /(api|key|token|auth)/i;
+const LINKING = /expo-linking|\bLinking\.|uni_links|app_links|UniversalLink|onOpenURL/;
+const ATTRIBUTION = /appsflyer|adjust(sdk|\.io)|branch\.io|react-native-branch|singular|kochava|firebase_analytics/i;
 const WEBHOOK = /(webhook|callback)/i;
 const PAY_PROVIDER = /stripe|iyzico|iyzipay|paddle|lemon|paypal|payment|billing/i;
 const LAYOUT = /(^|\/)(layout|_app|_document)\.(tsx|jsx|ts|js)$|(Public|Marketing|Guest|Site)Layout\.(tsx|jsx|vue)$|views\/layouts\//i;
@@ -57,15 +85,17 @@ const PIXELS = [
 ];
 const CONSENT_TOOL = /cookiebot|onetrust|cookieyes|klaro|didomi|iubenda|usercentrics|termly|consentmanager|gtag\(\s*['"]consent['"]/i;
 const CONSENT_FILE = /cookie.?(consent|banner)|consent.?(manager|banner)|kvkk.?(banner|consent)/i;
-const isCode = (f) => /\.(php|ts|tsx|js|jsx|vue|py|blade\.php)$/.test(f) && !/(^|\/)(tests?|__tests__|fixtures?)\/|\.(test|spec)\./.test(f);
+const isCode = (f, mobile = false) => (mobile ? /\.(php|ts|tsx|js|jsx|vue|py|dart|swift|kt)$/ : /\.(php|ts|tsx|js|jsx|vue|py|blade\.php)$/).test(f) && !/(^|\/)(tests?|__tests__|fixtures?)\/|\.(test|spec)\./.test(f);
 
-export function buildTrackingPlan({ files, routes, events, stack, planTables, stateTraces, marketingFiles, rd }) {
+export function buildTrackingPlan({ files, routes, events, stack, planTables, stateTraces, marketingFiles, rd, modes = [] }) {
+  const modeSet = new Set(modes.map((m) => m.mode));
   const hasRevenue = (stack.payments || []).length > 0 || (planTables || []).length > 0;
-  const codeFiles = files.filter(isCode);
+  const codeFiles = files.filter((f) => isCode(f));
+  const modeCode = modeSet.size ? files.filter((f) => isCode(f, true)) : [];
   const webhooks = codeFiles.filter((f) => WEBHOOK.test(f) && (PAY_PROVIDER.test(f) || PAY_PROVIDER.test(rd(f) || '')));
   const existingNames = [...new Set(events.map((e) => e.event))];
 
-  const plan = EVENTS.map((def) => {
+  const plan = EVENTS.filter((d) => !d.mode || modeSet.has(d.mode)).map((def) => {
     const cands = [];
     const add = (c) => { if (c && !cands.includes(c) && cands.length < 3) cands.push(c); };
     let confidence = 'low';
@@ -86,14 +116,38 @@ export function buildTrackingPlan({ files, routes, events, stack, planTables, st
         else if (def.event === 'subscription_started') confidence = 'medium';
       }
     }
+    if (def.event === 'first_api_call') for (const f of modeCode) if (API_AUTH_FILE.test(f) && API_AUTH_NAME.test(f.split('/').pop())) { add(`${f}:1`); confidence = 'medium'; }
+    if (def.event === 'deep_link_opened') for (const f of modeCode) if (LINKING.test(rd(f) || '')) { add(`${f}:1`); confidence = 'medium'; }
+    if (def.event === 'app_installed') for (const f of modeCode) if (ATTRIBUTION.test(rd(f) || '')) { add(`${f}:1`); confidence = 'medium'; }
+    if (def.event === 'first_transaction') for (const f of webhooks) { add(`${f}:1`); confidence = 'medium'; }
     const syn = SYNONYMS[def.event];
     const existing = existingNames.filter((n) => { const k = key(n); return syn.some((s) => (s instanceof RegExp ? s.test(k) : s === k)); });
     let applies = true; let why = 'huni olayı';
     if (def.revenue && !hasRevenue) { applies = false; why = 'ödeme sağlayıcısı ve plan tablosu yok: uygulanmaz'; }
     if (def.event === 'invite_sent' && !cands.length) { applies = false; why = 'davet rotası/servisi yok: uygulanmaz'; }
     if (!cands.length && applies) why = 'aday yer bulunamadı; ajan koddan belirler';
-    return { event: def.event, funnel: def.funnel, cell: `${def.funnel} × ${def.layer}`, applies, exists: existing.length > 0, existing, candidates: cands, confidence: cands.length ? confidence : 'low', why };
+    const item = { event: def.event, funnel: def.funnel, cell: `${def.funnel} × ${def.layer}`, applies, exists: existing.length > 0, existing, candidates: cands, confidence: cands.length ? confidence : 'low', why };
+    if (def.mode) item.mode = def.mode;
+    return item;
   });
+
+  // Yer değiştirme: tür olayı genel olayın yerine geçer
+  const byName = (n) => plan.find((e) => e.event === n);
+  const replace = (n, why) => { const e = byName(n); if (e) { e.applies = false; e.why = why; } };
+  if (modeSet.has('api')) replace('first_value_reached', 'api türü: first_api_call');
+  if (modeSet.has('marketplace')) {
+    replace('first_value_reached', 'marketplace türü: first_listing_created');
+    if (!(planTables || []).length) replace('subscription_started', 'marketplace türü: first_transaction');
+  }
+  // Sıkı kırpma: en fazla 8 uygulanabilir olay; exists: true ve korunanlar düşmez
+  if (modeSet.size) {
+    let n = plan.filter((e) => e.applies).length;
+    for (const name of TRIM_ORDER) {
+      if (n <= MAX_EVENTS) break;
+      const e = byName(name);
+      if (e && e.applies && !e.exists) { e.applies = false; e.why = 'en fazla 8 olay: öncelik'; n--; }
+    }
+  }
 
   const pixels = [];
   for (const f of codeFiles.filter((x) => marketingFiles.includes(x) || LAYOUT.test(x) || /views\/layouts|app\.blade\.php$|index\.html$/.test(x))) {
