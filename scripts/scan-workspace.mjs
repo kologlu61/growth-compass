@@ -21,7 +21,7 @@ import { buildTrackingPlan } from './lib/tracking.mjs';
 import { fileURLToPath } from 'node:url';
 const PKG_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
-const VERSION = '0.2.1';
+const VERSION = '0.3.0';
 
 // ---------- argümanlar ----------
 const args = parseArgs(process.argv.slice(2));

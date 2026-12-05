@@ -29,3 +29,21 @@ test('çıktı sözleşmesi yeni dosyaları listeler', () => {
   for (const f of ['06-measurement-plan.md', 'tracking-plan.json', 'live-telemetry.json', 'impact-ledger.json']) assert.ok(c.includes(f), f);
   assert.match(fs.readFileSync('skills/00-compass-orchestrator/SKILL.md', 'utf8'), /06-measurement-plan/);
 });
+
+test('05-C mesaj eşleşmesi canlı telemetriye bağlı', () => {
+  const t = fs.readFileSync('skills/05-acquisition-and-drift/SKILL.md', 'utf8');
+  assert.match(t, /EŞLEŞİYOR/); assert.match(t, /KOPUK/); assert.match(t, /live-telemetry\.json/);
+  assert.match(fs.readFileSync('skills/00-compass-orchestrator/references/output-contract.md', 'utf8'), /`EŞLEŞİYOR`/);
+});
+
+test('sürüm 0.3.0 her yerde aynı', () => {
+  const v = JSON.parse(fs.readFileSync('package.json', 'utf8')).version;
+  assert.equal(v, '0.3.0');
+  assert.equal(JSON.parse(fs.readFileSync('.claude-plugin/plugin.json', 'utf8')).version, v);
+  assert.equal(JSON.parse(fs.readFileSync('.claude-plugin/marketplace.json', 'utf8')).metadata.version, v);
+  assert.match(fs.readFileSync('scripts/scan-workspace.mjs', 'utf8'), /const VERSION = '0\.3\.0'/);
+});
+
+test('README yeni komutları anlatır', () => {
+  for (const f of ['README.md', 'README.tr.md']) { const t = fs.readFileSync(f, 'utf8'); assert.match(t, /ledger/, f); assert.match(t, /06-measurement-plan/, f); assert.match(t, /telemetry check/, f); }
+});

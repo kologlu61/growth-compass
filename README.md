@@ -34,6 +34,8 @@ npx growth-compass install-hooks --yes        # Claude Code hooks: SessionStart 
 npx growth-compass hooks                      # non-blocking pre-push drift note
 npx growth-compass rule                       # "living compass" rule for CLAUDE.md / AGENTS.md
 npx growth-compass overrides                  # validate truth-overrides.yaml
+npx growth-compass telemetry check            # validate live-telemetry.json (source, window, no personal data)
+npx growth-compass ledger add --task T-3 --hypothesis "..." --metric signed_up --window 14d   # then: ledger observe | list
 ```
 
 Even without an agent, `scan` prints the **top 3 signals** (e.g. no conversion events, plan limits not enforced in code, effort going away from the storefront). They are places to look, not verdicts; each carries evidence.
@@ -43,6 +45,13 @@ Even without an agent, `scan` prints the **top 3 signals** (e.g. no conversion e
 - **Gates:** everything that exists in code but is not switched on — `fake` drivers, literal flags, `soon/roadmap` statuses, "verified capability" lists, production launch guards. Each gate gets the **kind of evidence it waits for** (legal, accounting, payment provider, infrastructure, owner decision), so the compass can show when the bottleneck is a person, not code.
 - **Registry mode:** if the project already has a claim registry, it does not re-extract claims; it finds approved claims that **never appear on the site** (selling the product smaller than it is), ledger-verified capabilities missing from the registry, and site copy resembling forbidden rows.
 - **Effort map:** the last 14 days of commits mapped to layer × funnel cells, hygiene commits separated, daily velocity and an "agent swarm" signature. Correct the mapping with `.growth-context/cell-rules.yaml`.
+
+### Measurement first (0.3)
+
+- **Tracking plan candidates:** at most 8 funnel events (`signed_up`, `first_value_reached`, `subscription_started`, `payment_failed`…) with the exact file where each should fire, matched against events that already exist under other names. Revenue events are marked "not applicable" when there is no payment provider. Pixels on the storefront without a consent component are flagged.
+- **`skills/06-measurement-plan`** turns that into a plan: trigger, properties (no personal data), the decision each event feeds, a stack-neutral snippet and an acceptance test.
+- **Connectors** (`connectors/*.md`): read-only recipes for Search Console, product analytics, payments and ads, with a 30 s single-try rule. The agent writes aggregate numbers to `live-telemetry.json`; `telemetry check` rejects personal-data keys.
+- **`ledger`:** ties a shipped change to an observation card; results are observations, never causal claims.
 
 ### When hooks are enough, and when they are not
 
@@ -78,7 +87,8 @@ skills/02-persona-and-onboarding
 skills/03-layered-site-architect
 skills/04-cro-and-growth-lab
 skills/05-acquisition-and-drift
-connectors/                     trusted-skills.json (signal → specialist skill) · mcp-telemetry.md
+skills/06-measurement-plan
+connectors/                     trusted-skills.json (signal → specialist skill) · mcp-telemetry.md · search-console · product-analytics · payments · ads
 templates/                      TASKS · truth-overrides · plan formats (Superpowers/OpenSpec/plain) · team outputs · claim → acceptance test
 action.yml                      GitHub Action (PR drift note)
 .claude-plugin/ · hooks/         Claude Code plugin + marketplace manifest, plugin hooks

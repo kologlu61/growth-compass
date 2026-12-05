@@ -1,8 +1,8 @@
-# v0.3 "Canlı veri" — tasarım (taslak, onay bekliyor)
+# v0.3 "Canlı veri" — tasarım (onaylandı 2026-12-05: yaklaşım A, tarafsız araç listesi)
 
 ## Niyet
 
-v0.2.1, kodla ve belgelerle **ne olduğunu** gösteriyor; **ne olduğunun sonucunu** göstermiyor. Pusula'nın Ölçüm sütunu Conname'de her satırda ⚪/🔴. Bu, Conname'e özgü değil: erken aşamadaki ürünlerin çoğunda ürün içi dönüşüm olayı yok. Ölçüm olmadan:
+v0.2.1, kodla ve belgelerle **ne olduğunu** gösteriyor; **ne olduğunun sonucunu** göstermiyor. İlk saha testinde Pusula'nın Ölçüm sütunu her satırda ⚪/🔴 çıktı. Bu tek projeye özgü değil: erken aşamadaki ürünlerin çoğunda ürün içi dönüşüm olayı yok. Ölçüm olmadan:
 
 - "en zayıf halka" ancak kodun yapısından tahmin edilir, akışın kendisinden değil;
 - `impact-ledger` boş kalır (önce/sonra karşılaştıracak sayı yok);
@@ -35,7 +35,7 @@ v0.3'ün amacı: **ölçüm boşluğunu kapatmayı aracın birinci işi yapmak**
 
 | | Yaklaşım | Artısı | Eksisi |
 |---|---|---|---|
-| **A (önerilen)** | **Ölçüm önce:** ölçüm planı + olay denetimi + ledger; bağlayıcılar ikinci dalga | Her projede işe yarar (Conname dahil, açılış öncesi bile); ledger'ın beslenecek verisi olur; deterministik kısmı test edilebilir | İlk dalgada "canlı sayı" görünmez |
+| **A (önerilen)** | **Ölçüm önce:** ölçüm planı + olay denetimi + ledger; bağlayıcılar ikinci dalga | Her projede işe yarar (açılış öncesi projede bile); ledger'ın beslenecek verisi olur; deterministik kısmı test edilebilir | İlk dalgada "canlı sayı" görünmez |
 | B | Bağlayıcı önce: GSC/Meta/analitik verisini haritaya çek | Hemen sayı görünür | Açılış öncesi projede veri yok; olay yoksa analitik bağlayıcısı boş döner; MCP sunucu adları/araçları ortama göre değişir, kırılgan |
 | C | Görünürlük önce: skor kartı + SEO/pSEO | Aracın kendi tanıtımına yarar | Kullanıcının ürününe değer katmadan aracın vitrinini büyütür |
 
@@ -89,7 +89,7 @@ Search Console sorguları ve reklam başlıkları ↔ iniş sayfası h1/hero ↔
 
 ## Sonraki dalga (v0.3.x, bu tasarımın dışında)
 
-Skor kartı (yalnız sayımlar, SVG rozet), pSEO aday varlıkları ve JSON-LD, ürün odaklı içerik, API/marketplace/mobil mod akış farkları.
+**Panel büyüme yüzeyleri (`07-panel-growth-surfaces`, ölçümden hemen sonra — kullanıcı kararı 2026-12-05):** boş durum ekranları, limit/yükseltme anları, vitrin ↔ panel terim tutarlılığı (i18n'den deterministik), ilk 5 dakika ekran içeriği, panel içi güven/destek girişleri. Görsel tasarım `impeccable`/`frontend-design`'a kanıtlı brief'le devredilir. Ardından: skor kartı (yalnız sayımlar, SVG rozet), pSEO aday varlıkları ve JSON-LD, ürün odaklı içerik, API/marketplace/mobil mod akış farkları.
 
 ## Kısıtlar
 
