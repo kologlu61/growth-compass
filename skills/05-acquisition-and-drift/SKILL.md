@@ -10,8 +10,7 @@ Girdi: `state.json`, `01`, `02`, `strategy-map.md`, `code-map.json` (analytics_e
 
 ## A. Ölçüm olayları (önce bu — ölçemediğini optimize edemezsin)
 
-- Kodda hangi dönüşüm olayları var (`analytics_events`)? Kayıt, ilk değer anı, ödeme, davet, yükseltme…
-- İş modeline göre **olması gereken** olaylar ve eksikler. Sıfır olay = kritik bulgu (Pusula'da ölçüm katmanı kırmızı).
+- Huni olaylarının planı ve eksikleri **`skills/06-measurement-plan`**'dadır; burada tekrarlanmaz.
 - Reklam pikseli / sunucu taraflı olay gönderimi var mı? KVKK/çerez rızasıyla uyumlu mu (rıza yoksa yükleniyor mu)?
 
 ## B. SEO
