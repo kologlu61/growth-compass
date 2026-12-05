@@ -47,12 +47,13 @@ export const TEMPLATE_ADAPTERS = [
 ];
 
 // Desteklenmeyen şablon etiketi (uzantı ya da angular) ya da null; vitrin dosyaları (surfaces.marketing) sayılmaz.
-const NOT_APP = /(^|\/)(emails?|mail(ers?)?|notifications|charts?|helm|k8s|deploy|infra|tests?|__tests__|spec|fixtures?|examples?|samples?|e2e|node_modules|vendor|dist|build)\//;
+const NOT_APP = /(^|\/)(emails?|mail(ers?)?|notifications|charts?|helm|k8s|deploy|infra|ops|docker|terraform|ansible|\.github|scripts?|tests?|__tests__|spec|fixtures?|examples?|samples?|e2e|node_modules|vendor|dist|build)\//;
 const UNSUP_EXT = /\.(astro|eex|mustache|phtml|templ|latte|tpl|twig|hbs|handlebars|cshtml|razor|liquid|ejs|pug|njk|heex|leex|haml|slim|tmpl|gohtml|jsp|ftl)$/;
 const marketingOf = (s) => { const m = s?.marketing; return Array.isArray(m) ? m : m?.files || []; };
 export function isUnsupportedTemplate(f, stack, surfaces) {
   if (NOT_APP.test(f) || marketingOf(surfaces).includes(f)) return null;
   if (/\.component\.html$/.test(f)) return 'angular';
+  if (/\.(json|ya?ml|conf|nft|ini|env|toml|sh|xml|service|cfg|properties|txt)\.tpl$/i.test(f)) return null; // yapılandırma şablonu, arayüz değil
   const m = f.match(UNSUP_EXT); if (m) return m[1];
   if (has(stack, /^Angular$/) && /(^|\/)src\/app\/.*\.html$/.test(f)) return 'angular';
   return null;

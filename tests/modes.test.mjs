@@ -387,9 +387,9 @@ test('modeChecks: api-only quickstart var, key_path var, usage_metering yok', ()
 
 test('vitrinsiz/doksuz kontrol edilmedi', () => {
   const a = mc({ 'README.md': '# X\n\nHello world\n', 'src/a.js': 'x' }, { modes: ['api'] });
-  const q = chk(a, 'api', 'quickstart'); assert.equal(q.status, 'kontrol edilmedi'); assert.match(q.reason, /ayrı repoda/);
-  // docs/ var ama blok yok -> yok (kontrol edilmedi değil)
-  assert.equal(chk(mc({ 'README.md': '# X', 'docs/intro.md': 'merhaba' }, { modes: ['api'] }), 'api', 'quickstart').status, 'yok');
+  const q = chk(a, 'api', 'quickstart'); assert.equal(q.status, 'kontrol edilmedi'); assert.match(q.reason, /ayrı yerde/);
+  // API dokümanı repoda var ama örnek bloğu yok -> yok
+  assert.equal(chk(mc({ 'README.md': '# X', 'docs/api/intro.md': '# API\n\nmerhaba' }, { modes: ['api'] }), 'api', 'quickstart').status, 'yok');
   const m = fromFx('mobile-expo', { modes: ['mobile'] });
   const s = chk(m, 'mobile', 'store_links'); assert.equal(s.status, 'kontrol edilmedi'); assert.match(s.reason, /vitrin yok/);
 });
@@ -561,4 +561,25 @@ test('finalizeModeChecks: ipuçları ve vitrin birleşimi', () => {
   const fin = finalizeModeChecks(structuredClone(api.checks), { hints: [hint(), hint()], liveSite: live, hasStorefront: true });
   assert.deepEqual(fin.api.filter((x) => x.check !== 'quickstart'), api.checks.api.filter((x) => x.check !== 'quickstart'));
   assert.equal(chk({ checks: fin }, 'api', 'quickstart').status, 'kontrol edilmedi');
+});
+
+// ---- final düzeltmeler ----
+test('quickstart: yalnız iç docs/ (ADR) kontrol edilmedi', () => {
+  const r = mc({ 'README.md': '# X', 'docs/adr/0001-x.md': '# Karar\n\nmerhaba' }, { modes: ['api'] });
+  const q = chk(r, 'api', 'quickstart'); assert.equal(q.status, 'kontrol edilmedi'); assert.match(q.reason, /ayrı yerde/);
+  assert.equal(chk(mc({ 'README.md': '# X', 'docs/intro.md': 'merhaba' }, { modes: ['api'] }), 'api', 'quickstart').status, 'kontrol edilmedi');
+});
+test('api: clients/ altında ön yüz klasörleri SDK sayılmaz', () => {
+  for (const n of ['web', 'admin', 'dashboard', 'mobile', 'panel']) assert.equal(modeOf(run(proj({ [`clients/${n}/package.json`]: 'x', 'openapi.yaml': 'x' })), 'api'), undefined, n);
+  assert.ok(modeOf(run(proj({ 'clients/python/pyproject.toml': 'x', 'openapi.yaml': 'x' })), 'api'));
+});
+test('kapak: 1500 üstü dosyada hreflang bulunur', () => {
+  const map = {}; for (let i = 0; i < 1600; i++) map[`src/f${String(i).padStart(4, '0')}.js`] = i === 1599 ? '<link hreflang="tr">' : 'x';
+  const r = mc(map, { modes: ['i18n'], hasStorefront: true });
+  assert.equal(chk(r, 'i18n', 'hreflang').status, 'var');
+});
+test('kapak: Express montajı 800 üstü dosyada bulunur', () => {
+  const map = { 'src/keys.js': 'x' }; for (let i = 0; i < 900; i++) map[`src/f${String(i).padStart(4, '0')}.js`] = i === 899 ? "app.use('/v1', require('./r'));" : 'x';
+  const r = mc(map, { modes: ['api'], routes: [{ method: 'get', path: '/a', file: 'src/f0000.js' }], stack: stackOf(['Express'], ['JavaScript']) });
+  assert.equal(chk(r, 'api', 'key_path').status, 'kontrol edilmedi');
 });

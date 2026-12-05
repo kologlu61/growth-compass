@@ -25,7 +25,7 @@ const STORE_PAGE = 'export default function Home() { return <main><h1>Hello</h1>
 
 // ---- sinyaller: çıkar / çıkmaz ----
 test('api-no-quickstart çıkar: README siz api-only', () => {
-  const w = scanDir(copy('api-only', (d) => { rm(d, 'README.md'); put(d, 'docs/notes.md', '# Notes\n'); }));
+  const w = scanDir(copy('api-only', (d) => { rm(d, 'README.md'); put(d, 'docs/reference/intro.md', '# API\n\nBilgi.\n'); }));
   assert.equal(chk(w, 'api', 'quickstart').status, 'yok');
   const s = sig(w, 'api-no-quickstart');
   assert.equal(w.product_modes.modes.find((m) => m.mode === 'api').confidence, 'yüksek');
@@ -95,7 +95,7 @@ test('i18n-no-hreflang çıkmaz: hreflang li kopya', () => {
 // ---- güven ve önem ----
 test('orta güven önem 1 ve doğrula ile biter', () => {
   // api: README siz + openapi yok + CLI yok; güçlü kanıt yalnız anahtar tablosu + sdk => yüksek; sdk yi at => orta
-  const w = scanDir(copy('api-only', (d) => { rm(d, 'README.md'); rm(d, 'sdks'); put(d, 'docs/notes.md', '# Notes\n'); }));
+  const w = scanDir(copy('api-only', (d) => { rm(d, 'README.md'); rm(d, 'sdks'); put(d, 'docs/reference/intro.md', '# API\n\nBilgi.\n'); }));
   const m = w.product_modes.modes.find((x) => x.mode === 'api');
   assert.equal(m.confidence, 'orta');
   const s = sig(w, 'api-no-quickstart');
@@ -103,7 +103,7 @@ test('orta güven önem 1 ve doğrula ile biter', () => {
   assert.match(s.text, /doğrula$/);
 });
 test('yüksek güven api-no-quickstart önem 2', () => {
-  const w = scanDir(copy('api-only', (d) => { rm(d, 'README.md'); put(d, 'docs/notes.md', '# Notes\n'); }));
+  const w = scanDir(copy('api-only', (d) => { rm(d, 'README.md'); put(d, 'docs/reference/intro.md', '# API\n\nBilgi.\n'); }));
   const m = w.product_modes.modes.find((x) => x.mode === 'api');
   assert.equal(m.confidence, 'yüksek');
   assert.equal(sig(w, 'api-no-quickstart').severity, 2);
@@ -239,4 +239,10 @@ test('her yeni sinyal bir devirde, devir sayısı 15', () => {
 test('sinyal devir listesinde görünür', () => {
   const w = scanDir(copy('mobile-expo', (d) => put(d, 'app.json', '{ "expo": { "name": "x" } }')));
   assert.ok(w.skill_handoffs.some((h) => h.need === 'aso' && h.because.includes('mobile-no-deep-link')));
+});
+
+test('yapılandırma .tpl dosyaları panel-coverage-gap üretmez', () => {
+  const w = scanDir(copy('api-only', (d) => { put(d, 'etc/app.conf.tpl', 'a=1\n'); put(d, 'cfg/edge.yaml.tpl', 'a: 1\n'); put(d, 'ops/daemon.json.tpl', '{}\n'); }));
+  assert.equal(sig(w, 'panel-coverage-gap'), undefined);
+  assert.ok(!w.panel_surfaces.coverage.skipped.some((s) => /tpl/.test(s.reason || '')));
 });
