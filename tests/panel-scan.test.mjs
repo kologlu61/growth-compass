@@ -62,6 +62,12 @@ test('--landing yalnız-landing terimi', () => {
   const w = scanDir(d, ['--landing', path.resolve('tests/fixtures/nextjs-saas')]);
   assert.ok(w.panel_surfaces.terms.storefront_top.some((t) => t.term === 'unlimited'));
 });
+test('landing panel taramaz', () => {
+  const d = copy('panel-mini');
+  scanDir(d, ['--landing', path.resolve('tests/fixtures/nextjs-saas')]);
+  const cm = JSON.parse(fs.readFileSync(path.join(d, '.growth-context/code-map.json'), 'utf8'));
+  assert.equal(cm.landing.panel_surfaces, undefined); assert.ok(cm.workspace.panel_surfaces.pages.length > 0);
+});
 test('api-only panel yok, panel sinyali yok', () => {
   const w = scan('api-only');
   assert.deepEqual(w.panel_surfaces.coverage.skipped[0], { part: 'all', reason: 'panel yok (API-only)' });

@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { limitMoments, firstScreen, freePath, emptyStates, coverageOf } from '../scripts/lib/panel.mjs';
+import { limitMoments, firstScreen, freePath, emptyStates, coverageOf, isFreeName } from '../scripts/lib/panel.mjs';
+import { adapterFor, findEmpty, isUnsupportedTemplate } from '../scripts/lib/panel-patterns.mjs';
 import { parseLangPhp, termDrift, glossaryBroken } from '../scripts/lib/terms.mjs';
 
 const mk = (o) => ({ files: Object.keys(o), rd: (f) => o[f] ?? null });
@@ -138,4 +139,43 @@ test('kayıt işleyicisi yardımcı metoda devrederse izlenir', () => {
 test('django: tek satırlık urlpatterns içinde doğru görünüm seçilir', () => {
   const C = mk({ 'accounts/urls.py': "urlpatterns=[path('upgrade/', views.upgrade, name='upgrade'), path('signup/', views.signup, name='signup')]", 'accounts/views.py': "def upgrade(request):\n    return redirect('/billing/checkout/')\n\ndef signup(request):\n    return redirect('/app/')\n" });
   assert.equal(firstScreen({ ...C, routes: [{ method: 'any', path: '/accounts/signup/', name: 'accounts:signup', file: 'accounts/urls.py:1' }], stack: { frameworks: ['Django'] } }).after_signup, '/app/');
+});
+
+// v0.4.1 Görev 1: v0.4 açıkları
+// Paralel test yükünde ölçüm gürültüsü için en iyi üç deneme (üstel patlama yine yakalanır).
+const fast = (fn) => { let ms = Infinity; for (let i = 0; i < 3 && ms >= 300; i++) { const t = Date.now(); fn(); ms = Math.min(ms, Date.now() - t); } assert.ok(ms < 300, `${ms} ms`); };
+test('patolojik girdiler hızlı', () => {
+  const jsx = adapterFor('app/dashboard/page.tsx', { frameworks: ['Next.js'] });
+  fast(() => findEmpty(jsx, 'x => ' + 'empty '.repeat(80000)));
+  fast(() => findEmpty(jsx, ('x => ' + 'empty ').repeat(80000).replace(/ x/g, '\nx')));
+  const one = 'import a, '.repeat(50000); const lines = 'import a, \n'.repeat(50000);
+  fast(() => [...one.matchAll(jsx.imports)]);
+  fast(() => [...lines.matchAll(jsx.imports)]);
+});
+test('import deseni gerçek import satırını bulur', () => {
+  const jsx = adapterFor('app/dashboard/page.tsx', { frameworks: ['Next.js'] });
+  const m = [...("import A from './a';\nimport { B } from '@/b';\nconst x = <p>y</p>; import C from './c'").matchAll(jsx.imports)].map((x) => x[1]);
+  assert.deepEqual(m, ['./a', '@/b', './c']);
+});
+test('ücretsiz ad sözcük sınırı', () => {
+  for (const n of ['freelancer', 'carefree', 'trialing']) assert.equal(isFreeName(n), false, n);
+  for (const n of ['freeTier', 'FreePlan', 'Starter (Free)', 'freemium', 'ÜCRETSİZ', 'pro-trial', 'free']) assert.equal(isFreeName(n), true, n);
+});
+test('rails asset js şablon değil', () => {
+  const R = { frameworks: ['Rails'] };
+  assert.equal(adapterFor('app/assets/javascripts/vendor.js', R), null);
+  assert.equal(adapterFor('app/javascript/x.js', R), null);
+  assert.equal(adapterFor('app/dashboard/page.tsx', { frameworks: ['Next.js'] })?.id, 'jsx');
+});
+test('yeni desteklenmeyen şablonlar', () => {
+  for (const e of ['astro', 'eex', 'mustache', 'phtml', 'templ', 'latte', 'tpl']) assert.equal(isUnsupportedTemplate(`app/views/home.${e}`, {}), e);
+  for (const f of ['emails/welcome.mustache', 'charts/app/templates/_helpers.tpl', 'mailers/x.html.eex']) assert.equal(isUnsupportedTemplate(f, {}), null, f);
+  assert.equal(isUnsupportedTemplate('src/app/home/home.html', { frameworks: ['Angular'] }), 'angular');
+  assert.equal(isUnsupportedTemplate('src/app/home/home.html', { frameworks: ['Vue'] }), null);
+  assert.equal(isUnsupportedTemplate('app/views/home.astro', {}, { marketing: ['app/views/home.astro'] }), null);
+  const base = { rd: () => '', pages: [], firstScreen: { after_signup: null }, terms: null, trust: { checked_files: 0 } };
+  const c = coverageOf({ ...base, files: ['src/pages/app.astro', 'lib/web/x.html.eex'], stack: { frameworks: ['Phoenix'], languages: [] } });
+  assert.ok(c.skipped.some((s) => s.part === 'empty_states' && /astro/.test(s.reason)), JSON.stringify(c.skipped));
+  const api = coverageOf({ ...base, files: ['server.js', 'emails/welcome.mustache'], stack: { frameworks: ['Express'], languages: ['javascript/typescript'] } });
+  assert.ok(api.skipped.some((s) => s.part === 'all'), JSON.stringify(api.skipped));
 });

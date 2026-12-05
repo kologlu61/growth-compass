@@ -1,7 +1,7 @@
 // Şablon dili adaptörleri: liste / boş dal / eylem / görünür metin desenleri.
 // Çekirdek (panel.mjs) yalnız bu tabloyu kullanır; yeni dil = yeni satır (+ test).
 const has = (stack, re) => (stack?.frameworks || []).some((f) => re.test(f));
-const IMPORTS = /import\s+(?:[\w{}\s,*$]+\s+from\s+)?['"]((?:\.{1,2}|@)\/[^'"]+)['"]/g;
+const IMPORTS = /(?:^|[;>])[ \t]*import\s+(?:(?:(?!import\b)[\w{}\s,*$]){1,300}?\s+from\s+)?['"]((?:\.{1,2}|@)\/[^'"]+)['"]/gm;
 const HTML_TEXT = />\s*([^<>{}\n]{3,200}?)\s*</g;
 
 export const TEMPLATE_ADAPTERS = [
@@ -12,7 +12,7 @@ export const TEMPLATE_ADAPTERS = [
     action: /href=|route\(|<button|<x-button|wire:click/, text: HTML_TEXT, imports: null,
   },
   {
-    id: 'jsx', test: (f) => /\.(tsx|jsx)$/.test(f) || (/\.js$/.test(f) && /(^|\/)(screens|pages|app)\//.test(f)),
+    id: 'jsx', test: (f, stack) => /\.(tsx|jsx)$/.test(f) || (/\.js$/.test(f) && /(^|\/)(screens|pages|app)\//.test(f) && !(/(^|\/)app\/assets\//.test(f) || (has(stack, /^Rails$/) && /(^|\/)app\/.*\.js$/.test(f)))),
     list: /\.map\(|<FlatList|<SectionList|<Table\b|<DataTable/,
     empty: /\.length\s*===?\s*0|\.length\s*<\s*1|!\s*[\w.]+(\?\.)?\.length\b|\.length\s*>\s*0\s*\?|\.length\s*\?|count\s*===?\s*0|isEmpty|<Empty\w*|ListEmptyComponent/,
     action: /<Link\b|href=|route\(|<Button\b|router\.(visit|push)|navigation\.navigate|onPress=/, text: HTML_TEXT, imports: IMPORTS,
@@ -46,6 +46,19 @@ export const TEMPLATE_ADAPTERS = [
   },
 ];
 
+// Desteklenmeyen şablon etiketi (uzantı ya da angular) ya da null; vitrin dosyaları (surfaces.marketing) sayılmaz.
+const NOT_APP = /(^|\/)(emails?|mail(ers?)?|notifications|charts?|helm|k8s|deploy|infra|tests?|__tests__|spec|fixtures?|examples?|samples?|e2e|node_modules|vendor|dist|build)\//;
+const UNSUP_EXT = /\.(astro|eex|mustache|phtml|templ|latte|tpl|twig|hbs|handlebars|cshtml|razor|liquid|ejs|pug|njk|heex|leex|haml|slim|tmpl|gohtml|jsp|ftl)$/;
+const marketingOf = (s) => { const m = s?.marketing; return Array.isArray(m) ? m : m?.files || []; };
+export function isUnsupportedTemplate(f, stack, surfaces) {
+  if (NOT_APP.test(f) || marketingOf(surfaces).includes(f)) return null;
+  if (/\.component\.html$/.test(f)) return 'angular';
+  const m = f.match(UNSUP_EXT); if (m) return m[1];
+  if (has(stack, /^Angular$/) && /(^|\/)src\/app\/.*\.html$/.test(f)) return 'angular';
+  return null;
+}
+
+// Geriye uyum için; yeni kod isUnsupportedTemplate kullanır.
 export const UNSUPPORTED_TEMPLATE = /\.(twig|hbs|handlebars|cshtml|razor|liquid|ejs|pug|njk|heex|leex|haml|slim|tmpl|gohtml|jsp|ftl)$|\.component\.html$/;
 
 export function adapterFor(file, stack) {
@@ -54,7 +67,7 @@ export function adapterFor(file, stack) {
 
 // Çeviri çağrısı argümanında ya da görünür metinde "boş" sözcüğü (CSS sınıfları sayılmaz).
 const WORD_KEY = /(?:\bt|__|\$t|trans|i18n\.t)\(\s*['"][^'"]*?(?<![\p{L}])(empty|none|no_\w+|henuz|bos)(?![\p{L}])/u;
-const WORD_TEXT = />[^<>{}]*?(?<![\p{L}])(henüz|yok|boş|nothing|empty|no \w+ yet)(?![\p{L}])[^<>]*</iu;
+const WORD_TEXT = />[^<>{}]{0,300}?(?<![\p{L}])(henüz|yok|boş|nothing|empty|no \w+ yet)(?![\p{L}])[^<>]{0,300}</iu;
 const lineAt = (t, idx) => t.slice(0, idx).split('\n').length - 1;
 
 // Svelte: {:else} yalnız en yakın açık blok {#each} ise boş daldır.

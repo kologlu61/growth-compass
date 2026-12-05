@@ -775,8 +775,9 @@ function scan(base, role) {
   for (const f of surfaces.marketing.concat(files.filter((x) => /(^|\/)(app|main|layout|_app|_document|root)\.(tsx|jsx|blade\.php)$|views\/layouts\/|PublicLayout/.test(x)))) depsText += (read(base, f) || '').slice(0, 20000) + '\n';
   const toolRecs = recommendTools({ stack, depsText, analyticsEventCount: events.length, flagCount: flags.length, files: files.filter((x) => /sitemap|status/i.test(path.basename(x))) });
   const rdB = (f) => read(base, f);
-  const panelSurfaces = buildPanelSurfaces({ surfaces, routes, files, rd: rdB, limitColumns: (pricing.limit_enforcement || []).map((c) => c.column), gates, stack });
-  const texts = collectTexts({ i18nRaw: i18n._raw, marketingFiles: surfaces.marketing, panelFiles: panelSurfaces.pages.map((p) => p.file), rd: rdB, stack });
+  // Ayrı vitrin deposu panel sayılmaz: panel taraması atlanır.
+  const panelSurfaces = role === 'landing' ? undefined : buildPanelSurfaces({ surfaces, routes, files, rd: rdB, limitColumns: (pricing.limit_enforcement || []).map((c) => c.column), gates, stack });
+  const texts = collectTexts({ i18nRaw: i18n._raw, marketingFiles: surfaces.marketing, panelFiles: panelSurfaces ? panelSurfaces.pages.map((p) => p.file) : [], rd: rdB, stack });
   delete i18n._raw;
   return {
     role, root: base, file_count: files.length, scan_ms: Date.now() - t0,
@@ -806,7 +807,6 @@ const liveSite = args.url ? await scanLiveSite(String(args.url), CLAIM_PATTERNS,
     if (glossaryBroken(OUT)) ps.coverage.skipped.push({ part: 'terms', reason: 'glossary.yaml biçimi okunamadı (beklenen: - storefront: X / panel: Y)' });
   }
   for (const w of [primary, landing]) if (w) { delete w._storefront_texts; delete w._panel_texts; }
-  if (landing) delete landing.panel_surfaces;
 }
 primary.quick_signals = quickSignals(primary);
 primary.skill_handoffs = matchSkills(primary.quick_signals);
