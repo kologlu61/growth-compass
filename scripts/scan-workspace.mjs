@@ -22,6 +22,7 @@ import { fileURLToPath } from 'node:url';
 import { parseLangPhp, termDrift, readGlossary, glossaryBroken, textLang, normLang } from './lib/terms.mjs';
 import { buildPanelSurfaces, collectTexts, planLimitColumn } from './lib/panel.mjs';
 import { djangoRoutes, railsRoutes, sveltekitRoutes, nuxtRoutes } from './lib/routes-extra.mjs';
+import { extractRoles } from './lib/modes.mjs';
 const PKG_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 const VERSION = '0.4.0';
@@ -616,15 +617,8 @@ function detectDomains(files) {
 
 // ---------- 13b. Roller (kitle ↔ rol matrisinin girdisi) ----------
 function detectRoles(base, files) {
-  const roles = [];
-  for (const f of files.filter((x) => /Role|Permission|Ability/i.test(path.basename(x)) && !wordSet('status|server|availability|node|domain|kind|stage').test(x) && /\.(php|ts|tsx|py)$/.test(x) && !/(^|\/)tests?\//.test(x))) {
-    const t = read(base, f); if (!t) continue;
-    const cases = [...t.matchAll(/case\s+(\w+)\s*=\s*['"]([\w-]+)['"]/g)].map((m) => m[2]);
-    const tsUnion = t.match(/type\s+\w*Role\w*\s*=\s*((?:\s*\|?\s*['"][\w-]+['"])+)/);
-    const vals = cases.length ? cases : tsUnion ? [...tsUnion[1].matchAll(/['"]([\w-]+)['"]/g)].map((m) => m[1]) : [];
-    if (vals.length >= 2 && vals.length <= 20) roles.push({ file: f, values: vals });
-  }
-  return roles.slice(0, 10);
+  // Kaynaklar: PHP/TS/Prisma/Dart enum, Python TextChoices/choices=, Rails enum (scripts/lib/modes.mjs)
+  return extractRoles(files, (f) => read(base, f)).slice(0, 10);
 }
 
 // ---------- 13c. Durum izleri: "olay yok" ama aktivasyon/gelir durumu tutuluyor mu? ----------

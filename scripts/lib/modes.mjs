@@ -114,11 +114,165 @@ function mobileMode({ files, rd, stack }) {
   return { mode: 'mobile', confidence: 'yüksek', evidence: collect(items) };
 }
 
-// Sıra: api, mobile, (marketplace, i18n — Task 6)
-const DETECTORS = [apiMode, mobileMode];
+// ---------- roller (marketplace girdisi) ----------
+// Rol değerleri kaynaktan okunur: Prisma/TS/PHP/Dart enum, Python TextChoices ve choices=, Rails `enum role:`.
+const ROLE_NAME = /(Role|UserType|AccountType|user_type|account_type|role)/i;
+const ROLE_FILE = /Role|Permission|Ability/i;
+const NOT_ROLE_WORDS = new Set(['status', 'server', 'availability', 'node', 'domain', 'kind', 'stage']);
+const baseWords = (f) => (f.split('/').pop() || '').replace(/\.[^.]+$/, '').replace(/([a-z0-9])([A-Z])/g, '$1 $2').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
 
-// Şema adaptörü olmayan yığınlarda şemaya bağlı türler kısmi kalır (Task 6 marketplace'i ekler).
-const SCHEMA_MODES = ['api'];
+// Enum gövdesinden değerler: `Ad = 'değer'` -> değer, yalın `Ad` -> Ad.
+function enumValues(body) {
+  return body.split(';')[0].replace(/\/\/.*$/gm, '').replace(/\([^)]*\)/g, '').split(/[,\n]/)
+    .map((x) => x.trim().match(/^(\w+)\s*(?:=\s*['"]([^'"]+)['"])?/)).filter(Boolean).map((m) => m[2] || m[1]);
+}
+const wordsIn = (t) => [...t.matchAll(/['"]([\w-]+)['"]/g)].map((m) => m[1]);
+
+export function extractRoles(files, rd) {
+  const out = []; const seen = new Set();
+  const push = (file, vals) => {
+    const key = `${file}|${vals.join(',')}`;
+    if (vals.length >= 2 && vals.length <= 20 && !seen.has(key)) { seen.add(key); out.push({ file, values: vals }); }
+  };
+  for (const f of files.filter(isEvidencePath)) {
+    if (!/\.(prisma|tsx?|php|py|rb|dart)$/.test(f)) continue;
+    if (baseWords(f).some((w) => NOT_ROLE_WORDS.has(w))) continue; // durum/sunucu enumları rol değil
+    const t = rd(f); if (!t) continue;
+    const ext = f.match(/\.(\w+)$/)[1];
+    // Eski kaynak: Role/Permission/Ability adlı dosyada PHP `case` ve TS birleşim tipi
+    if (/\.(php|tsx?|py)$/.test(f) && ROLE_FILE.test(f.split('/').pop())) {
+      const cases = [...t.matchAll(/case\s+(\w+)\s*=\s*['"]([\w-]+)['"]/g)].map((m) => m[2]);
+      const union = t.match(/type\s+\w*Role\w*\s*=\s*((?:\s*\|?\s*['"][\w-]+['"])+)/);
+      push(f, cases.length ? cases : union ? wordsIn(union[1]) : []);
+    }
+    if (/^(prisma|tsx?|php|dart)$/.test(ext)) {
+      for (const m of t.matchAll(/\benum\s+(\w+)\s*(?::\s*\w+\s*)?(?:implements[^{]*)?\{/g)) {
+        if (!ROLE_NAME.test(m[1]) || baseWords(m[1]).some((w) => NOT_ROLE_WORDS.has(w))) continue;
+        const open = m.index + m[0].length - 1; const body = t.slice(open + 1, closeAt(t, open, '{', '}'));
+        if (ext === 'php') push(f, [...body.matchAll(/case\s+(\w+)\s*(?:=\s*['"]([\w-]+)['"])?/g)].map((x) => x[2] || x[1]));
+        else push(f, enumValues(body));
+      }
+    }
+    if (ext === 'py') {
+      for (const m of t.matchAll(/^class\s+(\w+)\([^)]*(?:TextChoices|IntegerChoices|Enum)\)\s*:/gm)) {
+        if (!ROLE_NAME.test(m[1])) continue;
+        const vals = [];
+        for (const l of t.slice(m.index + m[0].length).split('\n').slice(1)) {
+          if (l.trim() && !/^\s/.test(l)) break;
+          const c = l.match(/^\s+(\w+)\s*=\s*(?:['"]([\w-]+)['"])?/); if (c) vals.push(c[2] || c[1].toLowerCase());
+        }
+        push(f, vals);
+      }
+      for (const m of t.matchAll(/^\s*(\w+)\s*=\s*models\.\w+\(/gm)) {
+        if (!ROLE_NAME.test(m[1])) continue;
+        const open = m.index + m[0].length - 1; const stmt = t.slice(open, closeAt(t, open, '(', ')'));
+        const ch = stmt.match(/choices\s*=\s*([\[(][\s\S]*)/); if (!ch) continue;
+        push(f, [...ch[1].matchAll(/\(\s*['"]([\w-]+)['"]\s*,/g)].map((x) => x[1]));
+      }
+    }
+    if (ext === 'rb') {
+      for (const m of t.matchAll(/^\s*enum\s+:?(\w+)\s*[:,]?\s*([\[{][^\]}]*[\]}])/gm)) {
+        if (!ROLE_NAME.test(m[1])) continue;
+        const g = m[2];
+        push(f, g[0] === '{' ? [...g.matchAll(/(?::|["'])?(\w+)["']?\s*(?::|=>)/g)].map((x) => x[1]) : [...g.matchAll(/:(\w+)|["'](\w+)["']/g)].map((x) => x[1] || x[2]));
+      }
+    }
+  }
+  return out;
+}
+
+// ---------- marketplace ----------
+const norm = (v) => String(v).toLowerCase().replace(/[^a-z0-9]/g, '');
+// [taraf A, taraf B, güç]; zayıf çiftler destekleyici kanıt ister. admin/user çift değildir.
+const PAIRS = [['buyer', 'seller', 'güçlü'], ['merchant', 'shopper', 'güçlü'], ['driver', 'rider', 'güçlü'], ['freelancer', 'client', 'güçlü'], ['vendor', 'customer', 'zayıf'], ['host', 'guest', 'zayıf'], ['provider', 'client', 'zayıf']];
+const TABLE_PAIRS = [['buyer', 'seller', 'güçlü'], ['host', 'guest', 'zayıf'], ['vendor', 'customer', 'zayıf']];
+const SELLER_FLAG = new Set(['is_seller', 'is_vendor', 'is_host']);
+const SELLER_FK = /^(seller|vendor|merchant|host)_id$/;
+const LISTING = new Set(['listing', 'gig', 'ad', 'ilan', 'ilanlar']);
+
+function marketplaceMode({ files, rd, schema, roles }) {
+  const tables = schema.filter((t) => isEvidencePath(fileOf(t.created_in)));
+  const names = new Map(tables.map((t) => [normName(t.name), t]));
+  const colsOf = new Map(tables.map((t) => [t.name, columnsOf(t.name, schema, rd).map(normName)]));
+  const pairItems = [];
+  for (const r of (roles || []).filter((x) => isEvidencePath(x.file))) {
+    const vals = new Set(r.values.map(norm));
+    for (const [a, b, str] of PAIRS) if (vals.has(a) && vals.has(b)) pairItems.push({ ...ev('role_pair', str, `${r.file}: ${a}/${b}`), side: a });
+  }
+  for (const [a, b, str] of TABLE_PAIRS) if (names.has(a) && names.has(b)) pairItems.push({ ...ev('table_pair', str, `${names.get(a).name} + ${names.get(b).name}`), side: a });
+  for (const t of tables) { const f = (colsOf.get(t.name) || []).find((c) => SELLER_FLAG.has(c)); if (f) pairItems.push({ ...ev('seller_flag', 'güçlü', `${t.name}.${f} (${t.created_in})`), side: 'seller' }); }
+  if (!pairItems.length) return null;
+  const pairs = pairItems.map(({ side, ...e }) => e);
+  // vendor/customer çiftinde `vendor_id` çiftin kendi ilişkisidir; bağımsız kanıt değil
+  const vendorPair = pairItems.every((p) => p.side === 'vendor');
+  const fkCol = (t) => (colsOf.get(t.name) || []).find((c) => SELLER_FK.test(c) && !(vendorPair && c === 'vendor_id'));
+  const support = [];
+  for (const t of tables) {
+    const n = normName(t.name);
+    if (LISTING.has(n) || (n === 'offer' && fkCol(t))) support.push(ev('listing', 'zayıf', `${t.name} (${t.created_in})`));
+    else if (n === 'product' && fkCol(t)) support.push(ev('seller_fk', 'zayıf', `${t.name}.${fkCol(t)} (${t.created_in})`));
+    if (n === 'payout' || n === 'application_fee' || (colsOf.get(t.name) || []).includes('application_fee')) support.push(ev('payout', 'zayıf', `${t.name} (${t.created_in})`));
+    else if (n === 'transfer' && /stripe|connect/i.test(rd(fileOf(t.created_in)) || '')) support.push(ev('payout', 'zayıf', `${t.name} (${t.created_in})`));
+    else if (n === 'commission' && fkCol(t)) support.push(ev('payout', 'zayıf', `${t.name} (${t.created_in})`));
+  }
+  if (!support.some((e) => e.type === 'payout')) {
+    const hit = files.filter((f) => /\.(tsx?|jsx?|mjs|py|rb|php|go)$/.test(f)).slice(0, 500).find((f) => /application_fee/.test(rd(f) || ''));
+    if (hit) support.push(ev('payout', 'zayıf', hit));
+  }
+  const supTypes = new Set(support.map((e) => e.type));
+  const strongPair = pairs.some((e) => e.strength === 'güçlü');
+  if (!strongPair && supTypes.size < 1) return null;
+  return { mode: 'marketplace', confidence: supTypes.size >= 2 ? 'yüksek' : 'orta', evidence: collect([...pairs, ...support]) };
+}
+
+// ---------- i18n ----------
+const L = '([a-z]{2}(?:[-_][A-Za-z]{2})?)';
+// Ayrıştırılmayan biçimlerde dil dosya adından sayılır.
+const NAME_LANG = [
+  ['yml', new RegExp(`(?:^|/)config/locales/(?:.*/)?(?:[\\w-]+\\.)?${L}\\.ya?ml$`)],
+  ['po', new RegExp(`(?:^|/)locale/${L}/LC_MESSAGES/[^/]+\\.po$`)],
+  ['arb', new RegExp(`(?:^|/)l10n/[^/]*?_${L}\\.arb$`)],
+  ['properties', new RegExp(`(?:^|/)messages_${L}\\.properties$`)],
+  ['strings.xml', /(?:^|\/)values-([a-z]{2})(?:-r([A-Z]{2}))?\/strings\.xml$/],
+  ['lproj', new RegExp(`(?:^|/)${L}\\.lproj/`)],
+];
+const JSON_LANG = new RegExp(`(?:^|/)(?:locales|lang|i18n|messages)/${L}(?:/[^/]+)?\\.(?:json|php)$`);
+const fullCode = (c) => { const [l, r] = c.split(/[-_]/); return r ? `${l.toLowerCase()}-${r.toUpperCase()}` : l.toLowerCase(); };
+// Yalın kod + bölge ikizi tek dil; en-US + en-GB iki dil.
+function mergeLangs(codes) {
+  const groups = {};
+  for (const c of new Set(codes)) (groups[c.split('-')[0]] ??= []).push(c);
+  return Object.values(groups).flatMap((g) => { const regions = g.filter((l) => l.includes('-')); return regions.length >= 2 ? regions : [g.find((l) => !l.includes('-')) || regions[0]]; });
+}
+export function i18nFromNames(files, unparsed = []) {
+  const codes = []; const formats = new Set(); const refs = [];
+  for (const f of files) for (const [fmt, re] of NAME_LANG) {
+    const m = re.exec(f); if (!m) continue;
+    codes.push(fullCode(fmt === 'strings.xml' && m[2] ? `${m[1]}-${m[2]}` : m[1])); formats.add(fmt); refs.push(f); break;
+  }
+  for (const f of unparsed) { const m = JSON_LANG.exec(f); if (m) { codes.push(fullCode(m[1])); formats.add('json'); refs.push(f); } }
+  return { codes, formats: [...formats], refs };
+}
+
+const LOCALE_SEG = /\[\[?(?:\.\.\.)?(?:locale|lang)\]\]?|\{locale\}|:locale\b/;
+function i18nMode({ files, rd, routes, i18n }) {
+  const names = i18nFromNames(files, i18n?.unparsed || []);
+  const langs = mergeLangs([...(i18n?.languages || []), ...names.codes]);
+  const items = [];
+  if (langs.length >= 2) items.push(ev('languages', 'güçlü', `${langs.slice(0, 6).join(', ')}${names.refs[0] && (i18n?.languages || []).length < 2 ? ` (${names.refs[0]})` : ''}`));
+  const seg = files.find((f) => LOCALE_SEG.test(f))
+    || routes.find((r) => isEvidencePath(fileOf(r.file)) && LOCALE_SEG.test(r.path || ''))?.path
+    || files.find((f) => (/(^|\/)urls\.py$/.test(f) && /i18n_patterns/.test(rd(f) || '')) || (/(^|\/)config\/routes\.rb$/.test(f) && /:locale/.test(rd(f) || '')));
+  if (seg) items.push(ev('route_locale', 'güçlü', seg));
+  if (!items.length) return null;
+  return { mode: 'i18n', confidence: items.length >= 2 ? 'yüksek' : 'orta', evidence: items };
+}
+
+// Sıra: api, mobile, marketplace, i18n
+const DETECTORS = [apiMode, mobileMode, marketplaceMode, i18nMode];
+
+// Şema adaptörü olmayan yığınlarda şemaya bağlı türler kısmi kalır.
+const SCHEMA_MODES = ['api', 'marketplace'];
 const NO_SCHEMA_STACKS = [['Rails', 'frameworks'], ['Phoenix', 'frameworks'], ['Spring', 'frameworks'], ['NestJS', 'frameworks'], ['Flask', 'frameworks'], ['FastAPI', 'frameworks'], ['Go', 'languages', 'go'], ['ASP.NET', 'frameworks']];
 
 export function detectModes({ files = [], rd = () => null, routes = [], stack = {}, schema = [], roles = [], i18n = {}, panelCoverage = null } = {}) {
@@ -129,5 +283,8 @@ export function detectModes({ files = [], rd = () => null, routes = [], stack = 
     const hit = NO_SCHEMA_STACKS.filter(([n, k, v]) => (stack[k] || []).includes(v || n)).map(([n]) => n);
     if (hit.length) for (const mode of SCHEMA_MODES) unchecked.push({ mode, reason: `tür tespiti kısmi: şema okunamadı (${hit.join(', ')})` });
   }
+  // Dil sayısı yalnız dosya adından geliyorsa eşlik (parity) okunamaz
+  const names = i18nFromNames(input.files, i18n?.unparsed || []);
+  if (names.formats.length && (i18n?.languages || []).length < 2 && mergeLangs([...(i18n?.languages || []), ...names.codes]).length >= 2) unchecked.push({ mode: 'i18n', reason: `parity okunamadı (${names.formats.join(', ')})` });
   return { modes, unchecked };
 }
