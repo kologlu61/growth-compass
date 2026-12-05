@@ -1,0 +1,13 @@
+{
+  "generated_at": "2026-01-15T09:00:00Z",
+  "window": { "from": "2025-12-15", "to": "2026-01-14" },
+  "sources": [
+    { "name": "search-console", "tool": "mcp__gsc__get_search_analytics", "ok": true },
+    { "name": "product-analytics", "tool": "<araç adı>", "ok": false, "error": "30 sn içinde yanıt yok; bu koşuda atlandı" }
+  ],
+  "cells": {
+    "acquisition × storefront": [
+      { "metric": "organic_clicks", "value": 412, "unit": "tıklama", "source": "search-console", "window": { "from": "2025-12-15", "to": "2026-01-14" } }
+    ]
+  }
+}
