@@ -77,10 +77,12 @@ test('canlı sayfa ayrıştırıcı: başlık, açıklama, h1, CTA, cümleler', 
 });
 
 test('canlı site: özel adres reddedilir, yönlendirme başka hosta izlenmez', async () => {
-  for (const ip of ['127.0.0.1', '10.1.2.3', '169.254.169.254', '192.168.1.1', '172.20.0.1', '::1', 'fd00::1', '::ffff:127.0.0.1']) assert.ok(isPrivateAddress(ip), ip);
+  for (const ip of ['127.0.0.1', '10.1.2.3', '169.254.169.254', '192.168.1.1', '172.20.0.1', '100.64.0.1', '::1', '::', 'fd00::1', 'fe80::1', '::ffff:127.0.0.1', '::ffff:7f00:1', '::ffff:0:a9fe:a9fe', '::7f00:1', '64:ff9b::a9fe:a9fe', '2002:7f00:1::', '0:0:0:0:0:ffff:7f00:1', 'not-an-ip']) assert.ok(isPrivateAddress(ip), ip);
   for (const ip of ['8.8.8.8', '1.1.1.1', '2606:4700::1111']) assert.ok(!isPrivateAddress(ip), ip);
   const blocked = await scanLiveSite('http://127.0.0.1:9/', []);
   assert.match(blocked.pages[0].error, /özel\/yerel/);
+  const viaDns = await scanLiveSite('http://localhost:9/', []);
+  assert.match(viaDns.pages[0].error, /özel\/yerel/, 'isim çözümlemesi de aynı bağlantıda denetlenir');
   const srv = http.createServer((req, res) => {
     if (req.url === '/') { res.writeHead(302, { location: 'http://169.254.169.254/latest/meta-data/' }); return res.end(); }
     res.writeHead(404); res.end();
