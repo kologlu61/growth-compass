@@ -76,9 +76,22 @@ export function parseLangPhp(text) {
 const STOP = new Set(('için ile veya daha çok tüm her gibi olan olarak sizin bizim kadar sonra önce şimdi hemen değil tıkla bunu şunu olur ancak ' +
   'with your from that this have will more than into free start just click about what when where which them they their there here').split(' '));
 
+// Yerel kod → yalın dil (tr_TR, tr-TR, TR → tr).
+export const normLang = (code) => String(code || '').split(/[-_]/)[0].slice(0, 2).toLowerCase();
+const OTHER_LANG_CHARS = /[äßñéèàâêëîôûœãõìòùáíóú]/i;
+const OTHER_LANG_WORDS = new Set('und der die das für mit nicht ist ein les des pour avec une dans el los las para con por una der het een voor'.split(' '));
+const TR_WORDS = new Set('hazir icin ve ile bir yeni proje projeler yedek ayarlar giris kayit sifre hesap'.split(' '));
+const TR_SUFFIX = /(leri|lari|leriniz|lariniz|lerimiz|larimiz|inizi|ınızı)$/;
+// Dil tahmini: ipucu varsa o; yoksa tr / en, emin değilse null (sayılmaz).
 export function textLang(text, hint) {
-  if (hint) return String(hint).slice(0, 2).toLowerCase();
-  return /[çğıöşüÇĞİÖŞÜ]/.test(text) ? 'tr' : 'en';
+  if (hint) return normLang(hint);
+  const t = String(text);
+  const words = t.toLowerCase().split(/[^\p{L}]+/u).filter(Boolean);
+  if (OTHER_LANG_CHARS.test(t) || words.some((w) => OTHER_LANG_WORDS.has(w))) return null;
+  if (/[çğıöşüÇĞİÖŞÜ]/.test(t)) return 'tr';
+  if (!/^[\x00-\x7F]*$/.test(t.replace(/[^\x00-\x7F\p{L}]/gu, ''))) return null;
+  if (words.some((w) => TR_WORDS.has(w) || (w.length > 6 && TR_SUFFIX.test(w)))) return 'tr';
+  return 'en';
 }
 const TR_A = /(ler|lar)(imiz|ımız|iniz|ınız)?(i|ı|e|a|de|da|den|dan|in|ın)?$/;
 const TR_B = /(imiz|ımız|iniz|ınız)(i|ı|e|a|de|da|den|dan)?$/;
@@ -98,7 +111,8 @@ export function stem(word, lang) {
 function counts(items) {
   const by = {};
   for (const { text, lang } of items) {
-    const l = lang || textLang(text);
+    const l = lang ? normLang(lang) : textLang(text);
+    if (!l) continue;
     for (const w of norm(text).split(' ')) {
       if (w.length < 4 || STOP.has(w) || /^\d+$/.test(w)) continue;
       const s = stem(w, l); const m = (by[l] ??= new Map()); m.set(s, (m.get(s) || 0) + 1);
