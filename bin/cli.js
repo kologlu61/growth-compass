@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
-import { safeCopy, safeWrite, assertNoLinkInside } from '../scripts/lib/safe-fs.mjs';
+import { safeCopy, safeWrite, assertNoLinkInside, freshInstallDir } from '../scripts/lib/safe-fs.mjs';
 import { readOverrides } from '../scripts/lib/overrides.mjs';
 import { quickCheck } from '../scripts/lib/quick-check.mjs';
 import { buildBrief } from '../scripts/lib/brief.mjs';
@@ -75,8 +75,7 @@ switch (cmd) {
     const src = path.join(PKG_ROOT, 'skills');
     assertNoLinkInside(root, dest);
     for (const d of fs.readdirSync(src)) {
-      assertNoLinkInside(root, `${dest}/growth-compass-${d}`);
-      const to = path.join(root, dest, `growth-compass-${d}`);
+      const to = freshInstallDir(root, `${dest}/growth-compass-${d}`);
       fs.cpSync(path.join(src, d), to, { recursive: true });
       console.log(`kuruldu: ${path.relative(root, to)}`);
     }
@@ -122,9 +121,8 @@ switch (cmd) {
     const settingsPath = path.join(root, '.claude', 'settings.json');
     console.log(`Kurulacak (proje: ${root}):\n  1) ${local}/ ← CLI kopyası (bin, scripts, connectors; npm gerekmez)\n  2) .claude/settings.json → hooks:\n${JSON.stringify(hooks, null, 2).replace(/^/gm, '     ')}\n  SessionStart: pusula özetini (≤300 token) bağlama ekler; tarama yoksa sessiz.\n  Stop: tur sonunda değişen dosyalara hızlı denetim; ${strict ? 'uyarı varsa ajanı DURDURUP düzelttirir (strict)' : 'yalnız not düşer, engellemez'}.`);
     if (!rest.includes('--yes')) { console.log('\nYazmak için aynı komutu --yes ile çalıştırın. Kaldırmak: .claude/settings.json içindeki growth-compass kancalarını ve .claude/growth-compass/ klasörünü silin.'); break; }
-    assertNoLinkInside(root, '.claude');
-    const dest = path.join(root, local);
-    fs.mkdirSync(dest, { recursive: true });
+    assertNoLinkInside(root, '.claude/settings.json');
+    const dest = freshInstallDir(root, local);
     for (const d of ['bin', 'scripts', 'connectors']) fs.cpSync(path.join(PKG_ROOT, d), path.join(dest, d), { recursive: true });
     fs.copyFileSync(path.join(PKG_ROOT, 'package.json'), path.join(dest, 'package.json'));
     let settings = {};
