@@ -8,7 +8,7 @@ const route = (w, p) => w.routes.web.find((r) => r.path === p);
 test('rota adı, auth ve sayfa', () => {
   const r = route(pm, '/app/projects');
   assert.equal(r.name, 'projects.index'); assert.equal(r.auth, true); assert.equal(r.page, 'resources/js/pages/app/Projects.tsx');
-  assert.equal(route(pm, '/').auth, false); assert.equal(route(pm, '/').name, undefined);
+  assert.equal(route(pm, '/').auth, null); assert.equal(route(pm, '/').name, undefined);
   const ws = route(pm, '/workspace'); assert.equal(ws.auth, true); assert.equal(ws.name, 'workspace');
 });
 test('lang PHP dosyaları i18n e girer', () => assert.equal(pm.i18n.namespaces.tr.projects.key_count, 3));
@@ -82,4 +82,19 @@ test('her yüzey olayı ölçüm planında var', () => {
 test('özet bölümü', () => {
   const d = copy('panel-mini'); scanDir(d);
   assert.match(fs.readFileSync(path.join(d, '.growth-context/code-map.summary.md'), 'utf8'), /## Panel yüzeyleri/);
+});
+
+test('laravel auth üç değerli: guest false, kanıtsız null, can/password.confirm true', async () => {
+  const { scanDir } = await import('./helpers.mjs');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gc-lvauth-'));
+  const w = (f, t) => { fs.mkdirSync(path.dirname(path.join(dir, f)), { recursive: true }); fs.writeFileSync(path.join(dir, f), t); };
+  w('composer.json', '{ "require": { "laravel/framework": "^11.0" } }');
+  w('routes/web.php', "<?php\nRoute::middleware('guest')->group(function () {\n    Route::get('/login', fn () => view('login'));\n});\nRoute::get('/plain', fn () => view('plain'));\nRoute::get('/inline-guest', fn () => view('g'))->middleware('guest');\nRoute::middleware(['can:manage'])->group(function () {\n    Route::get('/manage', fn () => view('m'));\n});\nRoute::get('/secure', fn () => view('s'))->middleware('password.confirm');\nRoute::get('/throttled', fn () => view('t'))->middleware('throttle:6,1');\n");
+  const r = scanDir(dir).routes.web; const at = (p) => r.find((x) => x.path === p);
+  assert.equal(at('/login').auth, false);
+  assert.equal(at('/inline-guest').auth, false);
+  assert.equal(at('/plain').auth, null);
+  assert.equal(at('/throttled').auth, null);
+  assert.equal(at('/manage').auth, true);
+  assert.equal(at('/secure').auth, true);
 });

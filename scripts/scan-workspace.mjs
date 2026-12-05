@@ -192,7 +192,10 @@ function detectRoutes(base, files, stack) {
       const full = joinPath(filePrefix, ...pre, m[2] || '/');
       const stmt = laravelStatement(t, m.index);
       const name = stmt.match(/->name\(\s*['"]([^'"]+)['"]/)?.[1];
-      const auth = mwGroups.some((g) => m.index > g.start && m.index < g.end) || /->middleware\(\s*\[?[^)]*['"](auth|verified)(:[\w,]+)?['"]/.test(stmt);
+      // Satır içi middleware önce; yoksa en içteki grup; kanıt yoksa null
+      const inline = laravelAuthOf(stmt.match(/->middleware\(([^)]*)\)/)?.[1] || '');
+      const grp = mwGroups.filter((g) => m.index > g.start && m.index < g.end).sort((a, b) => b.start - a.start)[0];
+      const auth = inline ?? grp?.auth ?? null;
       const page = laravelPage(base, files, stmt);
       routes.push({ method: m[1], path: full, file: `${f}:${lineOf(t, m.index)}`, kind: /api\.php$/.test(f) || full.startsWith('/api') ? 'api' : 'web', ...(pre.length || filePrefix ? { declared: m[2] || '/' } : {}), ...(name ? { name } : {}), auth, ...(page ? { page } : {}) });
     }
@@ -243,15 +246,21 @@ function laravelStatement(t, from) {
   return t.slice(from, from + 4000);
 }
 // Route::middleware('auth'|[...])->...->group(function () { ... }) ve Route::group(['middleware' => ...], function () { ... })
+// Middleware metni -> true (auth, verified, auth:*, can:, password.confirm) | false (guest) | null
+function laravelAuthOf(mw) {
+  if (/['"]guest(:[\w,]+)?['"]/.test(mw)) return false;
+  if (/['"](auth|verified)(:[\w,]+)?['"]|['"]can:|['"]password\.confirm['"]/.test(mw)) return true;
+  return null;
+}
 function laravelAuthGroups(t) {
   const out = [];
   const pats = [/Route::[^;{]*?middleware\(([^)]*)\)[^;{]*?->group\(\s*(?:static\s+)?function\s*\([^)]*\)[^{]*\{/g, /Route::group\(\s*\[([^\]]*(?:\[[^\]]*\][^\]]*)?)\]\s*,\s*(?:static\s+)?function\s*\([^)]*\)[^{]*\{/g];
   for (const re of pats) for (const m of t.matchAll(re)) {
-    if (!/['"](auth|verified)(:[\w,]+)?['"]/.test(m[1])) continue;
+    const auth = laravelAuthOf(m[1]); if (auth === null) continue;
     const start = m.index + m[0].length - 1;
     let depth = 0; let end = t.length;
     for (let i = start; i < t.length; i++) { if (t[i] === '{') depth++; else if (t[i] === '}') { depth--; if (depth === 0) { end = i; break; } } }
-    out.push({ start, end });
+    out.push({ start, end, auth });
   }
   return out;
 }
