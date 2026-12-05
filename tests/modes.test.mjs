@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { isEvidencePath, normName, columnsOf, detectModes, extractRoles } from '../scripts/lib/modes.mjs';
+import { isEvidencePath, normName, columnsOf, detectModes, extractRoles, modeChecks, finalizeModeChecks } from '../scripts/lib/modes.mjs';
 import { scan } from './helpers.mjs';
 
 // Bellek içi proje: { 'yol': 'içerik' } -> { files, rd }
@@ -368,4 +368,194 @@ test('sıradan laravel saas tür almaz', () => {
 
 test('panel-mini tür almaz', () => {
   assert.deepEqual(fromScan('panel-mini').modes, []);
+});
+
+// ---------- Task 7: tür kontrolleri ----------
+const mc = (map, extra = {}) => { const p = proj(map); return modeChecks({ modes: [], files: p.files, rd: p.rd, routes: [], stack: stackOf(), marketingFiles: [], hasStorefront: false, i18n: {}, ...extra }); };
+const chk = (r, mode, name) => r.checks[mode].find((c) => c.check === name);
+const fromFx = (name, extra = {}) => { const w = scan(name); const p = fromFixture(name); return modeChecks({ modes: [], files: p.files, rd: p.rd, routes: [...w.routes.web, ...w.routes.api], stack: w.stack, marketingFiles: w.surfaces.marketing.files, hasStorefront: w.surfaces.marketing.files.length > 0, i18n: w.i18n, ...extra }); };
+const QS = (body) => `# X\n\n## Quickstart\n\n\`\`\`bash\n${body}\n\`\`\`\n`;
+
+test('modeChecks: api-only quickstart var, key_path var, usage_metering yok', () => {
+  const r = fromFx('api-only', { modes: ['api'] });
+  assert.equal(chk(r, 'api', 'quickstart').status, 'var');
+  assert.equal(chk(r, 'api', 'key_path').status, 'var');
+  assert.equal(chk(r, 'api', 'usage_metering').status, 'yok');
+  assert.ok(chk(r, 'api', 'quickstart').evidence.length);
+  assert.deepEqual(Object.keys(r.checks), ['api']);
+});
+
+test('vitrinsiz/doksuz kontrol edilmedi', () => {
+  const a = mc({ 'README.md': '# X\n\nHello world\n', 'src/a.js': 'x' }, { modes: ['api'] });
+  const q = chk(a, 'api', 'quickstart'); assert.equal(q.status, 'kontrol edilmedi'); assert.match(q.reason, /ayrı repoda/);
+  // docs/ var ama blok yok -> yok (kontrol edilmedi değil)
+  assert.equal(chk(mc({ 'README.md': '# X', 'docs/intro.md': 'merhaba' }, { modes: ['api'] }), 'api', 'quickstart').status, 'yok');
+  const m = fromFx('mobile-expo', { modes: ['mobile'] });
+  const s = chk(m, 'mobile', 'store_links'); assert.equal(s.status, 'kontrol edilmedi'); assert.match(s.reason, /vitrin yok/);
+});
+
+test('quickstart: biçimler ve localhost sayılmaz', () => {
+  assert.equal(chk(mc({ 'README.md': QS('curl http://localhost:3000/v1/a -H "Authorization: Bearer x"') }, { modes: ['api'] }), 'api', 'quickstart').status, 'yok', 'localhost sayılmaz');
+  assert.equal(chk(mc({ 'README.md': QS('curl https://api.acme.test/v1/a -H "x-api-key: k"') }, { modes: ['api'] }), 'api', 'quickstart').status, 'var');
+  assert.equal(chk(mc({ 'docs/start.md': '## Getting started\n\n```js\nimport { Acme } from "acme-sdk";\n```\n' }, { modes: ['api'] }), 'api', 'quickstart').status, 'var');
+  assert.equal(chk(mc({ 'README.md': '## Hızlı başlangıç\n\n```py\nrequests.get("https://a.test/v1")\n```\n' }, { modes: ['api'] }), 'api', 'quickstart').status, 'var');
+  // başlık altında kod bloğu yoksa ya da başlık başka bölümse sayılmaz
+  assert.equal(chk(mc({ 'README.md': '## Quickstart\n\nbak\n\n## Lisans\n\n```\ncurl https://a.test\n```\n' }, { modes: ['api'] }), 'api', 'quickstart').status, 'yok');
+  // kanıt dışı klasördeki doküman sayılmaz
+  assert.equal(chk(mc({ 'README.md': '# X', 'tests/fixtures/a/README.md': QS('curl https://a.test') }, { modes: ['api'] }), 'api', 'quickstart').status, 'kontrol edilmedi');
+});
+
+test('key_path: express montajlı router, phoenix kontrol edilmedi; adaptörlü yığında yok', () => {
+  const routes = [{ method: 'get', path: '/health', file: 'src/a.js:1', kind: 'web' }];
+  const base = { modes: ['api'], routes, stack: stackOf(['Express']) };
+  assert.equal(chk(mc({ 'src/a.js': "app.get('/health', h);\napp.use('/keys', r);" }, base), 'api', 'key_path').status, 'kontrol edilmedi');
+  assert.equal(chk(mc({ 'src/a.js': "app.get('/health', h);\napp.use('/static', express.static('p'));\napp.use('/x', cors());" }, base), 'api', 'key_path').status, 'yok');
+  const ph = mc({ 'lib/router.ex': 'x' }, { modes: ['api'], routes, stack: stackOf(['Phoenix'], ['elixir']) });
+  assert.equal(chk(ph, 'api', 'key_path').status, 'kontrol edilmedi');
+  assert.equal(chk(mc({}, { modes: ['api'], routes: [], stack: stackOf(['Express']) }), 'api', 'key_path').status, 'kontrol edilmedi', 'rota yok');
+  assert.equal(chk(mc({}, { modes: ['api'], routes, stack: stackOf() }), 'api', 'key_path').status, 'kontrol edilmedi', 'yığın bilinmiyor');
+});
+
+test('key_path: yazma rotası, dosya adı ve Next handler yazma anlamı', () => {
+  const w = (path, file, method = 'post') => [{ method, path, file, kind: 'api' }];
+  const st = { modes: ['api'], stack: stackOf(['Next.js']) };
+  assert.equal(chk(mc({}, { ...st, routes: w('/api/tokens', 'routes/api.php:3') }), 'api', 'key_path').status, 'var');
+  assert.equal(chk(mc({ 'app/api/api-keys/route.ts': 'export async function POST() {}' }, { ...st, routes: w('/api/api-keys', 'app/api/api-keys/route.ts', 'handler') }), 'api', 'key_path').status, 'var');
+  assert.equal(chk(mc({ 'app/api/api-keys/route.ts': 'export async function GET() {}' }, { ...st, routes: w('/api/api-keys', 'app/api/api-keys/route.ts', 'handler') }), 'api', 'key_path').status, 'yok', 'yalnız GET');
+  assert.equal(chk(mc({ 'app/Http/ApiKeyController.php': '<?php' }, { ...st, routes: w('/x', 'a.php:1') }), 'api', 'key_path').status, 'var', 'dosya adı');
+  assert.equal(chk(mc({ 'tests/ApiKeyController.php': '<?php' }, { ...st, routes: w('/x', 'a.php:1') }), 'api', 'key_path').status, 'yok', 'kanıt dışı');
+});
+
+test('usage_metering: tam sözcük', () => {
+  const um = (map) => chk(mc(map, { modes: ['api'] }), 'api', 'usage_metering').status;
+  assert.equal(um({ 'prisma/schema.prisma': 'model Usage {\n id String @id\n}' }), 'var');
+  assert.equal(um({ 'database/migrations/a_create_x.php': "<?php $t->integer('requests_count');" }), 'var');
+  assert.equal(um({ 'src/metered.ts': 'x' }), 'var');
+  assert.equal(um({ 'prisma/schema.prisma': 'model Disk {\n disk_usage Int\n}' }), 'yok', 'disk_usage bileşik');
+  assert.equal(um({ 'prisma/schema.prisma': 'model A {\n id String @id\n}' }), 'yok');
+  assert.equal(um({ 'src/a.ts': 'x' }), 'kontrol edilmedi', 'şema dosyası yok');
+});
+
+test('mobile: deep_links ve attribution', () => {
+  const r = fromFx('mobile-expo', { modes: ['mobile'] });
+  assert.equal(chk(r, 'mobile', 'deep_links').status, 'var');
+  const dl = (map) => chk(mc(map, { modes: ['mobile'] }), 'mobile', 'deep_links').status;
+  assert.equal(dl({ 'app.json': '{ "expo": { "name": "x" } }' }), 'yok');
+  assert.equal(dl({ 'app.json': '{ "expo": { "android": { "intentFilters": [] } } }' }), 'var');
+  assert.equal(dl({ 'public/.well-known/apple-app-site-association': '{}' }), 'var');
+  assert.equal(dl({ 'public/.well-known/assetlinks.json': '[]' }), 'var');
+  assert.equal(dl({ 'android/app/src/main/AndroidManifest.xml': '<manifest><intent-filter><data android:scheme="https" /></intent-filter></manifest>' }), 'var');
+  assert.equal(dl({ 'android/app/src/main/AndroidManifest.xml': '<manifest><intent-filter><action android:name="MAIN"/></intent-filter></manifest>' }), 'yok', 'şemasız launcher filtresi');
+  assert.equal(dl({ 'ios/App/App.entitlements': '<key>com.apple.developer.associated-domains</key>' }), 'var');
+  assert.equal(dl({ 'pubspec.yaml': 'dependencies:\n  app_links: ^3.0.0' }), 'var');
+  const at = (map) => chk(mc(map, { modes: ['mobile'] }), 'mobile', 'attribution').status;
+  assert.equal(at({ 'package.json': '{ "dependencies": { "react-native-appsflyer": "6.0.0" } }' }), 'var');
+  assert.equal(at({ 'pubspec.yaml': 'dependencies:\n  adjust_sdk: ^4.0.0' }), 'var');
+  assert.equal(at({ 'package.json': '{ "dependencies": { "expo": "52" } }' }), 'yok');
+});
+
+test('store link config dosyasında var', () => {
+  const link = "export const PLAY = 'https://play.google.com/store/apps/details?id=a.b';";
+  const r = mc({ 'config/app.ts': link, 'app/index.tsx': 'x' }, { modes: ['mobile'], hasStorefront: true });
+  const c = chk(r, 'mobile', 'store_links'); assert.equal(c.status, 'var'); assert.ok(c.evidence[0].includes('config/app.ts'));
+  assert.deepEqual(r.hints.store_links, ['config/app.ts']);
+  for (const f of ['apps.apple.com/app/id1', 'itunes.apple.com/app/id1']) assert.equal(chk(mc({ 'config/a.json': `{"u":"https://${f}"}` }, { modes: ['mobile'], hasStorefront: true }), 'mobile', 'store_links').status, 'var', f);
+  assert.equal(chk(mc({ 'public/app-store-badge.svg': '<svg/>' }, { modes: ['mobile'], hasStorefront: true }), 'mobile', 'store_links').status, 'var', 'rozet dosya adı');
+  assert.equal(chk(mc({ 'web/index.html': '<meta name="apple-itunes-app" content="app-id=1">' }, { modes: ['mobile'], hasStorefront: true }), 'mobile', 'store_links').status, 'var', 'meta');
+  // vitrin var, bağlantı yok -> yok; kanıt dışı klasördeki bağlantı sayılmaz
+  assert.equal(chk(mc({ 'tests/a.ts': link }, { modes: ['mobile'], hasStorefront: true }), 'mobile', 'store_links').status, 'yok');
+});
+
+test('env adı varsa kontrol edilmedi', () => {
+  const r = mc({ '.env.example': 'PLAY_STORE_URL=\nOTHER=1\n' }, { modes: ['mobile'], hasStorefront: true });
+  const c = chk(r, 'mobile', 'store_links'); assert.equal(c.status, 'kontrol edilmedi'); assert.match(c.reason, /PLAY_STORE_URL|env/);
+  assert.equal(chk(mc({ '.env.example': 'NEXT_PUBLIC_APP_STORE_URL=' }, { modes: ['mobile'], hasStorefront: true }), 'mobile', 'store_links').status, 'kontrol edilmedi');
+});
+
+test('marketplace-mini: two_sided_onboarding var, first_listing var', () => {
+  const r = fromFx('marketplace-mini', { modes: ['marketplace'] });
+  assert.equal(chk(r, 'marketplace', 'two_sided_onboarding').status, 'var');
+  assert.equal(chk(r, 'marketplace', 'first_listing').status, 'var');
+  assert.ok(chk(r, 'marketplace', 'first_listing').evidence[0].includes('listings'));
+});
+
+test('app/sell silinmiş kopya -> yok; tek kayıt sayfası rol seçici var', () => {
+  const w = scan('marketplace-mini'); const fx = fromFixture('marketplace-mini');
+  const map = (over) => { const m = Object.fromEntries(fx.files.map((f) => [f, fx.rd(f)])); delete m['app/sell/page.tsx']; return { ...m, ...over }; };
+  const routes = [...w.routes.web, ...w.routes.api].filter((x) => x.path !== '/sell');
+  const run2 = (over) => chk(mc(map(over), { modes: ['marketplace'], routes, stack: w.stack }), 'marketplace', 'two_sided_onboarding');
+  const noSeller = run2({ 'app/signup/page.tsx': 'export default function S() { return <form><input name="email" /></form>; }' });
+  assert.equal(noSeller.status, 'yok');
+  const picker = run2({});
+  assert.equal(picker.status, 'var'); assert.ok(picker.evidence[0].includes('signup'));
+  // kayıt rotası/sayfası yoksa kontrol edilmedi
+  const none = chk(mc({ 'app/page.tsx': 'x' }, { modes: ['marketplace'], routes: [{ method: 'page', path: '/', file: 'app/page.tsx', kind: 'web' }], stack: w.stack }), 'marketplace', 'two_sided_onboarding');
+  assert.equal(none.status, 'kontrol edilmedi');
+  // rota adaptörü yok
+  assert.equal(chk(mc({ 'a.ex': 'x' }, { modes: ['marketplace'], routes: [], stack: stackOf(['Phoenix']) }), 'marketplace', 'two_sided_onboarding').status, 'kontrol edilmedi');
+});
+
+test('first_listing: yazma rotası yoksa yok, adaptör yoksa kontrol edilmedi', () => {
+  const st = stackOf(['Express']);
+  const routes = [{ method: 'get', path: '/listings', file: 'src/a.js:1', kind: 'web' }];
+  assert.equal(chk(mc({ 'src/a.js': 'x' }, { modes: ['marketplace'], routes, stack: st }), 'marketplace', 'first_listing').status, 'yok');
+  assert.equal(chk(mc({}, { modes: ['marketplace'], routes: [{ ...routes[0], method: 'post' }], stack: st }), 'marketplace', 'first_listing').status, 'var');
+  assert.equal(chk(mc({}, { modes: ['marketplace'], routes, stack: stackOf(['Phoenix']) }), 'marketplace', 'first_listing').status, 'kontrol edilmedi');
+});
+
+test('i18n: hreflang yok, alternates languages var, framework kontrol edilmedi', () => {
+  const r = fromFx('i18n-mini', { modes: ['i18n'], hasStorefront: true });
+  assert.equal(chk(r, 'i18n', 'hreflang').status, 'yok');
+  const alt = mc({ 'app/[locale]/layout.tsx': "export const metadata = { alternates: { languages: { en: '/en', tr: '/tr' } } };" }, { modes: ['i18n'], hasStorefront: true });
+  assert.equal(chk(alt, 'i18n', 'hreflang').status, 'var'); assert.deepEqual(alt.hints.hreflang, ['app/[locale]/layout.tsx']);
+  assert.equal(chk(mc({ 'a.php': '<link rel="alternate" href="/x">' }, { modes: ['i18n'], hasStorefront: true }), 'i18n', 'hreflang').status, 'yok', 'yalın alternate sayılmaz');
+  assert.equal(chk(mc({ 'sitemap.xml.php': '<xhtml:link rel="alternate" hreflang="tr"/>' }, { modes: ['i18n'], hasStorefront: true }), 'i18n', 'hreflang').status, 'var');
+  const ni = mc({ 'package.json': '{ "dependencies": { "next-intl": "3" } }', 'src/middleware.ts': "import createMiddleware from 'next-intl/middleware';" }, { modes: ['i18n'], hasStorefront: true });
+  const c = chk(ni, 'i18n', 'hreflang'); assert.equal(c.status, 'kontrol edilmedi'); assert.match(c.reason, /canlıda doğrula/);
+  assert.equal(chk(mc({ 'package.json': '{ "dependencies": { "@nuxtjs/i18n": "8" } }' }, { modes: ['i18n'], hasStorefront: true }), 'i18n', 'hreflang').status, 'kontrol edilmedi');
+  // next-intl var ama middleware yok -> yok
+  assert.equal(chk(mc({ 'package.json': '{ "dependencies": { "next-intl": "3" } }' }, { modes: ['i18n'], hasStorefront: true }), 'i18n', 'hreflang').status, 'yok');
+  assert.equal(chk(mc({}, { modes: ['i18n'], hasStorefront: false }), 'i18n', 'hreflang').status, 'kontrol edilmedi', 'vitrin yok');
+});
+
+test('storefront_parity kaynağı i18n.parity_issues', () => {
+  const ns = (names) => Object.fromEntries(['en', 'tr'].map((l) => [l, Object.fromEntries(names.map((n) => [n, { file: `messages/${l}/${n}.json`, key_count: 2 }]))]));
+  const sp = (i18n) => chk(mc({}, { modes: ['i18n'], i18n }), 'i18n', 'storefront_parity');
+  const bad = sp({ namespaces: ns(['marketing', 'app']), parity_issues: [{ namespace: 'marketing', counts: [1, 0] }, { namespace: 'app', counts: [3, 0] }], unparsed: [] });
+  assert.equal(bad.status, 'yok'); assert.deepEqual(bad.evidence, ['marketing(1/0)']);
+  assert.equal(sp({ namespaces: ns(['marketing', 'app']), parity_issues: [{ namespace: 'app', counts: [3, 0] }], unparsed: [] }).status, 'var', 'yalnız panel ad alanı eksik');
+  assert.equal(sp({ namespaces: ns(['app']), parity_issues: [], unparsed: [] }).status, 'kontrol edilmedi', 'vitrin ad alanı yok');
+  assert.equal(sp({ namespaces: ns(['marketing']), parity_issues: [], unparsed: ['locales/de.json'] }).status, 'kontrol edilmedi', 'okunmayan biçim');
+  // tek dosyalı JSON: vitrin anahtarları marketing. önekiyle
+  const single = sp({ namespaces: { en: { _: { file: 'messages/en.json', key_count: 2 } }, tr: { _: { file: 'messages/tr.json', key_count: 1 } } }, parity_issues: [{ namespace: '_', only_en: ['marketing.hero.sub'], only_tr: [], counts: [1, 0] }], unparsed: [] });
+  assert.equal(single.status, 'yok');
+});
+
+test('finalizeModeChecks: ipuçları ve vitrin birleşimi', () => {
+  const mobile = mc({}, { modes: ['mobile'], hasStorefront: false }); // store_links kontrol edilmedi (vitrin yok)
+  const hint = (o = {}) => ({ store_links: [], hreflang: [], ...o });
+  // landing ipucu -> var
+  const a = finalizeModeChecks(structuredClone(mobile.checks), { hints: [hint(), hint({ store_links: ['landing/index.html'] })], liveSite: null, hasStorefront: true });
+  assert.equal(chk({ checks: a }, 'mobile', 'store_links').status, 'var');
+  // landing ile vitrin oldu ama bağlantı yok -> yok
+  const b = finalizeModeChecks(structuredClone(mobile.checks), { hints: [hint(), hint()], liveSite: null, hasStorefront: true });
+  assert.equal(chk({ checks: b }, 'mobile', 'store_links').status, 'yok');
+  // vitrin hâlâ yok -> kontrol edilmedi kalır
+  const c = finalizeModeChecks(structuredClone(mobile.checks), { hints: [hint(), hint()], liveSite: null, hasStorefront: false });
+  assert.equal(chk({ checks: c }, 'mobile', 'store_links').status, 'kontrol edilmedi');
+  // hatalı canlı site vitrin sayılmaz
+  const d = finalizeModeChecks(structuredClone(mobile.checks), { hints: [hint(), hint()], liveSite: { error: 'x' }, hasStorefront: false });
+  assert.equal(chk({ checks: d }, 'mobile', 'store_links').status, 'kontrol edilmedi');
+  // env adı nedeniyle kontrol edilmedi olan, vitrin gelse de değişmez
+  const env = mc({ '.env.example': 'APP_STORE_URL=' }, { modes: ['mobile'], hasStorefront: true });
+  const e = finalizeModeChecks(structuredClone(env.checks), { hints: [hint(), hint()], liveSite: null, hasStorefront: true });
+  assert.equal(chk({ checks: e }, 'mobile', 'store_links').status, 'kontrol edilmedi');
+  // çatı hreflang'i: canlıda hreflang görülürse var
+  const ni = mc({ 'package.json': '{ "dependencies": { "next-intl": "3" } }', 'middleware.ts': "from 'next-intl/middleware'" }, { modes: ['i18n'], hasStorefront: true });
+  const live = { start_url: 'http://x/', pages: [{ url: 'http://x/', status: 200, store_links: [], hreflang: ['en', 'tr'] }] };
+  const f = finalizeModeChecks(structuredClone(ni.checks), { hints: [hint(), hint()], liveSite: live, hasStorefront: true });
+  assert.equal(chk({ checks: f }, 'i18n', 'hreflang').status, 'var');
+  // yalnız tür olmayan kontroller dokunulmaz
+  const api = mc({ 'README.md': '# x' }, { modes: ['api'] });
+  assert.deepEqual(finalizeModeChecks(structuredClone(api.checks), { hints: [hint(), hint()], liveSite: live, hasStorefront: true }), api.checks);
 });
