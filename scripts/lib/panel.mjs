@@ -1,5 +1,5 @@
 // Panel büyüme yüzeyleri: aday çıkarır, hüküm vermez. Desenler panel-patterns.mjs adaptörlerinden gelir.
-import { adapterFor, findEmpty, UNSUPPORTED_TEMPLATE } from './panel-patterns.mjs';
+import { adapterFor, findEmpty, isUnsupportedTemplate } from './panel-patterns.mjs';
 import { STOREFRONT_NS_RE } from './text.mjs';
 import { textLang } from './terms.mjs';
 
@@ -337,7 +337,12 @@ const PLAN_SOURCE = (f, rd) => /(^|\/)database\/seeders\/[^/]*plan[^/]*\.php$/i.
   || /(^|\/)config\/(plans|pricing|billing)\.(php|ts|js|json|ya?ml)$/.test(f)
   || (/(^|\/)settings\.py$/.test(f) && /^PLANS\s*=/m.test(rd(f) || ''));
 const PLAN_NAMES = [/['"]([\w-]+)['"]\s*=>\s*\[/g, /['"]([\w-]+)['"]\s*:\s*\{/g, /\bname:\s*['"]([^'"]+)['"]/g, /['"]name['"]\s*(?:=>|:)\s*['"]([^'"]+)['"]/g];
-const FREE_NAME = /free|trial|deneme|ücretsiz|ucretsiz/i;
+// Ad camelCase ve harf dışı karakterlerden sözcüklere bölünür; sözcük eşleşmesi (freelancer ≠ free).
+const FREE_WORDS = new Set(['free', 'freemium', 'trial', 'deneme', 'ücretsiz', 'ucretsiz']);
+export function isFreeName(name) {
+  const words = String(name).replace(/(\p{Ll})(\p{Lu})/gu, '$1 $2').split(/[^\p{L}]+/u).filter(Boolean).map((w) => w.replace(/İ/g, 'i').toLowerCase());
+  return words.some((w) => FREE_WORDS.has(w));
+}
 const FLAG = (v) => new RegExp(`\\b(is_active|active|enabled)['"]?\\s*(=>|:|=)\\s*(?:\\(bool\\)\\s*)?(${v})`, 'i');
 const OFF = FLAG("false|env\\([^,)]+,\\s*false\\)"); const ON = FLAG("true|env\\([^,)]+,\\s*true\\)");
 const lineNo = (t, i) => t.slice(0, i).split('\n').length;
@@ -362,7 +367,7 @@ export function freePath({ files, rd, gates }) {
     const t = rd(f) || ''; const m = t.match(/(trial_days|trialDays|trial_period_days)['"]?\s*(=>|:|=)\s*([1-9]\d*)/);
     if (m) return { value: 'evet', evidence: `${f}:${lineNo(t, m.index)}` };
   }
-  const free = names.filter((n) => FREE_NAME.test(n.name));
+  const free = names.filter((n) => isFreeName(n.name));
   if (!free.length) {
     // Plan sıralandığı (fiyat/limit anahtarı taşıyan ≥2 giriş) kanıtlanmadan 'hayır' denmez.
     const segOf = (n) => { const next = names.find((x) => x.f === n.f && x.at > n.at); return n.t.slice(n.at, next ? next.at : undefined); };
@@ -393,17 +398,17 @@ const I18N_UNREAD = [['yml', /(^|\/)(config\/locales|translations|locales?)\/.*\
 
 const EXT_LANG = { scala: 'scala', java: 'java', kt: 'kotlin', cs: 'csharp', ex: 'elixir', exs: 'elixir', rs: 'rust', swift: 'swift', clj: 'clojure', erl: 'erlang', hs: 'haskell', fs: 'fsharp', cr: 'crystal' };
 const NATIVE_OR_DEPS = /(^|\/)(ios|android|node_modules|vendor|tests?|spec|target|build|dist)\//;
-export function coverageOf({ files, rd, stack, pages, firstScreen: fs_, terms, trust }) {
+export function coverageOf({ files, rd, stack, pages, firstScreen: fs_, terms, trust, surfaces }) {
   const fw = stack?.frameworks || []; const langs = stack?.languages || [];
   const templates = [...new Set(files.map((f) => adapterFor(f, stack)?.id).filter(Boolean))];
   const cov = { stack: [...fw, ...langs], adapters: { templates, routes: fw.filter((f) => ROUTE_ADAPTED.includes(f)), redirect: fs_?.via || null, limits: langs.filter((l) => LIMIT_LANGS.test(l)) }, skipped: [] };
   const skip = (part, reason) => cov.skipped.push({ part, reason });
-  const serverViews = files.some((f) => !NATIVE_OR_DEPS.test(f) && (UNSUPPORTED_TEMPLATE.test(f) || /(^|\/)(views|templates)\/[^/]+/.test(f)))
+  const serverViews = files.some((f) => !NATIVE_OR_DEPS.test(f) && (isUnsupportedTemplate(f, stack, surfaces) || /(^|\/)(views|templates)\/[^/]+/.test(f)))
     || (rd && files.some((f) => /\.(js|ts|mjs)$/.test(f) && !NATIVE_OR_DEPS.test(f) && /\bres\.render\(/.test(rd(f) || '')));
   const apiOnly = fw.length > 0 && fw.every((f) => API_FRAMEWORKS.test(f)) && templates.length === 0 && !serverViews;
   if (apiOnly) { skip('all', 'panel yok (API-only)'); return cov; }
   if (!pages?.length) skip('pages', `panel sayfası bulunamadı (${fw.join(', ') || langs.join(', ') || 'yığın belirsiz'})`);
-  const unsup = [...new Set(files.filter((f) => UNSUPPORTED_TEMPLATE.test(f) && !/(^|\/)(node_modules|vendor|tests?)\//.test(f)).map((f) => (f.match(/\.component\.html$/) ? 'angular' : f.split('.').pop())))];
+  const unsup = [...new Set(files.map((f) => isUnsupportedTemplate(f, stack, surfaces)).filter(Boolean))];
   if (unsup.length) skip('empty_states', `şablon dili desteklenmiyor: ${unsup.join(', ')}`);
   if (!templates.includes('django') && files.some((f) => /(^|\/)templates\/.*\.html$/.test(f))) skip('empty_states', 'html şablonu (yığın belirsiz)');
   const noRoute = fw.filter((f) => NO_ROUTE_ADAPTER.test(f));
@@ -431,7 +436,7 @@ export function buildPanelSurfaces({ surfaces, routes, files, rd, limitColumns, 
   const fp = freePath({ files, rd, gates });
   const first = { ...fs_, free_path: fp.value, free_path_evidence: fp.evidence };
   const trust = trustEntries({ files, rd, stack });
-  const coverage = coverageOf({ files, rd, stack, pages, firstScreen: first, terms: null, trust });
+  const coverage = coverageOf({ files, rd, stack, pages, firstScreen: first, terms: null, trust, surfaces });
   if (coverage.skipped.some((s) => s.part === 'all')) {
     return { pages: [], empty_states: [], limit_moments: [], terms: null, first_screen: null, trust_entries: null, coverage, counts: { pages: 0, empty_states: 0, limit_moments: 0 } };
   }
