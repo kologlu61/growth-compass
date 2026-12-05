@@ -29,7 +29,7 @@ export function djangoRoutes(files, rd, stack) {
       if (m[2] === 'include') continue;
       const route = (prefix[f] || '') + m[1].replace(/^\^|\$$/g, '');
       const p = '/' + route.replace(/^\/+/, '');
-      const r = { method: 'any', path: p, file: `${f}:${lineAt(t, m.index)}`, kind: kindOf(p), auth: false };
+      const r = { method: 'any', path: p, file: `${f}:${lineAt(t, m.index)}`, kind: kindOf(p), auth: null };
       if (m[3]) r.name = app ? `${app}:${m[3]}` : m[3];
       const [alias, fn] = m[2].includes('.') ? m[2].split('.').slice(-2) : [null, m[2]];
       const vf = alias ? viewsMod(alias) : null;
@@ -38,9 +38,11 @@ export function djangoRoutes(files, rd, stack) {
       if (def >= 0) {
         const before = src.slice(Math.max(0, src.lastIndexOf('\n\n', def)), def);
         const head = src.slice(def, src.indexOf('\n', def) + 1 || undefined);
-        if (/@login_required|@permission_required/.test(before) || /LoginRequiredMixin|PermissionRequiredMixin/.test(head)) r.auth = true;
         const rest = src.slice(def + 1); const end = rest.search(/\n(def|class)\s/);
         const body = end < 0 ? rest : rest.slice(0, end);
+        // Üç değerli: giriş kanıtı true, açıkça herkese açık false, kanıt yoksa null
+        if (/@login_required|@permission_required/.test(before) || /LoginRequiredMixin|PermissionRequiredMixin/.test(head)) r.auth = true;
+        else if (/@login_not_required|\bAllowAny\b/.test(before + head + body)) r.auth = false;
         const tpl = body.match(/render\(\s*request\s*,\s*['"]([^'"]+)['"]/)?.[1] || body.match(/template_name\s*=\s*['"]([^'"]+)['"]/)?.[1];
         if (tpl) { const page = files.find((x) => x.endsWith(`templates/${tpl}`)); if (page) r.page = page; }
       }
@@ -58,10 +60,10 @@ export function railsRoutes(files, rd, stack) {
   const t = rd(f) || '';
   const ctrlAuth = (c) => {
     const src = rd(files.find((x) => x.endsWith(`app/controllers/${c}_controller.rb`)) || '') || '';
-    if (/skip_before_action\s+:authenticate_\w+!/.test(src)) return false;
-    if (/before_action\s+:authenticate_\w+!/.test(src)) return true;
+    if (/skip_before_action\s+:authenticate_\w+/.test(src)) return false;
+    if (/before_action\s+:authenticate_\w+/.test(src)) return true;
     const appC = rd(files.find((x) => x.endsWith('app/controllers/application_controller.rb')) || '') || '';
-    return /before_action\s+:authenticate_\w+!/.test(appC);
+    return /before_action\s+:authenticate_\w+/.test(appC) ? true : null;
   };
   const view = (c, a) => files.find((x) => x.endsWith(`app/views/${c}/${a}.html.erb`));
   const out = [];
@@ -73,7 +75,7 @@ export function railsRoutes(files, rd, stack) {
     const pre = stackB.map((b) => b.prefix).filter(Boolean).join('');
     const push = (method, p, name, c, a) => {
       const path = (pre + p).replace(/\/+/g, '/').replace(/(.)\/$/, '$1') || '/';
-      const r = { method, path, file: `${f}:${i + 1}`, kind: kindOf(path), auth: inAuth || (c ? ctrlAuth(c) : false) };
+      const r = { method, path, file: `${f}:${i + 1}`, kind: kindOf(path), auth: inAuth ? true : c ? ctrlAuth(c) : null };
       if (name) r.name = name;
       const pg = c && a ? view(c, a) : null; if (pg) r.page = pg;
       out.push(r);
@@ -87,10 +89,12 @@ export function railsRoutes(files, rd, stack) {
       const r = m[1]; const one = singular(r);
       push('get', `/${r}`, r, r, 'index'); push('get', `/${r}/new`, `new_${one}`, r, 'new'); push('get', `/${r}/:id`, one, r, 'show'); push('post', `/${r}`, undefined, r, 'create');
     } else if ((m = s.match(/^resource\s+:(\w+)/))) push('get', `/${m[1]}`, m[1], `${m[1]}s`, 'show');
+    // Yığına yalnız do blokları ve satır başı açılışlar girer (son ek `x if y` girmez); end en üsttekini kapatır
     if (/\bdo\b(\s*\|[^|]*\|)?\s*$/.test(s)) {
       const ns = s.match(/^namespace\s+:(\w+)/)?.[1]; const sc = s.match(/^scope\s+(?:path:\s*)?['"]\/?([\w/-]+)['"]/)?.[1];
       stackB.push({ auth: /^authenticate(d)?\b/.test(s), prefix: ns ? `/${ns}` : sc ? `/${sc}` : '' });
-    } else if (/^end\b/.test(s)) stackB.pop();
+    } else if (/^(if|unless|case|begin|while|until|def|class|module)\b/.test(s)) stackB.push({ auth: false, prefix: '' });
+    else if (/^end\b/.test(s)) stackB.pop();
   });
   return out;
 }

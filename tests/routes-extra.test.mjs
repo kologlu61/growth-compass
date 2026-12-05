@@ -9,14 +9,14 @@ test('django adları, login_required, sayfa', () => {
   const r = scan('django-mini').routes.web; const at = (p) => r.find((x) => x.path === p);
   assert.equal(at('/projects/').name, 'projects:list'); assert.equal(at('/projects/').auth, true);
   assert.equal(at('/projects/').page, 'templates/projects/list.html');
-  assert.equal(at('/accounts/signup/').name, 'signup'); assert.equal(at('/accounts/signup/').auth, false);
+  assert.equal(at('/accounts/signup/').name, 'signup'); assert.equal(at('/accounts/signup/').auth, null);
 });
 test('rails resources ve authenticate', () => {
   const [files, rd] = mem({ 'Gemfile': "gem 'rails'", 'config/routes.rb': "Rails.application.routes.draw do\n  authenticate :user do\n    resources :projects\n  end\n  get 'pricing', to: 'pages#pricing', as: 'pricing'\nend\n", 'app/views/projects/index.html.erb': '<p/>' });
   const r = railsRoutes(files, rd, { frameworks: ['Rails'] }); const at = (p) => r.find((x) => x.path === p);
   assert.equal(at('/projects').name, 'projects'); assert.equal(at('/projects').auth, true); assert.equal(at('/projects').page, 'app/views/projects/index.html.erb');
   assert.equal(at('/projects/new').name, 'new_project'); assert.equal(at('/projects/new').auth, true);
-  assert.equal(at('/pricing').name, 'pricing'); assert.equal(at('/pricing').auth, false);
+  assert.equal(at('/pricing').name, 'pricing'); assert.equal(at('/pricing').auth, null);
 });
 test('rails before_action authenticate_user!', () => {
   const [files, rd] = mem({ 'config/routes.rb': "get 'reports', to: 'reports#index', as: 'reports'\n", 'app/controllers/reports_controller.rb': 'class ReportsController < ApplicationController\n  before_action :authenticate_user!\nend' });
@@ -38,4 +38,34 @@ test('nuxt definePageMeta', async () => {
   const [files, rd] = mem({ 'pages/projects/index.vue': "<script setup>\ndefinePageMeta({ layout: 'app', middleware: ['auth'] })\n</script>", 'pages/index.vue': '<h1/>', 'pages/projects/[id].vue': '<p/>' });
   const r = nuxtRoutes(files, rd, { frameworks: ['Nuxt'] }); const at = (p) => r.find((x) => x.path === p);
   assert.equal(at('/projects').auth, true); assert.equal(at('/').auth, null); assert.ok(at('/projects/:id'));
+});
+
+const dj = (view, extra = '') => {
+  const [files, rd] = mem({ 'urls.py': "from . import views\nurlpatterns = [path('x/', views.x, name='x')]", 'views.py': `${extra}${view}` });
+  return djangoRoutes(files, rd, { frameworks: ['Django'] })[0].auth;
+};
+test('django kanıtsız null, AllowAny false, login_required true', () => {
+  assert.equal(dj('def x(request):\n    return None\n'), null);
+  assert.equal(dj('@permission_classes([AllowAny])\ndef x(request):\n    return None\n'), false);
+  assert.equal(dj('@login_not_required\ndef x(request):\n    return None\n'), false);
+  assert.equal(dj('class x(APIView):\n    permission_classes = [AllowAny]\n'), false);
+  assert.equal(dj('@login_required\ndef x(request):\n    return None\n'), true);
+});
+const rb = (routes, ctrl) => {
+  const [files, rd] = mem({ 'config/routes.rb': routes, ...(ctrl ? { 'app/controllers/p_controller.rb': ctrl } : {}) });
+  return railsRoutes(files, rd, { frameworks: ['Rails'] });
+};
+test('rails kanıtsız null, skip_before_action false', () => {
+  assert.equal(rb("get 'a', to: 'p#a'\n")[0].auth, null);
+  assert.equal(rb("get 'a', to: 'p#a'\n", 'class P\n  skip_before_action :authenticate_user!\nend')[0].auth, false);
+});
+test('rails if-end auth kapsamını bitirmez', () => {
+  const r = rb("authenticate :user do\n  if x\n    get 'a', to: 'p#a'\n  end\n  get 'b', to: 'p#b'\nend\n");
+  assert.equal(r.find((x) => x.path === '/b').auth, true);
+  assert.equal(r.find((x) => x.path === '/a').auth, true);
+});
+test('rails son ek if blok açmaz', () => {
+  const r = rb("authenticate :user do\n  get 'c', to: 'p#c' if x\n  get 'd', to: 'p#d'\nend\nget 'e', to: 'p#e'\n");
+  assert.equal(r.find((x) => x.path === '/d').auth, true);
+  assert.equal(r.find((x) => x.path === '/e').auth, null);
 });
