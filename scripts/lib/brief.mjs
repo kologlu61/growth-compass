@@ -32,7 +32,7 @@ function weakestLinks(md) {
   return out.map((s) => (s.length > 160 ? s.slice(0, 157) + '…' : s));
 }
 
-export function buildBrief(out) {
+export function buildBrief(out, { inform = false } = {}) {
   const cm = readIf(out, 'code-map.json');
   if (!cm) return '';
   let j; try { j = JSON.parse(cm); } catch { return ''; }
@@ -50,7 +50,9 @@ export function buildBrief(out) {
   const dec = readIf(out, 'decisions.md');
   const pending = dec ? (dec.match(/BEKLİYOR/g) || []).length : 0;
   if (pending) L(`Bekleyen karar: ${pending} (decisions.md)`);
-  L('Kural: yeni işe başlamadan koordinatını (huni × katman) söyle; daha zayıf halka varsa kullanıcıya tek cümleyle sor.');
+  L(inform
+    ? 'Bilgi amaçlı: kullanıcıya soru sorma, akışı durdurma. İş bitince raporuna tek satır ekle: işin koordinatı (huni × katman) ve yukarıdaki zayıf halkalarla ilişkisi.'
+    : 'Kural: yeni işe başlamadan koordinatını (huni × katman) söyle; daha zayıf halka varsa kullanıcıya tek cümleyle sor.');
   let s = L.out.join('\n');
   if (s.length > MAX_CHARS) s = s.slice(0, MAX_CHARS - 1) + '…';
   return s;

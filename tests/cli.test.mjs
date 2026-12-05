@@ -66,3 +66,23 @@ test('install-hooks: --yes olmadan yazmaz; mevcut kancaları korur; tekrar kurul
   const local = spawnSync(process.execPath, [path.join(dir, '.claude/growth-compass/bin/cli.js'), 'brief', '--root', dir], { encoding: 'utf8' });
   assert.match(local.stdout, /pusulası/, 'kopyalanan CLI bağımsız çalışır');
 });
+
+test('install-hooks --local --inform: yalnız settings.local.json, proje dosyası yok; uninstall geri alır', () => {
+  const dir = repo();
+  const outDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gc-out-'));
+  assert.equal(run(['scan', '--root', dir, '--out', outDir, '--quiet']).status, 0);
+  fs.mkdirSync(path.join(dir, '.claude'));
+  fs.writeFileSync(path.join(dir, '.claude/settings.local.json'), JSON.stringify({ permissions: { allow: ['x'] } }));
+  assert.equal(run(['install-hooks', '--local', '--inform', '--yes', '--root', dir, '--out', outDir]).status, 0);
+  assert.ok(!fs.existsSync(path.join(dir, '.claude/growth-compass')), 'CLI kopyalanmaz');
+  assert.ok(!fs.existsSync(path.join(dir, '.claude/settings.json')), 'paylaşılan ayar dosyasına yazılmaz');
+  const s = JSON.parse(fs.readFileSync(path.join(dir, '.claude/settings.local.json'), 'utf8'));
+  assert.deepEqual(s.permissions, { allow: ['x'] });
+  const cmd = s.hooks.SessionStart[0].hooks[0].command;
+  assert.match(cmd, /brief --hook --inform --out/);
+  const out = spawnSync('sh', ['-c', cmd], { encoding: 'utf8', cwd: dir, env: { ...process.env, CLAUDE_PROJECT_DIR: dir } });
+  assert.match(JSON.parse(out.stdout).hookSpecificOutput.additionalContext, /soru sorma/);
+  assert.equal(run(['uninstall-hooks', '--local', '--root', dir]).status, 0);
+  const after = JSON.parse(fs.readFileSync(path.join(dir, '.claude/settings.local.json'), 'utf8'));
+  assert.deepEqual(after, { permissions: { allow: ['x'] } });
+});
