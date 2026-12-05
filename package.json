@@ -1,0 +1,13 @@
+{
+  "name": "growth-compass",
+  "version": "0.1.0",
+  "description": "Align your product's code, storefront and growth: an evidence-based strategy compass for AI coding agents (Claude Code, Cursor, Codex…). Zero-dependency Node.js scanner + agent skills.",
+  "type": "module",
+  "bin": { "growth-compass": "bin/cli.js" },
+  "files": ["bin", "scripts", "skills", "connectors", "README.md", "LICENSE"],
+  "engines": { "node": ">=20" },
+  "scripts": { "scan": "node scripts/scan-workspace.mjs", "test": "node --test tests/" },
+  "keywords": ["claude-code", "agent-skills", "growth", "marketing", "saas", "landing-page", "cro", "seo", "strategy"],
+  "license": "MIT",
+  "repository": { "type": "git", "url": "git+https://github.com/kologlu61/growth-compass.git" }
+}

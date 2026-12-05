@@ -1,0 +1,33 @@
+---
+name: growth-compass-acquisition-drift
+description: Use when connecting a product's code and storefront to traffic channels and keeping them aligned over time: SEO/programmatic-SEO opportunities from the data model, ad↔landing↔onboarding message match, conversion-event tracking audit, a non-blocking drift check after code changes, and an observation ledger for shipped changes. Part of growth-compass.
+---
+
+# 05 — Edinme kanalları ve drift
+
+Girdi: `state.json`, `01`, `02`, `strategy-map.md`, `code-map.json` (analytics_events, routes, schema, flags), varsa canlı MCP verisi.
+Çıktı: `.growth-context/05-acquisition-drift.md`
+
+## A. Ölçüm olayları (önce bu — ölçemediğini optimize edemezsin)
+
+- Kodda hangi dönüşüm olayları var (`analytics_events`)? Kayıt, ilk değer anı, ödeme, davet, yükseltme…
+- İş modeline göre **olması gereken** olaylar ve eksikler. Sıfır olay = kritik bulgu (Pusula'da ölçüm katmanı kırmızı).
+- Reklam pikseli / sunucu taraflı olay gönderimi var mı? KVKK/çerez rızasıyla uyumlu mu (rıza yoksa yükleniyor mu)?
+
+## B. SEO
+
+- **Programatik SEO fırsatı:** veri modelinde herkese açık, tekrarlayan ve aranan varlıklar var mı (entegrasyonlar, şablonlar, yığınlar, şehirler)? Her biri için: tablo/config kanıtı, arama niyeti, kalite riski (ince içerik).
+- Mevcut SEO sözleşmesi (başlık, açıklama, canonical, hreflang, şema, sitemap, llms.txt) — testle korunuyor mu?
+- Gerçek anahtar kelime verisi yalnız MCP/servis bağlıysa (GSC, DataForSEO…); yoksa niyet hipotezi `[HİPOTEZ]`.
+
+## C. Reklam mesaj eşleşmesi
+
+Kampanya varsa (MCP ya da kullanıcı beyanı): reklam başlığı ↔ açılış sayfası hero'su ↔ kayıt sonrası ilk ekran. Kitle/acı başına ayrı açılış sayfası önerisi (02'deki acılardan).
+
+## D. Drift kontrolü (engellemeyen)
+
+Son taramadan beri değişen: rotalar, tablolar, bayraklar, plan limitleri, vitrin metinleri. Etkilenen iddia/sayfa listesi. Varsayılan **bilgi notu**; build kırmak yalnız kullanıcı `strict: true` derse. Komut: `growth-compass check` (önceki `code-map.json` ile karşılaştırır).
+
+## E. Gözlem günlüğü (`impact-ledger.json`)
+
+Yayına alınan her değişiklik bir kart: `id, tarih, değişiklik, hipotez, baseline (varsa ölçüm), gözlem penceresi, sonuç, güven (düşük/orta/yüksek), örneklem`. **Öncesi/sonrası nedensellik değildir**; sonuç "gözlem" olarak yazılır. Geri alma önerisi insan kararıdır, otomatik değildir.

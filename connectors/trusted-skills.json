@@ -1,0 +1,17 @@
+{
+  "_note": "Öneri listesidir; growth-compass otomatik kurulum YAPMAZ. Ortamda kurulu olan önce önerilir. Topluluk PR'ı ile genişler; her giriş kaynak ve kapsam taşır.",
+  "handoffs": [
+    { "need": "copywriting", "when": "Onaylanan sayfa/bölüm sözleşmesi metne dökülecek", "skills": ["marketing-skills:copywriting", "marketing-skills:copy-editing"], "source": "https://github.com/coreyhaines31/marketingskills" },
+    { "need": "site-architecture", "when": "Sayfa ağı derinleşecek", "skills": ["marketing-skills:site-architecture"], "source": "https://github.com/coreyhaines31/marketingskills" },
+    { "need": "cro", "when": "Sayfa dönüşüm incelemesi", "skills": ["marketing-skills:cro", "marketing-skills:signup", "marketing-skills:onboarding"], "source": "https://github.com/coreyhaines31/marketingskills" },
+    { "need": "pricing", "when": "Fiyat/paket kurgusu", "skills": ["marketing-skills:pricing", "marketing-skills:paywalls"], "source": "https://github.com/coreyhaines31/marketingskills" },
+    { "need": "competitors", "when": "Rakip karşılaştırması 'gerekli' kararı", "skills": ["marketing-skills:competitors", "marketing-skills:competitor-profiling"], "source": "https://github.com/coreyhaines31/marketingskills" },
+    { "need": "free-tool", "when": "Simülasyon/hesaplayıcı 'gerekli' kararı", "skills": ["marketing-skills:free-tools"], "source": "https://github.com/coreyhaines31/marketingskills" },
+    { "need": "ab-test", "when": "A/B 'gerekli' kararı", "skills": ["marketing-skills:ab-testing"], "source": "https://github.com/coreyhaines31/marketingskills" },
+    { "need": "product-context", "when": "Projede ürün bağlam dosyası yok", "skills": ["marketing-skills:product-marketing"], "source": "https://github.com/coreyhaines31/marketingskills" },
+    { "need": "visual-design", "when": "Sayfa görsel tasarımı", "skills": ["impeccable", "frontend-design:frontend-design"], "source": "ortam" },
+    { "need": "seo", "when": "Teknik SEO, şema, pSEO", "skills": ["seo", "seo-technical", "seo-schema", "seo-programmatic", "marketing-skills:programmatic-seo"], "source": "ortam" },
+    { "need": "planning", "when": "Onaylanan işler uygulama planına dönüşecek", "skills": ["superpowers:writing-plans"], "source": "https://github.com/obra/superpowers" },
+    { "need": "security", "when": "Güven iddiası kodda zayıf", "skills": ["security-review", "security-audit"], "source": "ortam" }
+  ]
+}
