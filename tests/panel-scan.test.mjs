@@ -102,10 +102,12 @@ test('laravel auth üç değerli: guest false, kanıtsız null, can/password.con
 test('limit olmayan plan sütunu sinyal vermez', () => {
   const d = copy('panel-mini');
   const mig = path.join(d, 'database/migrations/2026_01_01_000000_create_plans_table.php');
-  fs.writeFileSync(mig, fs.readFileSync(mig, 'utf8').replace("$table->string('name');", "$table->string('name');\n    $table->unsignedInteger('account_id');\n    $table->unsignedInteger('discount_percent');\n    $table->string('country');"));
+  fs.writeFileSync(mig, fs.readFileSync(mig, 'utf8').replace("$table->string('name');", "$table->string('name');\n    $table->unsignedInteger('account_id');\n    $table->unsignedInteger('discount_percent');\n    $table->string('country');\n    $table->unsignedInteger('user_id');\n    $table->unsignedInteger('storage_gb');"));
+  fs.writeFileSync(path.join(d, 'app/Services/SeatCheck.php'), "<?php\nclass SeatCheck { function f($x, $plan) {\n if ($x->user_id > $plan->user_id) { throw new PlanLimitException('Plan limitine ulastiniz, yukseltin'); }\n } }\n");
   const w = scanDir(d);
   const s = sig(w, 'plan-limit-unreferenced');
   for (const c of ['account_id', 'discount_percent', 'country']) assert.ok(!(s?.evidence || '').includes(c), `${c}: ${JSON.stringify(s)}`);
+  assert.ok(s.evidence.includes('plans.storage_gb'), JSON.stringify(s));
   assert.ok(!w.panel_surfaces.limit_moments.some((m) => m.check.symbol === 'user_id'));
 });
 test('kayıt dosyasında ikinci yönlendirme', () => {
