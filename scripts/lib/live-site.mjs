@@ -1,6 +1,8 @@
 // --url: canlı vitrini okur (Webflow/Framer/WordPress gibi kodu repoda olmayan siteler için).
 // Yalnız kullanıcının verdiği hostta kalır; sitemap'ten en fazla MAX_PAGES sayfa; her istek zaman aşımlı.
-import dns from 'node:dns/promises';
+import dnsCb from 'node:dns';
+import http from 'node:http';
+import https from 'node:https';
 import net from 'node:net';
 // Sayfalardan başlık, açıklama, h1/h2 ve iddia adayı cümleler çıkarılır. Hüküm vermez.
 
@@ -9,41 +11,63 @@ const TIMEOUT_MS = 10000;
 const MAX_BODY = 2 * 1024 * 1024;
 const MAX_REDIRECTS = 5;
 
-// Güvenlik: yönlendirmeler elle izlenir; her adımda host aynı kalmalı ve hedef IP
-// özel/yerel/link-local olmamalı (CI'da bulut metadata servisine SSRF'yi önler).
+// Güvenlik: yönlendirmeler elle izlenir; her adımda host aynı kalmalı. Hedef IP gerçek CIDR
+// listesiyle denetlenir ve DENETLENEN adres bağlantıda kullanılır (özel lookup → DNS rebinding yok).
+// Ayrı listeler: tek BlockList'te IPv4 adresi IPv6 '::ffff:0:0/96' kuralına da eşleşiyor.
+const BLOCKED4 = new net.BlockList();
+const BLOCKED6 = new net.BlockList();
+for (const [a, p] of [['0.0.0.0', 8], ['10.0.0.0', 8], ['100.64.0.0', 10], ['127.0.0.0', 8], ['169.254.0.0', 16], ['172.16.0.0', 12], ['192.0.0.0', 24], ['192.0.2.0', 24], ['192.168.0.0', 16], ['198.18.0.0', 15], ['198.51.100.0', 24], ['203.0.113.0', 24], ['224.0.0.0', 4], ['240.0.0.0', 4]]) BLOCKED4.addSubnet(a, p, 'ipv4');
+// IPv6: içine IPv4 gömen tüm biçimler (eşlenmiş, uyumlu, NAT64, 6to4, Teredo) toptan engellenir.
+for (const [a, p] of [['::', 128], ['::1', 128], ['::ffff:0:0', 96], ['::ffff:0:0:0', 96], ['::', 96], ['64:ff9b::', 96], ['64:ff9b:1::', 48], ['2002::', 16], ['2001::', 32], ['2001:db8::', 32], ['fc00::', 7], ['fe80::', 10], ['fec0::', 10], ['ff00::', 8]]) BLOCKED6.addSubnet(a, p, 'ipv6');
+
 export function isPrivateAddress(ip) {
-  if (net.isIPv4(ip)) {
-    const [a, b] = ip.split('.').map(Number);
-    return a === 0 || a === 10 || a === 127 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127) || a >= 224;
-  }
-  const v = ip.toLowerCase();
-  if (v.startsWith('::ffff:')) return isPrivateAddress(v.slice(7));
-  return v === '::' || v === '::1' || v.startsWith('fc') || v.startsWith('fd') || v.startsWith('fe8') || v.startsWith('fe9') || v.startsWith('fea') || v.startsWith('feb');
+  const fam = net.isIP(ip);
+  if (!fam) return true;
+  return fam === 4 ? BLOCKED4.check(ip, 'ipv4') : BLOCKED6.check(ip, 'ipv6');
 }
 
-async function assertPublicHost(hostname) {
-  const h = hostname.replace(/^\[|\]$/g, '');
-  const addrs = net.isIP(h) ? [{ address: h }] : await dns.lookup(h, { all: true });
-  if (!addrs.length || addrs.some((a) => isPrivateAddress(a.address))) throw new Error(`özel/yerel adrese istek reddedildi: ${hostname}`);
+function safeLookup(allowPrivate) {
+  return (hostname, opts, cb) => {
+    dnsCb.lookup(hostname, { all: true }, (err, addrs) => {
+      if (err) return cb(err);
+      const bad = addrs.find((a) => isPrivateAddress(a.address));
+      if (!allowPrivate && (bad || !addrs.length)) return cb(new Error(`özel/yerel adrese istek reddedildi: ${hostname}`));
+      const pick = addrs[0];
+      if (opts && opts.all) return cb(null, [pick]);
+      return cb(null, pick.address, pick.family);
+    });
+  };
+}
+
+function request(url, allowPrivate) {
+  return new Promise((resolve) => {
+    const u = new URL(url);
+    const mod = u.protocol === 'https:' ? https : http;
+    const host = u.hostname.replace(/^\[|\]$/g, '');
+    if (net.isIP(host) && !allowPrivate && isPrivateAddress(host)) return resolve({ status: 0, error: `özel/yerel adrese istek reddedildi: ${host}` });
+    const req = mod.request(u, { method: 'GET', lookup: safeLookup(allowPrivate), timeout: TIMEOUT_MS, headers: { 'user-agent': 'growth-compass-scanner (+https://github.com/kologlu61/growth-compass)', accept: 'text/html,application/xml', 'accept-encoding': 'identity' } }, (res) => {
+      const chunks = []; let size = 0;
+      res.on('data', (c) => { size += c.length; if (size <= MAX_BODY) chunks.push(c); else res.destroy(); });
+      const done = () => resolve({ status: res.statusCode, location: res.headers.location, text: Buffer.concat(chunks).toString('utf8') });
+      res.on('end', done); res.on('close', done);
+    });
+    req.on('timeout', () => req.destroy(new Error('zaman aşımı')));
+    req.on('error', (e) => resolve({ status: 0, error: String(e?.message || e) }));
+    req.end();
+  });
 }
 
 async function get(url, host, allowPrivate) {
   let current = url;
   for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
-    const ctl = new AbortController();
-    const t = setTimeout(() => ctl.abort(), TIMEOUT_MS);
-    try {
-      const u = new URL(current);
-      if (!/^https?:$/.test(u.protocol)) return { status: 0, url: current, text: '', error: 'yalnız http(s)' };
-      if (u.host !== host) return { status: 0, url: current, text: '', error: `başka hosta yönlendirme izlenmedi: ${u.host}` };
-      if (!allowPrivate) await assertPublicHost(u.hostname);
-      const r = await fetch(current, { signal: ctl.signal, redirect: 'manual', headers: { 'user-agent': 'growth-compass-scanner (+https://github.com/kologlu61/growth-compass)', accept: 'text/html,application/xml' } });
-      if (r.status >= 300 && r.status < 400 && r.headers.get('location')) { current = new URL(r.headers.get('location'), current).href; continue; }
-      const buf = await r.arrayBuffer();
-      return { status: r.status, url: current, text: new TextDecoder().decode(buf.slice(0, MAX_BODY)) };
-    } catch (e) {
-      return { status: 0, url: current, text: '', error: String(e?.message || e) };
-    } finally { clearTimeout(t); }
+    let u;
+    try { u = new URL(current); } catch { return { status: 0, url: current, text: '', error: 'geçersiz URL' }; }
+    if (!/^https?:$/.test(u.protocol)) return { status: 0, url: current, text: '', error: 'yalnız http(s)' };
+    if (u.host !== host) return { status: 0, url: current, text: '', error: `başka hosta yönlendirme izlenmedi: ${u.host}` };
+    const r = await request(current, allowPrivate);
+    if (r.error) return { status: 0, url: current, text: '', error: r.error };
+    if (r.status >= 300 && r.status < 400 && r.location) { current = new URL(r.location, current).href; continue; }
+    return { status: r.status, url: current, text: r.text };
   }
   return { status: 0, url: current, text: '', error: 'çok fazla yönlendirme' };
 }
