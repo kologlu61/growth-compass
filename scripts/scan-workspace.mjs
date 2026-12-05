@@ -19,9 +19,12 @@ import { effortMap, readCellRules } from './lib/effort.mjs';
 import { CLAIM_PATTERNS } from './lib/claims.mjs';
 import { buildTrackingPlan } from './lib/tracking.mjs';
 import { fileURLToPath } from 'node:url';
+import { parseLangPhp, termDrift, readGlossary, glossaryBroken, textLang } from './lib/terms.mjs';
+import { buildPanelSurfaces, collectTexts } from './lib/panel.mjs';
+import { djangoRoutes, railsRoutes, sveltekitRoutes, nuxtRoutes } from './lib/routes-extra.mjs';
 const PKG_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
-const VERSION = '0.3.1';
+const VERSION = '0.4.0';
 
 // ---------- argümanlar ----------
 const args = parseArgs(process.argv.slice(2));
@@ -50,7 +53,7 @@ const IGNORE_DIRS = new Set([
 ]);
 const TEXT_EXT = new Set([
   '.php', '.js', '.mjs', '.cjs', '.ts', '.tsx', '.jsx', '.vue', '.svelte', '.astro', '.json', '.md', '.mdx',
-  '.py', '.go', '.rb', '.prisma', '.sql', '.yaml', '.yml', '.toml', '.html', '.blade.php', '.dart', '.swift', '.kt',
+  '.py', '.go', '.rb', '.prisma', '.sql', '.yaml', '.yml', '.toml', '.html', '.blade.php', '.dart', '.swift', '.kt', '.erb', '.heex', '.twig',
 ]);
 const MAX_BYTES = 512 * 1024;
 
@@ -108,7 +111,7 @@ function detectStack(base, files) {
   const depMap = {
     next: ['frameworks', 'Next.js'], nuxt: ['frameworks', 'Nuxt'], '@sveltejs/kit': ['frameworks', 'SvelteKit'], astro: ['frameworks', 'Astro'],
     express: ['frameworks', 'Express'], fastify: ['frameworks', 'Fastify'], '@nestjs/core': ['frameworks', 'NestJS'], hono: ['frameworks', 'Hono'],
-    remix: ['frameworks', 'Remix'], '@remix-run/react': ['frameworks', 'Remix'], electron: ['frameworks', 'Electron'],
+    remix: ['frameworks', 'Remix'], '@angular/core': ['frameworks', 'Angular'], '@remix-run/react': ['frameworks', 'Remix'], electron: ['frameworks', 'Electron'],
     expo: ['frameworks', 'Expo (mobile)'], 'react-native': ['frameworks', 'React Native (mobile)'],
     react: ['frontend', 'React'], vue: ['frontend', 'Vue'], svelte: ['frontend', 'Svelte'], '@inertiajs/react': ['frontend', 'Inertia'], '@inertiajs/vue3': ['frontend', 'Inertia'],
     tailwindcss: ['frontend', 'Tailwind'], '@tailwindcss/vite': ['frontend', 'Tailwind'],
@@ -142,6 +145,14 @@ function detectStack(base, files) {
   if (files.includes('go.mod')) add('languages', 'go');
   if (files.includes('Gemfile')) { add('languages', 'ruby'); if (/rails/.test(read(base, 'Gemfile') || '')) add('frameworks', 'Rails'); }
   if (files.includes('pubspec.yaml')) { add('languages', 'dart'); add('frameworks', 'Flutter (mobile)'); }
+  // Adaptörü olmayan ekosistemler de tanınmalı: panel kapsamı 'kontrol edilmedi' diyebilsin.
+  const jvm = files.find((f) => /(^|\/)(pom\.xml|build\.gradle(\.kts)?)$/.test(f));
+  if (jvm) { add('languages', files.some((f) => /\.kt$/.test(f)) || /\.kts$/.test(jvm) ? 'kotlin' : 'java'); if (/spring-boot|org\.springframework/.test(read(base, jvm) || '')) add('frameworks', 'Spring'); }
+  const csproj = files.find((f) => /\.csproj$/.test(f));
+  if (csproj) { add('languages', 'csharp'); if (/Microsoft\.AspNetCore|Sdk\.Web/.test(read(base, csproj) || '')) add('frameworks', 'ASP.NET'); }
+  if (files.includes('mix.exs')) { add('languages', 'elixir'); if (/:phoenix\b/.test(read(base, 'mix.exs') || '')) add('frameworks', 'Phoenix'); }
+  if (files.includes('Cargo.toml')) add('languages', 'rust');
+  if (files.includes('Package.swift')) add('languages', 'swift');
   if (files.some((f) => f.startsWith('ios/') || f.startsWith('android/'))) add('frameworks', 'Native mobile folders');
 
   // altyapı
@@ -167,24 +178,29 @@ function detectStack(base, files) {
 }
 
 // ---------- 2. Rotalar ----------
-function detectRoutes(base, files) {
+function detectRoutes(base, files, stack) {
   const routes = [];
   const lara = files.filter((f) => /(^|\/)routes\/[^/]+\.php$/.test(f));
   const re = /Route::(get|post|put|patch|delete|any|match|resource|apiResource|inertia|view|redirect)\(\s*(?:\[[^\]]*\],\s*)?['"]([^'"]*)['"]/g;
   for (const f of lara) {
     const t = read(base, f); if (!t) continue;
     const groups = laravelPrefixGroups(t);
+    const mwGroups = laravelAuthGroups(t);
     const filePrefix = laravelFilePrefix(base, files, f);
     let m; while ((m = re.exec(t))) {
       const pre = groups.filter((g) => m.index > g.start && m.index < g.end).map((g) => g.prefix);
       const full = joinPath(filePrefix, ...pre, m[2] || '/');
-      routes.push({ method: m[1], path: full, file: `${f}:${lineOf(t, m.index)}`, kind: /api\.php$/.test(f) || full.startsWith('/api') ? 'api' : 'web', ...(pre.length || filePrefix ? { declared: m[2] || '/' } : {}) });
+      const stmt = laravelStatement(t, m.index);
+      const name = stmt.match(/->name\(\s*['"]([^'"]+)['"]/)?.[1];
+      const auth = mwGroups.some((g) => m.index > g.start && m.index < g.end) || /->middleware\(\s*\[?[^)]*['"](auth|verified)(:[\w,]+)?['"]/.test(stmt);
+      const page = laravelPage(base, files, stmt);
+      routes.push({ method: m[1], path: full, file: `${f}:${lineOf(t, m.index)}`, kind: /api\.php$/.test(f) || full.startsWith('/api') ? 'api' : 'web', ...(pre.length || filePrefix ? { declared: m[2] || '/' } : {}), ...(name ? { name } : {}), auth, ...(page ? { page } : {}) });
     }
   }
   // Next.js app/pages
   for (const f of files) {
     let m;
-    if ((m = f.match(/(?:^|\/)app\/(.*)\/?page\.(tsx|jsx|ts|js|mdx)$/))) routes.push({ method: 'page', path: '/' + m[1].replace(/\/$/, '').replace(/\([^)]*\)\/?/g, ''), file: f, kind: 'web' });
+    if ((m = f.match(/(?:^|\/)app\/(.*)\/?page\.(tsx|jsx|ts|js|mdx)$/))) routes.push({ method: 'page', path: '/' + m[1].replace(/\/$/, '').replace(/\([^)]*\)\/?/g, ''), file: f, kind: 'web', auth: /(^|\/)(\((app|dashboard)\)|dashboard|account|settings)(\/|$)/.test(m[1]) ? true : null, page: f });
     else if ((m = f.match(/(?:^|\/)app\/(.*)\/route\.(ts|js)$/))) routes.push({ method: 'handler', path: '/' + m[1], file: f, kind: 'api' });
     else if ((m = f.match(/(?:^|\/)pages\/(api\/.*)\.(ts|js)$/))) routes.push({ method: 'handler', path: '/' + m[1], file: f, kind: 'api' });
   }
@@ -192,8 +208,10 @@ function detectRoutes(base, files) {
   const ex = /\b(?:app|router|server)\.(get|post|put|patch|delete)\(\s*['"`](\/[^'"`]*)['"`]/g;
   for (const f of files.filter((x) => /\.(js|ts|mjs)$/.test(x) && !/test|spec/.test(x))) {
     const t = read(base, f); if (!t || !/\.(get|post)\(/.test(t)) continue;
-    let m; while ((m = ex.exec(t))) routes.push({ method: m[1], path: m[2], file: `${f}:${lineOf(t, m.index)}`, kind: 'web' });
+    let m; while ((m = ex.exec(t))) routes.push({ method: m[1], path: m[2], file: `${f}:${lineOf(t, m.index)}`, kind: 'web', auth: null });
   }
+  const rd = (f) => read(base, f);
+  for (const adapter of [djangoRoutes, railsRoutes, sveltekitRoutes, nuxtRoutes]) routes.push(...adapter(files, rd, stack));
   return routes;
 }
 
@@ -212,6 +230,64 @@ function laravelPrefixGroups(t) {
     out.push({ prefix: m[1], start, end });
   }
   return out;
+}
+// Rota çağrısından başlayıp parantez dengesi 0'da ilk ';'e kadar (closure içi ';' sayılmaz).
+function laravelStatement(t, from) {
+  let d = 0;
+  for (let i = from; i < t.length && i < from + 4000; i++) {
+    const c = t[i];
+    if (c === '(' || c === '[' || c === '{') d++;
+    else if (c === ')' || c === ']' || c === '}') d--;
+    else if (c === ';' && d <= 0) return t.slice(from, i);
+  }
+  return t.slice(from, from + 4000);
+}
+// Route::middleware('auth'|[...])->...->group(function () { ... }) ve Route::group(['middleware' => ...], function () { ... })
+function laravelAuthGroups(t) {
+  const out = [];
+  const pats = [/Route::[^;{]*?middleware\(([^)]*)\)[^;{]*?->group\(\s*(?:static\s+)?function\s*\([^)]*\)[^{]*\{/g, /Route::group\(\s*\[([^\]]*(?:\[[^\]]*\][^\]]*)?)\]\s*,\s*(?:static\s+)?function\s*\([^)]*\)[^{]*\{/g];
+  for (const re of pats) for (const m of t.matchAll(re)) {
+    if (!/['"](auth|verified)(:[\w,]+)?['"]/.test(m[1])) continue;
+    const start = m.index + m[0].length - 1;
+    let depth = 0; let end = t.length;
+    for (let i = start; i < t.length; i++) { if (t[i] === '{') depth++; else if (t[i] === '}') { depth--; if (depth === 0) { end = i; break; } } }
+    out.push({ start, end });
+  }
+  return out;
+}
+const escRe = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+function pageFromName(files, name) {
+  const re = new RegExp(`(^|/)[Pp]ages/${escRe(name)}\\.(tsx|jsx|vue|svelte)$`);
+  return files.find((f) => re.test(f));
+}
+function bladeView(files, dotted) {
+  const want = `resources/views/${dotted.replace(/\./g, '/')}.blade.php`;
+  return files.find((f) => f === want || f.endsWith('/' + want));
+}
+function renderTarget(files, text) {
+  let m = text.match(/(?:inertia|Inertia::render)\(\s*['"]([^'"]+)['"]/);
+  if (m) return pageFromName(files, m[1]);
+  m = text.match(/\bview\(\s*['"]([\w.-]+)['"]/);
+  if (m) return bladeView(files, m[1]);
+  return undefined;
+}
+function laravelPage(base, files, stmt) {
+  let m;
+  const direct = renderTarget(files, stmt);
+  if (direct) return direct;
+  if ((m = stmt.match(/Route::view\(\s*['"][^'"]*['"]\s*,\s*['"]([\w.-]+)['"]/))) return bladeView(files, m[1]);
+  if ((m = stmt.match(/\[\s*\\?([\w\\]+)::class\s*,\s*['"](\w+)['"]\s*\]/))) {
+    const cls = m[1].split('\\').pop(); const file = files.find((f) => f.endsWith(`/${cls}.php`));
+    const src = file ? read(base, file) || '' : '';
+    const at = src.search(new RegExp(`function\\s+${m[2]}\\s*\\(`));
+    if (at >= 0) { const rest = src.slice(at + 8); const body = rest.slice(0, (rest.search(/\bfunction\s+\w+\s*\(/) + 1 || rest.length + 1) - 1); return renderTarget(files, body); }
+    return undefined;
+  }
+  if ((m = stmt.match(/,\s*\\?([\w\\]+)::class\s*\)/))) {
+    const kebab = m[1].split('\\').pop().replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase();
+    return bladeView(files, `livewire.${kebab}`);
+  }
+  return undefined;
 }
 // RouteServiceProvider: ->prefix('api/v1')->group(base_path|module_path(..., '/routes/api.php'))
 const providerPrefixCache = new Map();
@@ -288,10 +364,11 @@ function flatten(o, pre = '', acc = {}) {
 function detectI18n(base, files) {
   const byLang = {};
   for (const f of files) {
-    const m = f.match(/(?:^|\/)(?:locales|lang|i18n|messages)\/([a-z]{2}(?:[-_][A-Za-z]{2})?)\/([^/]+)\.json$/) || f.match(/(?:^|\/)(?:locales|lang|messages)\/([a-z]{2}(?:[-_][A-Za-z]{2})?)\.json$/);
+    const php = f.match(/(?:^|\/)lang\/([a-z]{2}(?:[-_][A-Za-z]{2})?)\/([^/]+)\.php$/);
+    const m = php || f.match(/(?:^|\/)(?:locales|lang|i18n|messages)\/([a-z]{2}(?:[-_][A-Za-z]{2})?)\/([^/]+)\.json$/) || f.match(/(?:^|\/)(?:locales|lang|messages)\/([a-z]{2}(?:[-_][A-Za-z]{2})?)\.json$/);
     if (!m) continue;
     const lang = m[1]; const ns = m[2] || '_';
-    const j = readJson(base, f); if (!j) continue;
+    const j = php ? parseLangPhp(read(base, f) || '') : readJson(base, f); if (!j) continue;
     (byLang[lang] ??= {})[ns] = { file: f, keys: flatten(j) };
   }
   const langs = Object.keys(byLang);
@@ -573,11 +650,33 @@ function effortBucket(f) {
 
 // ---------- 15. Hızlı sinyaller (ajansız, 30 sn) ----------
 // Deterministik ve kanıtlı; "kesin sorun" değil "bakılması gereken yer". Önem: 3 yüksek, 2 orta, 1 düşük.
+// Panel yüzeyi sinyalleri: bilinmezlik bulgu değildir (önem 1 "doğrula"); API-only'de hiç sinyal yok.
+function panelSignals(ps, add) {
+  if (!ps || ps.coverage.skipped.some((s) => s.part === 'all')) return;
+  const noAction = ps.empty_states.filter((e) => e.empty_branch !== 'var+eylem' && ps.pages.some((p) => p.file === e.page && (p.why === 'panel-yüzeyi' || p.why === 'auth-rota')));
+  if (noAction.length) add('panel-empty-no-action', 2, `Panelde ${noAction.length} liste ekranı boşken sonraki adımı göstermiyor (${noAction.slice(0, 5).map((e) => `${e.page.split('/').pop()}: ${e.empty_branch === 'yok' ? 'boş durum yok' : 'eylem yok'}`).join(', ')}); yeni kullanıcı ilk değere buradan geçer.`, noAction.slice(0, 5).map((e) => e.evidence).join(', '));
+  const hard = ps.limit_moments.filter((m) => m.ui === 'genel-hata' && m.confidence === 'plan');
+  const unknown = ps.limit_moments.filter((m) => m.ui === 'bulunamadı' && m.confidence === 'plan');
+  if (hard.length) add('limit-no-upgrade-path', 3, `${hard.length} plan limiti kullanıcıya yükseltme yolu göstermeden reddediyor (${hard.slice(0, 4).map((m) => m.check.symbol).join(', ')}); limit anı gelir anıdır.`, hard.slice(0, 4).map((m) => m.evidence).join(', '));
+  else if (unknown.length) add('limit-no-upgrade-path', 1, `${unknown.length} plan limitinin ön yüzde nasıl göründüğü bulunamadı (${unknown.slice(0, 4).map((m) => m.check.symbol).join(', ')}); doğrula.`, unknown.slice(0, 4).map((m) => m.evidence).join(', '));
+  const fs_ = ps.first_screen;
+  if (fs_?.shows.paywall && fs_.free_path !== 'evet') {
+    if (fs_.free_path === 'bilinmiyor') add('paywall-before-value', 1, `Kayıttan sonra ilk ekran ödeme (${fs_.after_signup}); ödemesiz yol olup olmadığı repodan anlaşılmıyor (plan verisi yok): doğrula.`, `${fs_.file || fs_.after_signup} (${fs_.via})`);
+    else add('paywall-before-value', 3, `Kayıttan sonra ilk ekran ödeme (${fs_.after_signup}) ve ödemesiz ilk değer yolu yok: kullanıcı ürünü görmeden kart istenir.`, `${fs_.file || fs_.after_signup} (${fs_.via}); ödemesiz yol: ${fs_.free_path_evidence || '-'}`);
+  }
+  const strong = (ps.terms?.missing_in_panel || []).filter((t) => (ps.terms.storefront_top.find((x) => x.term === t)?.count || 0) >= 3);
+  if (strong.length) add('term-drift', 1, `Vitrinin öne çıkardığı terimler panelde geçmiyor: ${strong.slice(0, 5).join(', ')} (eşanlam varsa .growth-context/glossary.yaml).`, `vitrin ilk terimler: ${ps.terms.storefront_top.slice(0, 5).map((x) => `${x.term}×${x.count}`).join(', ')}`);
+  const t = ps.trust_entries;
+  if (t && t.checked_files > 0 && !t.help && !t.support && !t.status && !t.security_2fa) add('panel-no-help', 1, 'Panel düzeninde/menüsünde yardım, destek, durum ya da 2FA girişi bulunamadı.', `${t.checked_files} düzen/menü dosyası tarandı`);
+  const gaps = ps.coverage.skipped.filter((s) => s.part !== 'all');
+  if (gaps.length) add('panel-coverage-gap', 1, `Panel taramasında kontrol edilmeyen bölümler var (bu bölümler 0 değil, kontrol edilmedi: ajan elle doğrulasın): ${gaps.map((g) => `${g.part}: ${g.reason}`).join('; ')}.`, `yığın: ${ps.coverage.stack.join(', ')}`);
+}
 function quickSignals(w) {
   const sig = [];
   const add = (id, severity, text, evidence) => sig.push({ id, severity, text, evidence });
   const tr = w.state_traces || {};
   const mgates = tr.measurement_gates || [];
+  panelSignals(w.panel_surfaces, add);
   const measurementGated = mgates.length && (tr.funnel_or_metrics || []).length;
   if (measurementGated) add('measurement-gated', 3, `Toplu huni ölçümü kodda var ama kapalı (${mgates.map((g) => `${g.key}: ${g.waits_for}`).join(', ')}); açılmadan aktivasyon/gelir ölçülemez${w.analytics_events.count ? '' : '; olay gönderimi de yok'}. Eksik huni olayları: ${(w.tracking_plan?.events || []).filter((e) => e.applies && !e.exists).map((e) => e.event).join(', ') || '-'}.`, `ölçüm kapısı: ${mgates.map((g) => `${g.key} (${g.file})`).join(', ')}; huni kodu: ${tr.funnel_or_metrics.slice(0, 3).join(', ')}`);
   // Ölçüm kapısı sinyali olay yokluğunu da söylüyor: aynı şeyi ikinci sinyalle tekrarlama (brief'te 3 yer var).
@@ -643,7 +742,7 @@ function scan(base, role) {
   const t0 = Date.now();
   const files = walk(base);
   const stack = detectStack(base, files);
-  const routes = detectRoutes(base, files);
+  const routes = detectRoutes(base, files, stack);
   const schema = detectSchema(base, files);
   const surfaces = detectSurfaces(base, files);
   const i18n = detectI18n(base, files);
@@ -675,6 +774,9 @@ function scan(base, role) {
   for (const f of files.filter((x) => /(^|\/)(package\.json|composer\.json|requirements[^/]*\.txt|pyproject\.toml|go\.mod|Gemfile)$/.test(x) && !x.includes('/fixtures/'))) depsText += (read(base, f) || '') + '\n';
   for (const f of surfaces.marketing.concat(files.filter((x) => /(^|\/)(app|main|layout|_app|_document|root)\.(tsx|jsx|blade\.php)$|views\/layouts\/|PublicLayout/.test(x)))) depsText += (read(base, f) || '').slice(0, 20000) + '\n';
   const toolRecs = recommendTools({ stack, depsText, analyticsEventCount: events.length, flagCount: flags.length, files: files.filter((x) => /sitemap|status/i.test(path.basename(x))) });
+  const rdB = (f) => read(base, f);
+  const panelSurfaces = buildPanelSurfaces({ surfaces, routes, files, rd: rdB, limitColumns: (pricing.limit_enforcement || []).map((c) => c.column), gates, stack });
+  const texts = collectTexts({ i18nRaw: i18n._raw, marketingFiles: surfaces.marketing, panelFiles: panelSurfaces.pages.map((p) => p.file), rd: rdB, stack });
   delete i18n._raw;
   return {
     role, root: base, file_count: files.length, scan_ms: Date.now() - t0,
@@ -686,15 +788,28 @@ function scan(base, role) {
     analytics_events: { count: events.length, items: events.slice(0, 200) }, context,
     evidence: { test_count: evidence.test_count },
     effort, gates, roles, state_traces: stateTraces, tracking_plan: trackingPlan, registry_coverage: coverage, tool_recommendations: toolRecs,
-    _evidence_tests: evidence.tests,
+    panel_surfaces: panelSurfaces,
+    _evidence_tests: evidence.tests, _storefront_texts: texts.storefront, _panel_texts: texts.panel,
   };
 }
 
 const primary = scan(ROOT, LANDING ? 'panel' : 'workspace');
 const landing = LANDING ? scan(LANDING, 'landing') : null;
+const liveSite = args.url ? await scanLiveSite(String(args.url), CLAIM_PATTERNS, { allowPrivate: Boolean(args['allow-private']) }) : null;
+// Terimler: vitrin metni repodan, --landing'den ve --url'den; panel tarandıktan sonra.
+{
+  const ps = primary.panel_surfaces;
+  if (!ps.coverage.skipped.some((s) => s.part === 'all')) {
+    const live = (liveSite?.pages || []).flatMap((p) => [p.title, ...(p.headings || []).map((h) => String(h).replace(/^h\d:\s*/, '')), ...(p.claim_candidates || []).map((c) => c.text || c)]).filter(Boolean).map((text) => ({ text, lang: textLang(text) }));
+    ps.terms = termDrift({ storefrontTexts: [...primary._storefront_texts, ...(landing?._storefront_texts || []), ...live], panelTexts: primary._panel_texts, glossary: readGlossary(OUT) });
+    if (ps.terms.skipped) ps.coverage.skipped.push({ part: 'terms', reason: ps.terms.skipped });
+    if (glossaryBroken(OUT)) ps.coverage.skipped.push({ part: 'terms', reason: 'glossary.yaml biçimi okunamadı (beklenen: - storefront: X / panel: Y)' });
+  }
+  for (const w of [primary, landing]) if (w) { delete w._storefront_texts; delete w._panel_texts; }
+  if (landing) delete landing.panel_surfaces;
+}
 primary.quick_signals = quickSignals(primary);
 primary.skill_handoffs = matchSkills(primary.quick_signals);
-const liveSite = args.url ? await scanLiveSite(String(args.url), CLAIM_PATTERNS, { allowPrivate: Boolean(args['allow-private']) }) : null;
 const overrides = readOverrides(OUT);
 
 ensureSafeDir(OUT);
@@ -799,6 +914,21 @@ function summaryMd(w, title) {
   if (w.skill_handoffs?.length) {
     L(`### Önerilen uzman skill devirleri`);
     for (const h of w.skill_handoffs) L(`- ${h.need}: ${h.skills.join(', ')} (sinyal: ${h.because.join(', ')})`);
+    L();
+  }
+  if (w.panel_surfaces) {
+    const ps = w.panel_surfaces; const cnt = (arr, k) => Object.entries(arr.reduce((a, x) => ((a[x[k]] = (a[x[k]] || 0) + 1), a), {})).map(([a, b]) => `${a} ${b}`).join(' · ') || '-';
+    L('## Panel yüzeyleri');
+    if (ps.coverage.skipped.some((s) => s.part === 'all')) L(`- ${ps.coverage.skipped[0].reason}`);
+    else {
+      L(`- Sayfalar: ${ps.counts.pages} (${cnt(ps.pages, 'why')}; adaptör: ${cnt(ps.pages, 'adapter')})`);
+      L(`- Boş durumlar: ${cnt(ps.empty_states, 'empty_branch')}`);
+      L(`- Limit anları: ${ps.counts.limit_moments} (${cnt(ps.limit_moments.map((m) => ({ k: `${m.ui}/${m.confidence}` })), 'k')})`);
+      const f = ps.first_screen; L(`- İlk ekran: ${f.after_signup || 'izlenemedi'}${f.via ? ` (${f.via})` : ''} · ödeme duvarı: ${f.shows.paywall == null ? 'bilinmiyor' : f.shows.paywall ? 'evet' : 'hayır'} · ödemesiz yol: ${f.free_path}`);
+      L(`- Terimler: ${ps.terms?.skipped || (ps.terms?.missing_in_panel.length ? `panelde yok: ${ps.terms.missing_in_panel.slice(0, 5).join(', ')}` : 'kayma yok')}`);
+      const t = ps.trust_entries; if (!t.checked_files) L('- Güven girişleri: kontrol edilmedi (düzen/menü dosyası yok)'); else L(`- Güven girişleri: yardım ${t.help ? '✓' : '✗'} · destek ${t.support ? '✓' : '✗'} · durum ${t.status ? '✓' : '✗'} · 2FA ${t.security_2fa ? '✓' : '✗'}`);
+    }
+    L(`- Kapsam: şablon ${ps.coverage.adapters.templates.join(', ') || '-'} · rota ${ps.coverage.adapters.routes.join(', ') || '-'}${ps.coverage.skipped.length ? ` · kontrol edilmedi: ${ps.coverage.skipped.map((s) => `${s.part} (${s.reason})`).join('; ')}` : ''}`);
     L();
   }
   L(`### Vitrin sayfaları`);

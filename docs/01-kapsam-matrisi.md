@@ -22,8 +22,8 @@ Hedef sürüm, Conname testinin geri bildirimine göre değişebilir.
 | 10 | Reklam mesaj eşleşmesi, kitle başına reklam açılış sayfası | ✅ | `skills/05` C: sorgu/başlık ↔ iniş sayfası ↔ kayıt satırı tablosu, `EŞLEŞİYOR/KISMİ/KOPUK` | v0.3 |
 | 11 | Dönüşüm olayı denetimi (kod ↔ pixel ↔ reklam paneli) | ✅ | `tracking_plan` (8 olay, aday dosya, eş anlamlı eşleşme), rıza denetimi, `skills/06`, `connectors/ads.md` olay adı eşlemesi | v0.3 |
 | 12 | Ürün odaklı içerik (blog / sosyal medyaya panel kanıtı, lead magnet) | ❌ | — | v0.3 |
-| 13 | Onboarding / "aha" anı / boş durum ekranları | ✅ | `skills/02` D | v0.1 |
-| 14 | Fiyat katmanı ↔ limit kodu (feature gating), yükseltme tetikleyicisi | ✅ | tarayıcı plan tablosu sütunlarını migration/prisma'dan çıkarır, her limit sütununun kodda kaç dosyada geçtiğini sayar; 0 ise `plan-limit-unreferenced` sinyali. Yükseltme tetikleyicisi önerisi hâlâ `skills/01` D metninde | v0.2 |
+| 13 | Onboarding / "aha" anı / boş durum ekranları | ✅ | `skills/02` D; panel içeriği (boş durum, ilk ekran): `skills/07` + `panel_surfaces` | v0.1 |
+| 14 | Fiyat katmanı ↔ limit kodu (feature gating), yükseltme tetikleyicisi | ✅ | tarayıcı plan tablosu sütunlarını migration/prisma'dan çıkarır, her limit sütununun kodda kaç dosyada geçtiğini sayar; 0 ise `plan-limit-unreferenced` sinyali. Yükseltme tetikleyicisi önerisi hâlâ `skills/01` D metninde; panel içeriği (limit anı → yükseltme yolu): `skills/07` + `limit_moments` | v0.2 |
 | 15 | Drift Guard: git hook / GitHub Action / PR yorumu | ✅ | `hooks` komutu (engellemeyen pre-push), `action.yml` (base ↔ head taraması, PR yorumu, `strict`), örnek iş akışı `examples/github/` | v0.2 |
 | 16 | Güven ve uyum (2FA, KVKK, veri silme ↔ vitrin) | ✅ | `skills/01` E | v0.1 |
 | 17 | Monorepo / ayrı repo / canlı URL | ✅ | `--landing`; `--url` aynı hostta sitemap'ten ≤25 sayfa çeker, başlık/h1-h2/CTA/iddia adayı cümle çıkarır | v0.2 |
@@ -48,11 +48,11 @@ Hedef sürüm, Conname testinin geri bildirimine göre değişebilir.
 | 36 | Keşif: skill marketplace kaydı, viral skor kartı, Show HN | 🟡 | `.claude-plugin/plugin.json` + `marketplace.json` var; **skor kartı v0.3** | v0.2 / v0.3 |
 | 37 | 3. taraf skill önerici (Cloudflare güvenlik vb.) | ✅ | `trusted-skills.json` içinde `signals`; tarayıcı sinyal ↔ devir eşleştirip `skill_handoffs` üretir; kurulum yapmaz | v0.2 |
 | 38 | 50 proje simülasyon benchmark'ı (`tests/simulation-benchmark.md`) | ✅ | 50 arketip + tuzak + puanlama protokolü; 4 arketip deterministik örnek projeyle `npm test`'te | v0.2 |
-| 39 | API-only / marketplace / mobil / i18n özel modları | 🟡 | arketip tablosunda satır var; i18n eşlik kontrolü çalışıyor; **mod başına akış farkı yok** | v0.3 |
+| 39 | API-only / marketplace / mobil / i18n özel modları | 🟡 | arketip tablosunda satır var; i18n eşlik kontrolü çalışıyor; v0.4: API-only projede panel bölümü "panel yok" der, mobil ekranlar (`mobil-ekran`) panel yüzeyine girer; **kalan mod akış farkı v0.4.x** | v0.3 |
 | 40 | Vitrin hedefi arketipi (self-serve / kurumsal / white-label / hizmet vitrini) | ✅ | `business-archetypes.md` | v0.1 |
 | 41 | Pre-launch ↔ production güvenli ölçekleme (301, geriye uyumlu migration, trafik getiren sayfaya dokunmama) | ✅ | `references/production-safety.md`; tarayıcı açılış bekçilerini ve stub sürücüleri yaşam döngüsü kanıtı olarak çıkarır | v0.2.1 |
 | 42 | İsim: growth-compass | ✅ | — | v0.1 |
-| 43 | Panel büyüme yüzeyleri (boş durum, limit anı, terim, ilk ekran, güven; ekosistemden bağımsız, açık kapsam) — konuşma sonrası kullanıcı kararı | ❌ | plan: `docs/superpowers/plans/2026-12-05-v04-panel-yuzeyleri.md` | v0.4 |
+| 43 | Panel büyüme yüzeyleri (boş durum, limit anı, terim, ilk ekran, güven; ekosistemden bağımsız, açık kapsam) — konuşma sonrası kullanıcı kararı | ✅ | `panel_surfaces` (7 şablon, 7 rota/yönlendirme adaptörü, açık kapsam `coverage.skipped`), 6 sinyal, `skills/07-panel-growth-surfaces`, `templates/team/design-brief.md` | v0.4 |
 
 ## Özet
 

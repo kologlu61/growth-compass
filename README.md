@@ -53,6 +53,13 @@ Even without an agent, `scan` prints the **top 3 signals** (e.g. no conversion e
 - **Connectors** (`connectors/*.md`): read-only recipes for Search Console, product analytics, payments and ads, with a 30 s single-try rule. The agent writes aggregate numbers to `live-telemetry.json`; `telemetry check` rejects personal-data keys.
 - **`ledger`:** ties a shipped change to an observation card; results are observations, never causal claims.
 
+### Panel growth surfaces (0.4)
+
+- **`panel_surfaces`:** does the signed-in panel keep the storefront's promise? Empty screens with no next step, plan limits that reject without an upgrade path, a paywall right after signup with no free path (`yes / no / unknown`), storefront terms the panel never uses, missing help/support/status/2FA entries.
+- **Any stack:** template adapters for JSX (React, Inertia, Next, React Native), Vue/Nuxt, Svelte/SvelteKit, Blade, Django, Rails ERB and Flutter; route and redirect adapters for Laravel, Next.js, Express, Django, Rails, SvelteKit and Nuxt.
+- **No silent zeros:** whatever the scanner cannot check (unsupported template language, a framework without a route adapter, an untraceable signup redirect, unread i18n formats) is listed in `coverage.skipped` and raises `panel-coverage-gap`; the agent completes it by hand.
+- **`skills/07-panel-growth-surfaces`** verifies the candidates, rules `SÜRDÜRÜYOR / ZAYIF / KOPUK / KAPILI`, ties every finding to a tracking event and hands visual work to a design skill with `templates/team/design-brief.md`.
+
 ### When hooks are enough, and when they are not
 
 Hooks steer the coding agent: a compass reminder at session start, a registry check on storefront copy at the end of each turn. But the weakest link is often not in code (an accountant, a payment provider, a pending decision). The gate model and the compass's **external dependency** column show that; hooks only remind.
@@ -88,6 +95,7 @@ skills/03-layered-site-architect
 skills/04-cro-and-growth-lab
 skills/05-acquisition-and-drift
 skills/06-measurement-plan
+skills/07-panel-growth-surfaces panel growth surfaces: empty states, limit moments, first screen, terms, trust entries
 connectors/                     trusted-skills.json (signal → specialist skill) · mcp-telemetry.md · search-console · product-analytics · payments · ads
 templates/                      TASKS · truth-overrides · plan formats (Superpowers/OpenSpec/plain) · team outputs · claim → acceptance test
 action.yml                      GitHub Action (PR drift note)

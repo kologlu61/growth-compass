@@ -1,0 +1,4 @@
+{% extends 'base.html.twig' %}
+{% block body %}
+<ul>{% for p in projects %}<li>{{ p.name }}</li>{% else %}<li>Henüz proje yok</li>{% endfor %}</ul>
+{% endblock %}
