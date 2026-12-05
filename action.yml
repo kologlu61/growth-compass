@@ -1,0 +1,48 @@
+name: growth-compass drift check
+description: Non-blocking code ↔ storefront drift note on pull requests (growth-compass check). Set strict to fail the job.
+branding: { icon: compass, color: blue }
+inputs:
+  strict:
+    description: "true ise drift bulunduğunda iş başarısız olur"
+    default: "false"
+  comment:
+    description: "true ise PR'a yorum yazar (pull-requests: write izni gerekir)"
+    default: "true"
+  landing:
+    description: "Ayrı vitrin klasörü (isteğe bağlı)"
+    default: ""
+runs:
+  using: composite
+  steps:
+    - name: Scan base
+      shell: bash
+      run: |
+        set -euo pipefail
+        BASE="${{ github.event.pull_request.base.sha }}"
+        if [ -z "$BASE" ]; then echo "PR olayı değil; atlanıyor"; exit 0; fi
+        git fetch --no-tags --depth=1 origin "$BASE"
+        git worktree add -f "$RUNNER_TEMP/gc-base" "$BASE" >/dev/null
+        LAND=""; [ -n "${{ inputs.landing }}" ] && LAND="--landing $RUNNER_TEMP/gc-base/${{ inputs.landing }}"
+        node "${{ github.action_path }}/scripts/scan-workspace.mjs" --root "$RUNNER_TEMP/gc-base" $LAND --out "$RUNNER_TEMP/gc-out" --quiet
+    - name: Check head against base
+      id: check
+      shell: bash
+      run: |
+        set +e
+        LAND=""; [ -n "${{ inputs.landing }}" ] && LAND="--landing ${{ inputs.landing }}"
+        STRICT=""; [ "${{ inputs.strict }}" = "true" ] && STRICT="--strict"
+        node "${{ github.action_path }}/bin/cli.js" check --root "$GITHUB_WORKSPACE" $LAND --out "$RUNNER_TEMP/gc-out" $STRICT > "$RUNNER_TEMP/gc-report.txt" 2>&1
+        echo "code=$?" >> "$GITHUB_OUTPUT"
+        cat "$RUNNER_TEMP/gc-report.txt" | tee -a "$GITHUB_STEP_SUMMARY"
+    - name: Comment on PR
+      if: ${{ inputs.comment == 'true' && github.event.pull_request.number }}
+      shell: bash
+      env: { GH_TOKEN: "${{ github.token }}" }
+      run: |
+        if grep -q "değişiklik yok" "$RUNNER_TEMP/gc-report.txt"; then exit 0; fi
+        { echo "### 🧭 growth-compass drift notu"; echo; echo '```'; cat "$RUNNER_TEMP/gc-report.txt"; echo '```'; echo; echo "_Bilgi notudur; push/merge engellenmez. Vitrin iddialarını gözden geçirmek için ajanınızda \`growth-compass truth audit\` çalıştırın._"; } > "$RUNNER_TEMP/gc-comment.md"
+        gh pr comment "${{ github.event.pull_request.number }}" --body-file "$RUNNER_TEMP/gc-comment.md" --edit-last 2>/dev/null || gh pr comment "${{ github.event.pull_request.number }}" --body-file "$RUNNER_TEMP/gc-comment.md"
+    - name: Fail on strict drift
+      if: ${{ steps.check.outputs.code != '0' }}
+      shell: bash
+      run: exit 1

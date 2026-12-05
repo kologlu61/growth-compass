@@ -1,0 +1,16 @@
+{
+  "name": "growth-compass",
+  "owner": { "name": "kologlu61", "url": "https://github.com/kologlu61" },
+  "metadata": {
+    "description": "Align your product's code, storefront and growth with evidence.",
+    "version": "0.2.0",
+    "repository": "https://github.com/kologlu61/growth-compass"
+  },
+  "plugins": [
+    {
+      "name": "growth-compass",
+      "description": "Strategy compass + truth audit (claims vs code, hidden value), audience pains, layered site map (home page last), growth lab with decision rules, acquisition and non-blocking drift check. Zero-dependency Node.js scanner included.",
+      "source": "./"
+    }
+  ]
+}
