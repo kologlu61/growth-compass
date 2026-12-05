@@ -13,6 +13,7 @@ Araçtan bağımsızdır: düz Markdown + JSON. İnsan da başka bir ajan da oku
 | `04-growth-lab.md` | 04 | Rakip/simülasyon/A-B karar kuralları ve sonuçları |
 | `05-acquisition-drift.md` | 05 | Mesaj eşleşmesi, ölçüm olayları, drift kontrolü |
 | `06-measurement-plan.md`, `tracking-plan.json` | 06 | ≤8 huni olayı, tetik, karar, rıza, kabul testi |
+| `07-panel-surfaces.md` | 07 | kapsam (tarayıcı + elle), yüzey tablosu (`SÜRDÜRÜYOR/ZAYIF/KOPUK/KAPILI`), ilk ekran yolu, terim sözlüğü, canlıda doğrula, tasarım devri; ≤10 bulgu |
 | `live-telemetry.json` | ajan (MCP) | Salt okunur toplu canlı veri; kaynak + pencere; kişisel veri yok (`growth-compass telemetry check`) |
 | `decisions.md` | orkestratör | Karar kaydı |
 | `truth-overrides.yaml` | kullanıcı/orkestratör | Bilinçli istisnalar |

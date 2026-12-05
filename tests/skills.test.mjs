@@ -38,10 +38,10 @@ test('05-C mesaj eşleşmesi canlı telemetriye bağlı', () => {
 
 test('sürüm her yerde aynı', () => {
   const v = JSON.parse(fs.readFileSync('package.json', 'utf8')).version;
-  assert.equal(v, '0.3.1');
+  assert.equal(v, '0.4.0');
   assert.equal(JSON.parse(fs.readFileSync('.claude-plugin/plugin.json', 'utf8')).version, v);
   assert.equal(JSON.parse(fs.readFileSync('.claude-plugin/marketplace.json', 'utf8')).metadata.version, v);
-  assert.match(fs.readFileSync('scripts/scan-workspace.mjs', 'utf8'), /const VERSION = '0\.3\.1'/);
+  assert.match(fs.readFileSync('scripts/scan-workspace.mjs', 'utf8'), /const VERSION = '0\.4\.0'/);
 });
 
 test('README yeni komutları anlatır', () => {
@@ -63,4 +63,25 @@ test('v0.3.1 skill netleştirmeleri', () => {
   assert.match(s02, /kodda var, kapalı/);
   assert.match(oc, /karar_veren/);
   assert.match(oc, /belirsiz/);
+});
+
+test('07 skill adı, hüküm sözlüğü, kapsam ve devir', () => {
+  const t = fs.readFileSync('skills/07-panel-growth-surfaces/SKILL.md', 'utf8');
+  assert.equal(front('skills/07-panel-growth-surfaces/SKILL.md').name, 'growth-compass-panel-surfaces');
+  for (const w of ['SÜRDÜRÜYOR', 'ZAYIF', 'KOPUK', 'KAPILI', 'coverage', '07-panel-surfaces.md', 'design-brief.md']) assert.ok(t.includes(w), w);
+  assert.match(t, /canlıda doğrula/i);
+  assert.ok(fs.existsSync('templates/team/design-brief.md'));
+});
+test('orkestratör 07 yi çağırır', () => {
+  assert.match(fs.readFileSync('skills/00-compass-orchestrator/SKILL.md', 'utf8'), /07-panel-growth-surfaces/);
+  assert.match(fs.readFileSync('skills/00-compass-orchestrator/references/output-contract.md', 'utf8'), /07-panel-surfaces\.md/);
+});
+test('panel sinyalleri devre bağlı', () => {
+  const j = JSON.parse(fs.readFileSync('connectors/trusted-skills.json', 'utf8'));
+  const all = j.handoffs.flatMap((h) => h.signals || []);
+  for (const s of ['panel-empty-no-action', 'limit-no-upgrade-path', 'paywall-before-value', 'term-drift', 'panel-no-help']) assert.ok(all.includes(s), s);
+  assert.equal(j.handoffs.length, 14);
+});
+test('README skill listesi 07 yi içerir', () => {
+  for (const f of ['README.md', 'README.tr.md']) assert.match(fs.readFileSync(f, 'utf8'), /07-panel-growth-surfaces/, f);
 });

@@ -38,7 +38,8 @@
       "source": "https://github.com/coreyhaines31/marketingskills",
       "signals": [
         "effort-away-from-storefront",
-        "no-storefront"
+        "no-storefront",
+        "paywall-before-value"
       ]
     },
     {
@@ -49,7 +50,9 @@
         "marketing-skills:paywalls"
       ],
       "source": "https://github.com/coreyhaines31/marketingskills",
-      "signals": []
+      "signals": [
+        "limit-no-upgrade-path"
+      ]
     },
     {
       "need": "competitors",
@@ -99,7 +102,11 @@
         "frontend-design:frontend-design"
       ],
       "source": "ortam",
-      "signals": []
+      "signals": [
+        "panel-empty-no-action",
+        "panel-no-help",
+        "term-drift"
+      ]
     },
     {
       "need": "seo",

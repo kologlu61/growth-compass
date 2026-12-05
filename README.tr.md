@@ -53,6 +53,13 @@ npx growth-compass ledger add --task T-3 --hypothesis "..." --metric signed_up -
 - **Bağlayıcılar** (`connectors/*.md`): Search Console, ürün analitiği, ödeme ve reklam için salt okunur tarifler; tek deneme, 30 sn kuralı. Ajan toplu sayıları `live-telemetry.json`'a yazar; `telemetry check` kişisel veri anahtarını reddeder.
 - **`ledger`:** yayına alınan değişikliği gözlem kartına bağlar; sonuç gözlemdir, nedensellik iddiası değil.
 
+### Panel büyüme yüzeyleri (0.4)
+
+- **`panel_surfaces`:** giriş yapılmış panel vitrinin sözünü sürdürüyor mu? Sonraki adımı göstermeyen boş ekranlar, yükseltme yolu göstermeden reddeden plan limitleri, kayıttan hemen sonra ödemesiz yolu olmayan ödeme duvarı (`evet / hayır / bilinmiyor`), vitrinin kullandığı ama panelin hiç kullanmadığı terimler, eksik yardım/destek/durum/2FA girişleri.
+- **Her yığın:** JSX (React, Inertia, Next, React Native), Vue/Nuxt, Svelte/SvelteKit, Blade, Django, Rails ERB ve Flutter şablon adaptörleri; Laravel, Next.js, Express, Django, Rails, SvelteKit ve Nuxt rota/yönlendirme adaptörleri.
+- **Sessiz sıfır yok:** tarayıcının bakamadığı her şey (desteklenmeyen şablon dili, rota adaptörü olmayan framework, izlenemeyen kayıt yönlendirmesi, okunmayan i18n biçimi) `coverage.skipped`'e yazılır ve `panel-coverage-gap` sinyalini doğurur; ajan elle tamamlar.
+- **`skills/07-panel-growth-surfaces`** adayları doğrular, `SÜRDÜRÜYOR / ZAYIF / KOPUK / KAPILI` hükmü verir, her bulguyu bir ölçüm olayına bağlar ve görsel işi `templates/team/design-brief.md` ile tasarım skill'ine devreder.
+
 ### Kancalar ne zaman yeter, ne zaman yetmez
 
 Kancalar kod yazan ajanın elini yönlendirir: oturum başında en zayıf halkayı hatırlatır, tur sonunda yazılan vitrin cümlesini iddia kaydına karşı denetler. Ama en zayıf halka çoğu zaman kodda değildir (muhasebeci, ödeme sağlayıcısı, bekleyen bir karar). Onu tarayıcının kapı modeli ve Pusula'nın **Dış bağımlılık** sütunu gösterir; kanca yalnız hatırlatır.
@@ -88,6 +95,7 @@ skills/03-layered-site-architect sayfa ağı (ana sayfa en son)
 skills/04-cro-and-growth-lab    karar kurallı büyüme laboratuvarı
 skills/05-acquisition-and-drift
 skills/06-measurement-plan edinme kanalları ve drift
+skills/07-panel-growth-surfaces panel büyüme yüzeyleri: boş durumlar, limit anları, ilk ekran, terimler, güven girişleri
 connectors/                     trusted-skills.json (sinyal → uzman skill) · mcp-telemetry.md
 templates/                      TASKS · truth-overrides · plan biçimleri (Superpowers/OpenSpec/düz) · team çıktıları · iddia → kabul testi
 action.yml                      GitHub Action (PR drift notu)

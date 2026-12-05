@@ -12,6 +12,7 @@ const EVENTS = [
   { event: 'invite_sent', funnel: 'referral', layer: 'panel' },
   { event: 'subscription_canceled', funnel: 'retention', layer: 'panel', revenue: true },
 ];
+export const TEMPLATE_EVENTS = EVENTS;
 
 // Var olan olay adları bu eş anlamlılarla eşleşir ([._:-] yok sayılır, küçük harf).
 const SYNONYMS = {
