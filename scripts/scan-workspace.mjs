@@ -17,6 +17,7 @@ import { detectGates } from './lib/gates.mjs';
 import { parseRegistry, registryCoverage, parseLedger } from './lib/registry.mjs';
 import { effortMap, readCellRules } from './lib/effort.mjs';
 import { CLAIM_PATTERNS } from './lib/claims.mjs';
+import { buildTrackingPlan } from './lib/tracking.mjs';
 import { fileURLToPath } from 'node:url';
 const PKG_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -569,7 +570,8 @@ function quickSignals(w) {
   if (w.analytics_events.count === 0) {
     const tr = w.state_traces || {};
     const hasTrace = (tr.activation?.length || 0) + (tr.revenue?.length || 0) > 0;
-    add('no-conversion-events', 3, hasTrace ? 'Kodda ürün içi dönüşüm olayı yok; aktivasyon/gelir DURUMU tutuluyor ama toplu huni metriği yok.' : 'Kodda ürün içi dönüşüm olayı yok: kayıt → ilk değer → ödeme hunisi ölçülemiyor.', `analitik: ${w.stack.analytics.join(', ') || 'yok'}${hasTrace ? `; durum izi: ${[...(tr.activation || []), ...(tr.revenue || [])].slice(0, 3).join(', ')}` : ''}`);
+    const missing = (w.tracking_plan?.events || []).filter((e) => e.applies && !e.exists).map((e) => e.event);
+    add('no-conversion-events', 3, hasTrace ? 'Kodda ürün içi dönüşüm olayı yok; aktivasyon/gelir DURUMU tutuluyor ama toplu huni metriği yok.' : 'Kodda ürün içi dönüşüm olayı yok: kayıt → ilk değer → ödeme hunisi ölçülemiyor.', `analitik: ${w.stack.analytics.join(', ') || 'yok'}${hasTrace ? `; durum izi: ${[...(tr.activation || []), ...(tr.revenue || [])].slice(0, 3).join(', ')}` : ''}${missing.length ? `; eksik huni olayları: ${missing.join(', ')}` : ''}`);
   }
   if (w.surfaces.panel.count > 0 && w.surfaces.marketing.count === 0 && !w.topology.separate_landing) add('no-storefront', 3, 'Panel var, vitrin bulunamadı (ayrı repo ise --landing, canlı site ise --url verin).', `panel sayfası: ${w.surfaces.panel.count}`);
   const unenforced = (w.pricing.limit_enforcement || []).filter((c) => c.code_refs === 0);
@@ -639,6 +641,7 @@ function scan(base, role) {
   const gates = detectGates(files, (f) => read(base, f), lineOf);
   const roles = detectRoles(base, files);
   const stateTraces = detectStateTraces(files);
+  const trackingPlan = buildTrackingPlan({ files, routes, events, stack, planTables: pricing.plan_tables, stateTraces, marketingFiles: surfaces.marketing, rd: (f) => read(base, f) });
   const coverage = context._registry_rows.length ? registryCoverage({
     registries: context._registry_rows,
     storefrontTexts: [
@@ -663,7 +666,7 @@ function scan(base, role) {
     i18n, marketing_copy: copy, flags: { count: flags.length, items: flags }, pricing,
     analytics_events: { count: events.length, items: events.slice(0, 200) }, context,
     evidence: { test_count: evidence.test_count },
-    effort, gates, roles, state_traces: stateTraces, registry_coverage: coverage, tool_recommendations: toolRecs,
+    effort, gates, roles, state_traces: stateTraces, tracking_plan: trackingPlan, registry_coverage: coverage, tool_recommendations: toolRecs,
     _evidence_tests: evidence.tests,
   };
 }
@@ -733,6 +736,13 @@ function summaryMd(w, title) {
     for (const x of w.gates.items.filter((i) => i.kind === 'launch-guard' || i.kind === 'stub-driver')) L(`- **${x.kind}** ${x.key}${x.value ? ` = ${x.value}` : ''} → bekliyor: ${x.waits_for} · ${x.file}`);
     const lit = w.gates.items.filter((i) => i.kind === 'literal-flag' || i.kind === 'status');
     if (lit.length) L(`- Bayrak/durum: ${lit.slice(0, 25).map((x) => `${x.key}=${x.value}`).join(', ')}${lit.length > 25 ? ` … (+${lit.length - 25})` : ''}`);
+    L();
+  }
+  if (w.tracking_plan) {
+    const tp = w.tracking_plan;
+    L(`### Ölçüm planı adayı (en fazla 8 huni olayı; ajan doğrular)`);
+    for (const e of tp.events) L(`- ${e.exists ? '✅' : e.applies ? '⬜' : '—'} \`${e.event}\` (${e.cell})${e.existing.length ? ` var: ${e.existing.join(', ')}` : ''}${e.candidates.length ? ` · aday: ${e.candidates.join(', ')} [${e.confidence}]` : ''}${!e.applies || !e.candidates.length ? ` · ${e.why}` : ''}`);
+    L(`- Rıza: piksel ${tp.consent.pixels.map((p) => `${p.vendor}@${p.file}`).join(', ') || 'yok'} · rıza bileşeni ${tp.consent.consent_components.length ? tp.consent.consent_components.join(', ') : 'yok'}${tp.consent.risk ? ' · ⚠ piksel rızasız yükleniyor olabilir' : ''}`);
     L();
   }
   if (w.registry_coverage) {
