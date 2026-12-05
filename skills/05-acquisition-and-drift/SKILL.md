@@ -21,7 +21,14 @@ Girdi: `state.json`, `01`, `02`, `strategy-map.md`, `code-map.json` (analytics_e
 
 ## C. Reklam mesaj eşleşmesi
 
-Kampanya varsa (MCP ya da kullanıcı beyanı): reklam başlığı ↔ açılış sayfası hero'su ↔ kayıt sonrası ilk ekran. Kitle/acı başına ayrı açılış sayfası önerisi (02'deki acılardan).
+Kaynaklar: `live-telemetry.json`'ı yazan koşudaki Search Console sorguları (`connectors/search-console.md`) ve reklam başlıkları/hedef URL'leri (`connectors/ads.md`); bağlayıcı yoksa kullanıcının verdiği liste; o da yoksa bölüm ⚪ ("ölçüm boşluğu").
+
+Eşleme zinciri: **sorgu/başlık ↔ iniş sayfası h1/hero (dosya:anahtar) ↔ iddia kaydı satırı ↔ kayıt sonrası ilk ekran.**
+
+| kaynak | sorgu/başlık | iniş sayfası | kayıt satırı | hüküm | öneri |
+|---|---|---|---|---|---|
+
+Hüküm sözlüğü: `EŞLEŞİYOR` (aynı vaat, kayıtta izinli) · `KISMİ` (vaat var ama hero başka şeyi öne çıkarıyor) · `KOPUK` (sayfa sorgunun/başlığın vaadini hiç karşılamıyor ya da kayıtta yasak/koşullu) · `KİTLE UYUMSUZ` (doğru metin, hizmet edilemeyen kitle). En çok trafik alan 10 eşle sınırla. Kitle/acı başına ayrı iniş sayfası önerisi 02'deki acılardan gelir. Reklam metni ya da kampanya değişikliği **yalnız öneridir**: bağlayıcılar salt okunur.
 
 ## D. Drift kontrolü (engellemeyen)
 

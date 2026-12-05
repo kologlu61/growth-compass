@@ -34,6 +34,8 @@ npx growth-compass install-hooks --yes              # Claude Code kancaları: Se
 npx growth-compass hooks                            # engellemeyen pre-push drift notu
 npx growth-compass rule                             # CLAUDE.md / AGENTS.md için "yaşayan pusula" kuralı
 npx growth-compass overrides                        # truth-overrides.yaml doğrula
+npx growth-compass telemetry check                  # live-telemetry.json doğrula (kaynak, pencere, kişisel veri yok)
+npx growth-compass ledger add --task T-3 --hypothesis "..." --metric signed_up --window 14d   # sonra: ledger observe | list
 ```
 
 `scan` ajan çalıştırmadan da konsola **en önemli 3 sinyali** basar (ör. dönüşüm olayı yok, plan limiti kodda zorlanmıyor, emek vitrinden uzakta). Bunlar hüküm değil, bakılacak yerdir; her biri kanıt taşır.
@@ -43,6 +45,13 @@ npx growth-compass overrides                        # truth-overrides.yaml doğr
 - **Kapılar:** kodda olup açık olmayan her şey — `fake` sürücüler, env'siz bayraklar, `soon/roadmap` durumları, "doğrulanmış yetenek" listeleri, üretimde açılışı durduran bekçiler. Her kapının **beklediği kanıt türü** (hukuk, mali, ödeme sağlayıcısı, altyapı, sahip kararı) tahmin edilir. Darboğaz kodda değil insandaysa Pusula bunu ayrı sütunda gösterir.
 - **Kayıt modu:** projede iddia kaydı varsa iddiaları yeniden çıkarmaz; kayıtta izinli olup **vitrinde hiç geçmeyenleri** (ürünü küçük satmak), kanıt defterinde doğrulanıp kayıtta olmayanları ve yasak cümleye benzeyen vitrin metinlerini bulur.
 - **Emek haritası:** son 14 günün commit'leri katman × huni hücrelerine; hijyen commit'leri ayrı, günlük hız ve "ajanla üretim" imzası. Eşleme `.growth-context/cell-rules.yaml` ile düzeltilir.
+
+### Önce ölçüm (0.3)
+
+- **Ölçüm planı adayları:** en fazla 8 huni olayı (`signed_up`, `first_value_reached`, `subscription_started`, `payment_failed`…) ve her birinin tetikleneceği dosya; başka adla var olan olaylar eşleştirilir. Ödeme sağlayıcısı yoksa gelir olayları "uygulanmaz" sayılır. Vitrinde rıza bileşeni olmadan yüklenen piksel işaretlenir.
+- **`skills/06-measurement-plan`** bunu plana çevirir: tetik, özellikler (kişisel veri yok), olayın beslediği karar, stack'e tarafsız kod parçası ve kabul testi.
+- **Bağlayıcılar** (`connectors/*.md`): Search Console, ürün analitiği, ödeme ve reklam için salt okunur tarifler; tek deneme, 30 sn kuralı. Ajan toplu sayıları `live-telemetry.json`'a yazar; `telemetry check` kişisel veri anahtarını reddeder.
+- **`ledger`:** yayına alınan değişikliği gözlem kartına bağlar; sonuç gözlemdir, nedensellik iddiası değil.
 
 ### Kancalar ne zaman yeter, ne zaman yetmez
 
@@ -77,7 +86,8 @@ skills/01-truth-and-limit-audit gerçeklik ve limit denetimi
 skills/02-persona-and-onboarding kitle, baş ağrıları, ilk 5 dakika
 skills/03-layered-site-architect sayfa ağı (ana sayfa en son)
 skills/04-cro-and-growth-lab    karar kurallı büyüme laboratuvarı
-skills/05-acquisition-and-drift edinme kanalları ve drift
+skills/05-acquisition-and-drift
+skills/06-measurement-plan edinme kanalları ve drift
 connectors/                     trusted-skills.json (sinyal → uzman skill) · mcp-telemetry.md
 templates/                      TASKS · truth-overrides · plan biçimleri (Superpowers/OpenSpec/düz) · team çıktıları · iddia → kabul testi
 action.yml                      GitHub Action (PR drift notu)

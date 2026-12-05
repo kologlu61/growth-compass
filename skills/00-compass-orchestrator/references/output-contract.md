@@ -61,6 +61,7 @@ Araçtan bağımsızdır: düz Markdown + JSON. İnsan da başka bir ajan da oku
 | `KAPALI` | Kod var, bayrak/kapıyla kapalı |
 | `GİZLİ DEĞER` | Kodda var ve açık, vitrinde yok (ürünü küçük satmak) |
 | `STATİK` | Elle yazılmış, dinamik olmalı |
+| `EŞLEŞİYOR` / `KISMİ` / `KOPUK` | Mesaj eşleşmesi (05-C): sorgu/reklam başlığı ↔ iniş sayfası ↔ kayıt satırı |
 | `KİTLE UYUMSUZ` | Metin doğru ama hizmet edilemeyen kitleyi çağırıyor (ör. bir rakibin kullanıcılarını çağırıp onların en yaygın ihtiyacını desteklememek) |
 | `KAYNAK ÇELİŞKİSİ` | Girdi belgesi kendi içinde çelişiyor (ör. kayıt kendi yasakladığı cümleyi örnek veriyor) |
 | `ESKİMİŞ` | Girdi belgesi, sonradan tarihlenmiş bir kararla geçersizleşmiş |

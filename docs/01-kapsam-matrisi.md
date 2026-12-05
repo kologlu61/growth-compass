@@ -19,8 +19,8 @@ Hedef sürüm, ozel-proje testinin geri bildirimine göre değişebilir.
 | 7 | 3 evre otomatik tespiti (fikir / panel / panel + vitrin) | ✅ | tarayıcı evreyi buluyor; fikir aşaması akışı `skills/00…/references/idea-stage.md` (sorular, varsayım haritası, en küçük doğrulama, MVP) | v0.2.1 |
 | 8 | Piyasadaki repoların artısını al, açığını kapat | 🟡 | yalnız analiz dokümanında; `docs/rakip-repolar.md` yok | v0.2 |
 | 9 | Programatik SEO, dinamik JSON-LD, iddia ↔ SEO uyumu | 🟡 | `skills/05` B metin; tarayıcı pSEO aday varlıklarını çıkarmıyor | v0.3 |
-| 10 | Reklam mesaj eşleşmesi, kitle başına reklam açılış sayfası | 🟡 | `skills/05` C metin | v0.3 |
-| 11 | Dönüşüm olayı denetimi (kod ↔ pixel ↔ reklam paneli) | 🟡 | tarayıcı olayları buluyor; reklam paneliyle eşleştirme MCP'ye bağlı | v0.3 |
+| 10 | Reklam mesaj eşleşmesi, kitle başına reklam açılış sayfası | ✅ | `skills/05` C: sorgu/başlık ↔ iniş sayfası ↔ kayıt satırı tablosu, `EŞLEŞİYOR/KISMİ/KOPUK` | v0.3 |
+| 11 | Dönüşüm olayı denetimi (kod ↔ pixel ↔ reklam paneli) | ✅ | `tracking_plan` (8 olay, aday dosya, eş anlamlı eşleşme), rıza denetimi, `skills/06`, `connectors/ads.md` olay adı eşlemesi | v0.3 |
 | 12 | Ürün odaklı içerik (blog / sosyal medyaya panel kanıtı, lead magnet) | ❌ | — | v0.3 |
 | 13 | Onboarding / "aha" anı / boş durum ekranları | ✅ | `skills/02` D | v0.1 |
 | 14 | Fiyat katmanı ↔ limit kodu (feature gating), yükseltme tetikleyicisi | ✅ | tarayıcı plan tablosu sütunlarını migration/prisma'dan çıkarır, her limit sütununun kodda kaç dosyada geçtiğini sayar; 0 ise `plan-limit-unreferenced` sinyali. Yükseltme tetikleyicisi önerisi hâlâ `skills/01` D metninde | v0.2 |
@@ -32,11 +32,11 @@ Hedef sürüm, ozel-proje testinin geri bildirimine göre değişebilir.
 | 20 | `truth-overrides.yaml` (bilinçli istisnalar) | ✅ | şema + şablon, bağımlılıksız ayrıştırıcı, `overrides` doğrulama komutu; tarayıcı ve `check` okur, süresi geçen kararları uyarır | v0.2 |
 | 21 | Superpowers / OpenSpec uyumu: algıla, onların plan biçiminde çıktı ver, worktree | ✅ | `state.plan_format` + `templates/plans/`; proje dosyasına yazmadan önce onay, dal/worktree önerisi | v0.2.1 |
 | 22 | Evrensel disiplin: her iddia bir kabul kriteri, git izolasyonu, SSOT, CI | ✅ | Geliştirme döngüsü adım 3 + `templates/acceptance/`; `check --changed` kayıt dışı/yasak cümleyi yazma anında yakalar | v0.2.1 |
-| 23 | MCP canlı telemetri katmanı (graceful degradation) | 🟡 | `connectors/mcp-telemetry.md` yalnız seviyeler; **MCP başına protokol ve `live-telemetry.json` şeması yok** | v0.3 |
-| 24 | Tak-çıkar bağlayıcılar (GSC, DataForSEO, Ads, Meta, PostHog, Stripe…) | ❌ | `connectors/<servis>.md` dosyaları yok | v0.3 |
+| 23 | MCP canlı telemetri katmanı (graceful degradation) | ✅ | servis tarifleri + `live-telemetry.json` şeması + `telemetry check` (kişisel veri reddi) | v0.3 |
+| 24 | Tak-çıkar bağlayıcılar (GSC, DataForSEO, Ads, Meta, PostHog, Stripe…) | ✅ | `connectors/{search-console,product-analytics,payments,ads}.md` (aile başına tarif); DataForSEO v0.3.x | v0.3 |
 | 25 | MCP seviyeleri 0 / 1 / 2 | ✅ | `connectors/mcp-telemetry.md` | v0.1 |
 | 26 | 3 ana döngü (Planlama → Geliştirme → Sürdürme) ve karar kapıları | ✅ | orkestratörde üç döngü tablosu ve bölümleri; Sürdürme: `check`, `brief`, kancalar, Action | v0.2.1 |
-| 27 | `impact-ledger.json`: her özelliğin canlıdaki gerçek etkisi | 🟡 | `skills/05` E metin; **şema, kart üretme ve gözlem komutu yok** | v0.3 |
+| 27 | `impact-ledger.json`: her özelliğin canlıdaki gerçek etkisi | ✅ | `growth-compass ledger add/observe/list`; gözlem sözlüğü, güven, aynı dönem commit sayısı | v0.3 |
 | 28 | Solo / Team modları | ✅ | `mode` + `templates/team/` (backend spec, pazarlama brief'i, PM issue paketi); issue açma onaylı | v0.2.1 |
 | 29 | 30 saniyelik hızlı kazanım (en kritik 3 bulgu) | ✅ | tarayıcı ajansız `quick_signals` üretir, konsola en önemli 3'ünü basar, özette tamamı kanıtıyla | v0.2 |
 | 30 | Engellemeyen CI varsayılanı, `strict: true` | ✅ | `check --strict` | v0.1 |
@@ -55,7 +55,8 @@ Hedef sürüm, ozel-proje testinin geri bildirimine göre değişebilir.
 
 ## Özet
 
-- **Toplam 42 madde (v0.2.1 sonrası):** ✅ 30 · 🟡 9 · ❌ 3
+- **Toplam 42 madde (v0.3.0 sonrası):** ✅ 35 · 🟡 5 · ❌ 2
+- v0.2.1 sonrası: ✅ 30 · 🟡 9 · ❌ 3
 - v0.1, konuşmanın **analiz çekirdeğini** kapsıyor (madde 1–5, 13, 16, 32, 40).
 - Konuşmanın ikinci yarısı neredeyse tamamen 🟡 ya da ❌: **uygulamaya dökme** (patch, TASKS, plan biçimi), **sürdürme** (hook, Action, overrides, ledger), **canlı veri** (MCP bağlayıcıları) ve **ekosistem** (marketplace, skor kartı, benchmark).
 
