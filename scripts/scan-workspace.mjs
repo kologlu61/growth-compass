@@ -589,6 +589,7 @@ function quickSignals(w) {
     if (e.closed_born_commits >= 3) add('closed-capability-queue', 2, `Son 14 günde ${e.closed_born_commits} commit konusu "kapalı doğan" yetenek anlatıyor; kabul bekleyen yetenek kuyruğu büyüyor olabilir.`, 'effort.closed_born_commits');
     if (e.velocity.agent_swarm_signature) add('agent-swarm-velocity', 1, `Günde en çok ${e.velocity.max_per_day} commit: ajanla üretim imzası. Mühendislik kapasitesi kısıt değil; kısıt büyük olasılıkla insan/dış bağımlılık.`, 'effort.velocity');
   }
+  if (w.tracking_plan?.consent?.risk) add('consent-risk', 2, `Vitrinde izleme pikseli (${w.tracking_plan.consent.pixels.map((p) => p.vendor).join(', ')}) var ama rıza (çerez/KVKK) bileşeni bulunamadı; pikseller rızasız yükleniyor olabilir.`, w.tracking_plan.consent.pixels.map((p) => p.file).join(', '));
   const g = w.gates;
   if (g?.count) {
     const guards = g.items.filter((x) => x.kind === 'launch-guard');

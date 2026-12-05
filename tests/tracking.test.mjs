@@ -45,3 +45,12 @@ test('no-conversion-events kanıtı eksik olayları sayar', () => {
   const sig = w.quick_signals.find((q) => q.id === 'no-conversion-events');
   assert.match(sig.evidence, /signed_up/);
 });
+
+test('nextjs-saas: consent-risk sinyali ve analytics-setup devri', () => {
+  const w = scan('nextjs-saas');
+  const sig = w.quick_signals.find((q) => q.id === 'consent-risk');
+  assert.ok(sig);
+  assert.equal(sig.severity, 2);
+  const h = w.skill_handoffs.find((x) => x.need === 'analytics-setup');
+  assert.ok(h.because.includes('consent-risk'));
+});

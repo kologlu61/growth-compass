@@ -12,10 +12,12 @@ Araçtan bağımsızdır: düz Markdown + JSON. İnsan da başka bir ajan da oku
 | `03-site-map.md` | 03 | Sayfa ağı, menü, ana sayfa bölüm sözleşmesi |
 | `04-growth-lab.md` | 04 | Rakip/simülasyon/A-B karar kuralları ve sonuçları |
 | `05-acquisition-drift.md` | 05 | Mesaj eşleşmesi, ölçüm olayları, drift kontrolü |
+| `06-measurement-plan.md`, `tracking-plan.json` | 06 | ≤8 huni olayı, tetik, karar, rıza, kabul testi |
+| `live-telemetry.json` | ajan (MCP) | Salt okunur toplu canlı veri; kaynak + pencere; kişisel veri yok (`growth-compass telemetry check`) |
 | `decisions.md` | orkestratör | Karar kaydı |
 | `truth-overrides.yaml` | kullanıcı/orkestratör | Bilinçli istisnalar |
 | `TASKS.md` | orkestratör | Onaylanan işler: atomik, kabul kriterli, devir hedefli |
-| `impact-ledger.json` | 05 (faz 2) | Yayına alınan değişikliklerin gözlem günlüğü |
+| `impact-ledger.json` | CLI (`growth-compass ledger`) | Yayına alınan değişikliklerin gözlem kartları; sonuç gözlemdir, nedensellik değil |
 
 ## state.json şeması (0.2)
 

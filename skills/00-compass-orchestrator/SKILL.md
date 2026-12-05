@@ -36,6 +36,7 @@ Adım 1  Bağlam ve teşhis      → state.json             (evre, yaşam döng�
 Adım 2  Gerçeklik denetimi    → 01-truth-audit.md      (kayıt varsa KAYIT MODU)                                 [KAPI 2]
 Adım 3  Kitle ve acılar       → 02-audience-pains.md   (rol matrisi, kitle×özellik×fayda, 4-5 baş ağrısı, ilk 5 dk)
 Adım 4  Strateji Pusulası     → strategy-map.md        (açılış kapısı + dış bağımlılık dahil; en zayıf 3 halka)  [KAPI 3]
+Adım 4b Ölçüm planı           → 06-measurement-plan.md (skills/06-...) (Ölçüm sütunu ⚪/🔴 ise quick modda da; ≤8 olay)
 Adım 5  Sayfa ağı (istenirse) → 03-site-map.md         (önce alt sayfalar+menü, ana sayfa EN SON)
 Adım 6  Büyüme laboratuvarı   → 04-growth-lab.md       (rakip tablosu / simülasyon / A/B gerekli mi — karar kuralıyla)
 Adım 7  Edinme ve drift       → 05-acquisition-drift.md (mesaj eşleşmesi, ölçüm olayları, drift)

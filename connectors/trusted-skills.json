@@ -149,7 +149,8 @@
       ],
       "source": "ortam",
       "signals": [
-        "no-conversion-events"
+        "no-conversion-events",
+        "consent-risk"
       ]
     },
     {

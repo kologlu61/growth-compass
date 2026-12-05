@@ -1,0 +1,28 @@
+{
+  "version": "0.3",
+  "generated_at": "2026-01-01T00:00:00Z",
+  "tool_recommendation": { "options": ["<stack'e uyan ilk seçenek>", "<ikinci seçenek>"], "why": "Kodda ürün içi dönüşüm olayı yok; stack'e göre tarafsız sıra (tool_recommendations)." },
+  "events": [
+    {
+      "event": "signed_up",
+      "funnel": "activation",
+      "cell": "activation × panel",
+      "trigger": "app/Http/Controllers/RegisterController.php:42",
+      "properties": ["plan", "utm_source", "account_type"],
+      "decision_it_feeds": "Vitrin vaadinden kayda dönüşüm hangi kaynakta kopuyor?",
+      "acceptance_test": "Kayıt başarılı olunca signed_up tam bir kez gönderilir; başarısız kayıtta gönderilmez.",
+      "status": "plan"
+    },
+    {
+      "event": "invite_sent",
+      "funnel": "referral",
+      "cell": "referral × panel",
+      "trigger": "",
+      "properties": [],
+      "decision_it_feeds": "",
+      "acceptance_test": "",
+      "status": "uygulanmaz"
+    }
+  ],
+  "consent": { "risk": false, "note": "Pikseller rıza verilene dek yüklenmez; hukuki yeterlilik teyit edilmedi." }
+}
