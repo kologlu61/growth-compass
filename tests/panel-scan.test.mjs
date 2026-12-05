@@ -98,3 +98,33 @@ test('laravel auth üç değerli: guest false, kanıtsız null, can/password.con
   assert.equal(at('/manage').auth, true);
   assert.equal(at('/secure').auth, true);
 });
+
+test('limit olmayan plan sütunu sinyal vermez', () => {
+  const d = copy('panel-mini');
+  const mig = path.join(d, 'database/migrations/2026_01_01_000000_create_plans_table.php');
+  fs.writeFileSync(mig, fs.readFileSync(mig, 'utf8').replace("$table->string('name');", "$table->string('name');\n    $table->unsignedInteger('account_id');\n    $table->unsignedInteger('discount_percent');\n    $table->string('country');"));
+  const w = scanDir(d);
+  const s = sig(w, 'plan-limit-unreferenced');
+  for (const c of ['account_id', 'discount_percent', 'country']) assert.ok(!(s?.evidence || '').includes(c), `${c}: ${JSON.stringify(s)}`);
+  assert.ok(!w.panel_surfaces.limit_moments.some((m) => m.check.symbol === 'user_id'));
+});
+test('kayıt dosyasında ikinci yönlendirme', () => {
+  const d = copy('panel-mini');
+  const f = path.join(d, 'app/Http/Controllers/Auth/RegisteredUserController.php');
+  const t = fs.readFileSync(f, 'utf8');
+  fs.writeFileSync(f, t.replace('    public function store', "    public function upgrade()\n    {\n        return redirect()->route('billing.checkout');\n    }\n\n    public function store").replace("redirect()->route('billing.checkout');\n    }\n}", "redirect('/dashboard');\n    }\n}"));
+  const fsr = scanDir(d).panel_surfaces.first_screen;
+  assert.match(String(fsr.after_signup), /dashboard/); assert.equal(fsr.shows.paywall, false);
+});
+test('api çatısı altında desteklenmeyen şablon', () => {
+  const d = copy('api-only');
+  fs.mkdirSync(path.join(d, 'views'), { recursive: true }); fs.writeFileSync(path.join(d, 'views/index.ejs'), '<h1>Merhaba</h1>');
+  const sk = scanDir(d).panel_surfaces.coverage.skipped;
+  assert.ok(!sk.some((s) => s.part === 'all'), JSON.stringify(sk));
+  assert.ok(sk.some((s) => s.part === 'empty_states' && /ejs/.test(s.reason)), JSON.stringify(sk));
+});
+test('tipli statik dizi', () => {
+  const d = copy('nextjs-saas');
+  fs.writeFileSync(path.join(d, 'app/dashboard/page.tsx'), "type Row = { n: string };\nconst shownPlans: Row[] = [{ n: 'a' }, { n: 'b' }];\nexport default function Dashboard() { return <ul>{shownPlans.map((p) => <li key={p.n}>{p.n}</li>)}</ul>; }\n");
+  assert.deepEqual(scanDir(d).panel_surfaces.empty_states, []);
+});

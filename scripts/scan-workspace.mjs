@@ -20,7 +20,7 @@ import { CLAIM_PATTERNS } from './lib/claims.mjs';
 import { buildTrackingPlan } from './lib/tracking.mjs';
 import { fileURLToPath } from 'node:url';
 import { parseLangPhp, termDrift, readGlossary, glossaryBroken, textLang, normLang } from './lib/terms.mjs';
-import { buildPanelSurfaces, collectTexts } from './lib/panel.mjs';
+import { buildPanelSurfaces, collectTexts, planLimitColumn } from './lib/panel.mjs';
 import { djangoRoutes, railsRoutes, sveltekitRoutes, nuxtRoutes } from './lib/routes-extra.mjs';
 const PKG_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -492,7 +492,8 @@ function detectPricing(base, files, schema) {
       if (block) for (const m of block[1].matchAll(/^\s*(\w+)\s+(\w+)/gm)) planColumns.push({ table: t.name, column: m[1], type: m[2], file: f });
     }
   }
-  const limitCols = planColumns.filter((c) => /limit|max|quota|count|seats?|allow|disk|storage|bandwidth|sites?|users?|members?|preview|cron|backup/i.test(c.column) && !/^(id|name|slug|created_at|updated_at)$/.test(c.column));
+  // Limit sütunu süzgeci panel.mjs ile ortak (account_id, discount_percent, country limit değildir).
+  const limitCols = planColumns.filter((c) => planLimitColumn(c.column));
   const codeFiles = files.filter((x) => /\.(php|ts|tsx|js|py)$/.test(x) && !/migrations|\/tests?\/|\.test\.|\.spec\.|locales|seeders?|factories/.test(x));
   const enforcement = limitCols.map((c) => {
     const re = new RegExp(`\\b${c.column}\\b`);
