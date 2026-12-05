@@ -1,0 +1,49 @@
+# Ürün türleri: türe göre akış farkı
+
+Tarama `workspace.product_modes` (`modes[]`: `mode`, `confidence`, `evidence[]`; `unchecked[]`) ve `workspace.mode_checks` (`{ <tür>: [{ check, status, evidence, reason? }] }`) üretir. Durum: `var | yok | kontrol edilmedi`. Türler birbirini dışlamaz (ör. API + i18n); her tür kendi satırını ekler. Özetteki `## Ürün türleri` bölümü aynı veridir.
+
+**Genel kurallar**
+- `kontrol edilmedi` "yok" değildir: doküman, mağaza bağlantısı, çatının ürettiği `hreflang` repo dışında yaşayabilir. Sahibine sor ya da `--url` ile canlıyı oku; varsayma.
+- Önem 2 yalnız `confidence: yüksek` iken; `orta` güvende sinyal önem 1'dir ve "doğrula" ile biter.
+- `product_modes.unchecked[]` doluysa (ör. şema okunamadı) tür tespiti kısmidir: ajan türü **sahibine sorar** (KAPI 1), kodu okuyup tahmin etmez.
+- Sonuç `state.json` → `business_model.product_modes` alanına yazılır.
+
+## api
+
+- **İlk değer:** ilk başarılı API çağrısı (anahtar → quickstart → çağrı → 200).
+- **KAPI 1:** "Müşteri ilk çağrıyı kaç adımda yapıyor, anahtarı nereden alıyor?"
+- **Kontroller / sinyaller:** `quickstart` → `api-no-quickstart`; `key_path` → `api-key-path-missing` (ikisi de devir: `cro`); `usage_metering` sinyal üretmez, ölçüm planına girdi olur.
+- **02:** ilk 5 dakika = kayıt → anahtar → ilk çağrı; panel adımı yoksa yazılmaz.
+- **06:** `api_key_created`, `first_api_call` (`first_value_reached`'in yerine geçer).
+- **07:** panel yok (API-only) ise panel tablosu yerine **API ilk değer yolu** bölümü: anahtar → quickstart → ilk çağrı, her adım kanıtlı.
+- **Doğrulama:** quickstart'taki örnek komutu test anahtarıyla kullanıcının adını verdiği ortamda çalıştır; canlı veriye dokunma.
+
+## mobil
+
+- **İlk değer:** indirme → ilk açılış → ilk değer anı.
+- **KAPI 1:** "Ziyaretçi vitrinden uygulamaya nasıl geçiyor ve bu geçiş ölçülüyor mu?"
+- **Kontroller / sinyaller:** `deep_links` → `mobile-no-deep-link`; `store_links` → `mobile-no-store-link` (vitrin varsa); ikisi devir: `aso`. `attribution` sinyal üretmez.
+- **02:** ilk 5 dakika üç adımda yazılır: indirme (mağaza sayfası) → ilk açılış (izin istemleri, giriş) → ilk değer.
+- **06:** `app_installed`, `deep_link_opened`.
+- **07:** mobil ekranlar panel yüzeyine girer; mağaza bağlantısı `kontrol edilmedi` ise vitrin canlıda elle bakılır.
+- **Doğrulama:** `store_links: kontrol edilmedi` → canlı vitrinde rozet/bağlantı; deep link için cihazda ya da `apple-app-site-association` / `assetlinks.json` yanıtı.
+
+## pazaryeri
+
+- **İlk değer:** **her taraf için ayrı**: alıcı ilk sonucu görür; satıcı ilk ilanı yayınlar.
+- **KAPI 1:** "Hangi taraf önce gelmeli (tavuk-yumurta) ve ikinci tarafın başvuru yolu nerede?"
+- **Kontroller / sinyaller:** `two_sided_onboarding` → `marketplace-one-sided-onboarding` (devir: `cro`); `first_listing` sinyal üretmez, ölçüm olayına girdi olur.
+- **02:** rol matrisi taraf başına; ilk 5 dakika her taraf için ayrı yazılır.
+- **06:** `seller_signed_up`, `first_listing_created` (`first_value_reached`'in yerine geçer), `first_transaction` (plan tablosu yoksa `subscription_started`'ın yerine).
+- **07:** yüzey tablosu **taraf başına** ayrılır; bir tarafın boş durumu ötekinin bulgusu sayılmaz.
+- **Doğrulama:** iki ayrı test hesabıyla (alıcı, satıcı) kayıt → ilk eylem; yalnız kullanıcının verdiği test ortamında.
+
+## i18n
+
+- **İlk değer:** ana dilden ayrı dildeki ziyaretçi aynı vaadi ve aynı kayıt yolunu görür.
+- **KAPI 1:** "Hangi diller gerçekten desteklenen, hangileri yalnız çeviri iskeleti?"
+- **Kontroller / sinyaller:** `hreflang` → `i18n-no-hreflang` (devir: `i18n`; çatı otomatik üretiyorsa `kontrol edilmedi`, canlıda doğrula); `storefront_parity` vitrin dil eşliğini verir.
+- **02:** ilk 5 dakika her dil için aynı yoldan geçer; dile özel kopukluk bulgudur.
+- **06:** tür olayı yok; `signed_up` özelliklerine dil kodu (kişisel veri değil) eklenir.
+- **07:** panel metinlerinde dil eşliği; `terms` bulguları dil başına okunur.
+- **Doğrulama:** canlıda `hreflang` ve dil değiştirici; okunamayan biçimde (`parity okunamadı`) dosyaları elle say.

@@ -33,7 +33,8 @@ Araçtan bağımsızdır: düz Markdown + JSON. İnsan da başka bir ajan da oku
   "business_model": {
     "archetype_primary": "", "archetype_secondary": [""],
     "revenue_engine": "", "evidence": [""], "confidence": "low|medium|high",
-    "expected_modules": [{ "module": "", "archetype": "", "status": "var|kısmi|yok", "evidence": "" }]
+    "expected_modules": [{ "module": "", "archetype": "", "status": "var|kısmi|yok", "evidence": "" }],
+    "product_modes": [{ "mode": "api|mobile|marketplace|i18n", "confidence": "orta|yüksek", "checks": [{ "check": "", "status": "var|yok|kontrol edilmedi" }], "owner_confirmed": false }]
   },
   "storefront_goal": { "value": "", "evidence": [""] },
   "audiences": [{ "id": "", "role": "primary|secondary|excluded", "evidence": [""] }],

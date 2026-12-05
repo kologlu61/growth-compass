@@ -25,7 +25,7 @@ import { djangoRoutes, railsRoutes, sveltekitRoutes, nuxtRoutes } from './lib/ro
 import { extractRoles, detectModes, modeChecks, finalizeModeChecks } from './lib/modes.mjs';
 const PKG_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
-const VERSION = '0.4.0';
+const VERSION = '0.4.1';
 
 // ---------- argümanlar ----------
 const args = parseArgs(process.argv.slice(2));

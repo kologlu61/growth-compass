@@ -34,6 +34,12 @@ Vitrindeki ana vaat ile kayıt sonrası ilk ekranları yan yana koy: kayıt → 
 - Boş durum ekranı kitleye göre farklı mı (ajans vs bireysel)?
 - İlk değer anı (aha) tanımlı ve **ölçülüyor** mu? Olay yoksa tarama `state_traces`'e bak. Üç durum: (1) `measurement_gates` + huni kodu var → "toplu metrik **kodda var, kapalı**" (kapının beklediği: hukuk/bayrak; kapatma türü insan/karar); (2) durum tutuluyor (onboarding adımı, gelir sorgusu) → "toplu metrik yok"; (3) hiçbiri → "ölçüm yok".
 
+**Türe göre ilk 5 dakika** (`state.json` → `business_model.product_modes`; ayrıntı `../00-compass-orchestrator/references/product-modes.md`):
+- **api:** kayıt → anahtar → ilk çağrı; ilk çağrıya kadar adım sayısı yazılır.
+- **mobil:** indirme → ilk açılış → ilk değer; vitrinden mağazaya geçiş de bir adımdır.
+- **pazaryeri:** her taraf (alıcı, satıcı) için ayrı yol ve ayrı ilk değer anı.
+- **i18n:** her dil aynı yoldan geçer; dile özel kopukluk bulgudur.
+
 ## Çıktı biçimi
 
 ```

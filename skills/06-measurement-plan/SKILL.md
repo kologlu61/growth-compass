@@ -23,6 +23,8 @@ Girdi: `code-map.summary.md` → "Ölçüm planı adayı", hedefli `code-map.jso
 
 `first_value_reached` ürüne özeldir: tek cümleyle tanımla ("ilk sitesi yayına girdiğinde", "ilk API çağrısı 200 döndüğünde") ve kanıtını göster (servis/rota). Tanım koddan çıkmıyorsa `decisions.md`'ye soru olarak yaz; uydurma.
 
+**Tür olayları.** `product_modes` doluysa plana türün olayları girer (`../00-compass-orchestrator/references/product-modes.md`): api → `api_key_created`, `first_api_call`; mobil → `app_installed`, `deep_link_opened`; pazaryeri → `seller_signed_up`, `first_listing_created`, `first_transaction`. Tür ilk değer olayı `first_value_reached`'in yerine geçer; tür tespit edilmediyse tür olayı önerme. 8 sınırı aynıdır (kırpılan olay `applies: false`).
+
 ## B. Rıza (çerez / KVKK)
 
 `tracking_plan.consent`: vitrin düzeninde izleme pikseli var ve rıza bileşeni yoksa → bulgu (`consent-risk`). Pikseller rıza verilene dek yüklenmemeli; sunucu tarafı ölçüm rızadan bağımsız değildir. Hukuki yeterliliği **sen onaylama**: "hukuk teyidi gerekir" diye işaretle.

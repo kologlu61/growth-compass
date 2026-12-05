@@ -17,6 +17,8 @@ Vitrin bir söz verir; kullanıcı panele girdiği anda söz ya sürer ya kopar.
 Tarayıcı bakamadığı her bölümü `coverage.skipped[]`'e yazar (desteklenmeyen şablon dili, rota adaptörü olmayan framework, izlenemeyen kayıt yönlendirmesi, okunmayan i18n biçimi, düzen dosyası yok). **Bu bölümler "0 sorun" değildir, kontrol edilmemiştir.**
 
 - `part: 'all'` (`panel yok (API-only)`): panel bölümü yazılmaz; raporda tek satır "panel yok" ve API'nin ilk değer anına (ilk başarılı çağrı) ölçüm önerisi.
+- **API ilk değer yolu:** `product_modes`'ta `api` varsa ve panel yoksa, panel yerine bu bölümü yaz: anahtar → quickstart → ilk çağrı; her adım için kanıt (`mode_checks.api`: `key_path`, `quickstart`) ya da `kontrol edilmedi`. Ayrıntı: `../00-compass-orchestrator/references/product-modes.md`.
+- **Pazaryeri:** yüzey tablosu taraf başına (alıcı / satıcı) ayrılır; mobilde mobil ekranlar tabloya girer.
 - Diğer her atlanan bölüm için dosyaları **kendin oku** ve raporda "tarayıcı kapsamı dışı, elle doğrulandı" diye işaretle. Okuyamadıysan "doğrulanmadı" yaz; tahmin etme.
 
 ## Adım 1 — Adayları doğrula

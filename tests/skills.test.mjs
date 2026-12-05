@@ -38,10 +38,10 @@ test('05-C mesaj eşleşmesi canlı telemetriye bağlı', () => {
 
 test('sürüm her yerde aynı', () => {
   const v = JSON.parse(fs.readFileSync('package.json', 'utf8')).version;
-  assert.equal(v, '0.4.0');
+  assert.equal(v, '0.4.1');
   assert.equal(JSON.parse(fs.readFileSync('.claude-plugin/plugin.json', 'utf8')).version, v);
   assert.equal(JSON.parse(fs.readFileSync('.claude-plugin/marketplace.json', 'utf8')).metadata.version, v);
-  assert.match(fs.readFileSync('scripts/scan-workspace.mjs', 'utf8'), /const VERSION = '0\.4\.0'/);
+  assert.match(fs.readFileSync('scripts/scan-workspace.mjs', 'utf8'), /const VERSION = '0\.4\.1'/);
 });
 
 test('README yeni komutları anlatır', () => {
@@ -84,4 +84,32 @@ test('panel sinyalleri devre bağlı', () => {
 });
 test('README skill listesi 07 yi içerir', () => {
   for (const f of ['README.md', 'README.tr.md']) assert.match(fs.readFileSync(f, 'utf8'), /07-panel-growth-surfaces/, f);
+});
+
+// v0.4.1 ürün türleri akışı
+const rd = (f) => fs.readFileSync(f, 'utf8');
+test('tür tablosu', () => {
+  const t = rd('skills/00-compass-orchestrator/references/product-modes.md');
+  for (const m of ['api', 'mobil', 'pazaryeri', 'i18n']) assert.match(t, new RegExp(m, 'i'), m);
+  for (const w of ['ilk değer', 'KAPI 1', '02', '06', '07']) assert.ok(t.includes(w), w);
+  assert.equal((t.match(/^## /gm) || []).length >= 4, true);
+});
+test('orkestratör türleri okur', () => {
+  const s = rd('skills/00-compass-orchestrator/SKILL.md');
+  assert.match(s, /product_modes/);
+  assert.match(rd('skills/00-compass-orchestrator/references/output-contract.md'), /product_modes/);
+  assert.match(s, /sahibine sor/);
+  assert.match(s, /product-modes\.md/);
+});
+test('archetypes bağlantısı', () => {
+  assert.match(rd('skills/00-compass-orchestrator/references/business-archetypes.md'), /product-modes\.md/);
+});
+test('02/06/07 tür adımı', () => {
+  for (const d of ['02-persona-and-onboarding', '06-measurement-plan', '07-panel-growth-surfaces']) assert.match(rd(`skills/${d}/SKILL.md`), /product-modes\.md/, d);
+  const s7 = rd('skills/07-panel-growth-surfaces/SKILL.md');
+  assert.match(s7, /API ilk değer yolu/);
+  assert.match(s7, /taraf başına/);
+});
+test('README 0.4.1 bölümü', () => {
+  for (const f of ['README.md', 'README.tr.md']) { const t = rd(f); assert.match(t, /product_modes/, f); assert.match(t, /0\.4\.1/, f); assert.match(t, /aso/, f); }
 });

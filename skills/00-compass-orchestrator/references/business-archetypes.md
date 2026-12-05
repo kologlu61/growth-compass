@@ -24,6 +24,8 @@ Her satır bir **beklenti**, kural değil. Kodda yoksa bulgu olur ("beklenen mod
 - Devtool: *İlk başarılı API çağrısına kaç adım var?*
 - Mobil: *Web'den indirmeye geçiş nasıl ölçülüyor?*
 
+Tür (API, mobil, pazaryeri, i18n) kod kanıtıyla ayrıca tespit edilir ve akışı değiştirir: bkz. [`product-modes.md`](product-modes.md).
+
 ## Melez ürünler
 
 Gerçek ürünlerin çoğu birden çok arketipi birleştirir (ör. self-serve kayıt + ajans + barındırma). Teşhis:
