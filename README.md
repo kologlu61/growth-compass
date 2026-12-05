@@ -119,3 +119,43 @@ Design rationale (Turkish): [`docs/00-konusma-analizi.md`](docs/00-konusma-anali
 ## License
 
 MIT
+
+---
+
+## Why growth-compass?
+
+**Most growth tools look at your site. growth-compass looks at your code.** Then it puts the two side by side and shows the gap, with evidence.
+
+### Highlights
+
+- **Truth from code, with `file:line` evidence.** No "I think". Every finding points at a file, a line, a table. You see what your site promises that the code doesn't do, and what the code does that your site never mentions.
+- **No silent zeros.** The scanner never passes over what it can't see as "fine". Anything it can't read is written down as `not checked`; things that can live outside the repo (docs, store links) are never reported as missing.
+- **Knows what kind of product you have.** API, mobile app, marketplace, multilingual? It detects the mode from code and asks each mode's own questions: is there a quickstart, how do sellers join, is there a deep link into the app, is there hreflang.
+- **Walks into your panel.** What happens after sign-in? Empty screens with no next step, limits that refuse without an upgrade path, a paywall right after signup, a panel that speaks a different language than the site.
+- **Measurement first.** Proposes at most 8 funnel events, each with the file where it should fire. You can't grow what you don't measure.
+- **Shows where your effort goes.** Maps the last two weeks of commits onto the funnel: are you working on the weakest link, or polishing what's already strong?
+- **Works across stacks.** Laravel, Next.js, Express, Django, Rails, SvelteKit, Nuxt, React Native, Flutter. Where it has no adapter, it says so.
+- **Zero dependencies, zero-token scan.** Local, seconds, no API key. Your existing AI subscription does the thinking.
+- **Hands off to specialists.** Copy, design, SEO, pricing, ASO and analytics setup go to the expert skills already in your environment, together with the evidence.
+- **You decide.** Every irreversible suggestion passes a decision gate. Estimates come as reasoned ICE scores, not made-up percentages.
+
+### Three steps
+
+```bash
+npx growth-compass scan                             # 1. Scan: code map + top 3 signals (0 tokens)
+npx growth-compass install-skills --target claude   # 2. Install skills (or cursor | agents)
+# 3. Tell your agent:  "run growth-compass on this project"
+```
+
+Storefront in another repo? Add `--landing ../site`. Want the live site too? Add `--url https://yoursite.com`. For daily use, `install-hooks` reminds you of the compass at session start and checks every storefront sentence at the end of a turn.
+
+### What you get
+
+| You are | You get |
+|---|---|
+| **A solo founder** | Your weeks go to the right work. The compass tells you whether today's feature touches the weakest link in your growth. |
+| **A team coding with agents** | Agents ship fast; growth-compass keeps the direction. Hooks recall the weakest link every session and check every storefront sentence against evidence. |
+| **An agency / consultant** | Read a new client's code in minutes and walk into the first meeting with an evidence-backed growth map. |
+| **Product & marketing** | "What does the site say, what does the product do?" stops being a guess; strong features nobody sells and promises nobody keeps get listed. |
+
+> **Coming next: product families.** For products spread over several repos (a tool and the platform it connects to, a mobile app and its web panel), `--related` support is in progress: it finds the bridge between the two repos, second-signup walls, untracked handoffs and terminology drift.

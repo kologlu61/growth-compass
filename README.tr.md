@@ -117,3 +117,43 @@ Tasarım gerekçesi: [`docs/00-konusma-analizi.md`](docs/00-konusma-analizi.md).
 ## Lisans
 
 MIT
+
+---
+
+## Neden growth-compass?
+
+**Çoğu büyüme aracı sitene bakar. growth-compass koduna bakar.** Sonra ikisini yan yana koyar ve aradaki farkı kanıtıyla gösterir.
+
+### Öne çıkanlar
+
+- **Koddan gerçek, `dosya:satır` kanıtıyla.** "Bence" yok. Her bulgu bir dosyaya, bir satıra, bir tabloya bağlı. Vitrinin vaat ettiği ama kodun yapmadığı şey de, kodun yaptığı ama vitrinin hiç söylemediği şey de ortaya çıkar.
+- **Sessiz sıfır yok.** Tarayıcı bakamadığı yeri "sorun yok" diye geçmez. Okuyamadığı her şeyi açıkça `kontrol edilmedi` olarak yazar; doküman ya da mağaza bağlantısı gibi repo dışında yaşayabilen şeyler asla "yok" sayılmaz.
+- **Ürününü tanır.** API ürünü mü, mobil uygulama mı, pazaryeri mi, çok dilli mi? Türü koddan bulur ve her türün kendi sorusunu sorar: quickstart var mı, satıcı nasıl katılıyor, uygulamaya derin bağlantı var mı, hreflang var mı.
+- **Paneline girer.** Giriş yaptıktan sonra ne oluyor? Sonraki adımı göstermeyen boş ekranlar, yükseltme yolu olmadan reddeden limitler, kayıttan hemen sonra gelen ödeme duvarı, vitrinle panelin farklı dil konuşması.
+- **Önce ölçüm.** Huninin en fazla 8 olayını, tetikleneceği dosyayla birlikte önerir. Ölçülmeyen bir şeyi büyütmeye çalışmazsın.
+- **Emeğin nereye gittiğini gösterir.** Son iki haftanın commit'lerini huniye yerleştirir: en zayıf halkada mı çalışıyorsun, yoksa zaten güçlü olanı mı parlatıyorsun?
+- **Her yığında çalışır.** Laravel, Next.js, Express, Django, Rails, SvelteKit, Nuxt, React Native, Flutter. Desteklemediği yeri saklamaz, söyler.
+- **Sıfır bağımlılık, sıfır token tarama.** Tarama yerel, saniyeler içinde, API anahtarı olmadan. Düşünme işini zaten kullandığın yapay zekâ aboneliği yapar.
+- **Uzmanlara devreder.** Metin, tasarım, SEO, fiyatlandırma, ASO ve analitik kurulumu için ortamındaki uzman skill'lere bulgusuyla birlikte el verir; tekerleği yeniden icat etmez.
+- **Kararı sen verirsin.** Geri alınamaz her öneri bir karar kapısından geçer. Tahminler uydurma yüzdelerle değil, gerekçeli ICE skoruyla gelir.
+
+### Üç adımda kullanım
+
+```bash
+npx growth-compass scan                             # 1. Tara: kod haritası + en önemli 3 sinyal (0 token)
+npx growth-compass install-skills --target claude   # 2. Skill'leri kur (cursor | agents da olur)
+# 3. Ajanına söyle:  "bu projede growth-compass'ı çalıştır"
+```
+
+Vitrinin ayrı repodaysa `--landing ../site`, canlı siteyi de okumak istersen `--url https://siten.com` ekle. Her gün kullanmak için `install-hooks` oturum başında pusulayı hatırlatır, tur sonunda yazılan vitrin cümlesini denetler.
+
+### Ne kazanırsın?
+
+| Sen kimsin | Ne kazanırsın |
+|---|---|
+| **Tek kişilik kurucu** | Haftalarını doğru işe harcarsın. Pusula, bugün yazdığın özelliğin büyümenin en zayıf halkasına dokunup dokunmadığını söyler. |
+| **Ajanla kod yazan ekip** | Ajan hızlı üretir; growth-compass yönünü tutar. Kancalar her oturumda en zayıf halkayı hatırlatır, vitrine yazılan her cümleyi kanıta karşı denetler. |
+| **Ajans / danışman** | Yeni müşterinin kodunu dakikalar içinde okur, kanıtlı bir büyüme haritasıyla ilk toplantıya girersin. |
+| **Ürün ve pazarlama** | "Site ne diyor, ürün ne yapıyor?" sorusunun cevabı tahmin olmaktan çıkar; satılmayan güçlü özellikler ve tutulamayan vaatler listelenir. |
+
+> **Sırada: ürün ailesi.** Birden fazla repodan oluşan ürünler için (ör. bir araç ve bağlandığı platform, mobil uygulama ve web paneli) iki repo arasındaki köprüyü, ikinci kayıt duvarını, ölçülmeyen devri ve terim kaymasını bulan `--related` desteği geliştiriliyor.
