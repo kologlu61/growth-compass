@@ -96,3 +96,12 @@ Orkestratör: Adım 4c `07-panel-growth-surfaces` — Pusula'da Aktivasyon ya da
 ## Kurucuya bırakılanlar
 
 İsim adayı çıkarma sezgisi ve durak sözcük listesi; boş dal/eylem penceresi (±15 satır başlangıç); fixture içerikleri (genel, uydurma); özet bölümünün biçimi; sinyal metinleri.
+
+## Ekosistem kapsamı (kullanıcı kararı 2026-12-05)
+
+Araç genel bir repo; panel modülü tek bir framework'e göre yazılmaz. "Desteklenen ilk yığınlar" kısıtı şu kuralla genişler:
+
+- **Genel çekirdek + adaptörler.** Şablon dili adaptörleri: JSX (React, Inertia, Next, React Native/Expo), Vue/Nuxt, Svelte/SvelteKit, Blade, Django/Jinja, Rails ERB, Flutter. Rota/yönlendirme adaptörleri: Laravel, Next.js, Express, Django, Rails, SvelteKit, Nuxt.
+- **Sessiz sıfır yasak.** Tarayıcının bakamadığı her bölüm `panel_surfaces.coverage.skipped[]`'e nedeniyle yazılır (desteklenmeyen şablon dili, izlenemeyen kayıt yönlendirmesi, okunmayan i18n biçimi, API-only'de panel yok). Sinyal `panel-coverage-gap` (1). Skill 07 atlanan bölümleri elle tamamlar ve raporda işaretler.
+- **Fixture'lar:** Laravel (`panel-mini`), Django (`django-mini`), SvelteKit (`sveltekit-mini`), desteklenmeyen dil örneği (`panel-mini-twig`); var olan `nextjs-saas`, `mobile-expo`, `api-only`. Rails, Nuxt, Go ve Flutter desenleri birim testli.
+- Bu, kapsam matrisinin 39. maddesinin (mod başına akış farkı) panel kısmını kapatır.

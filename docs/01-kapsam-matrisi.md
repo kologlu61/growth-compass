@@ -52,10 +52,12 @@ Hedef sürüm, ozel-proje testinin geri bildirimine göre değişebilir.
 | 40 | Vitrin hedefi arketipi (self-serve / kurumsal / white-label / hizmet vitrini) | ✅ | `business-archetypes.md` | v0.1 |
 | 41 | Pre-launch ↔ production güvenli ölçekleme (301, geriye uyumlu migration, trafik getiren sayfaya dokunmama) | ✅ | `references/production-safety.md`; tarayıcı açılış bekçilerini ve stub sürücüleri yaşam döngüsü kanıtı olarak çıkarır | v0.2.1 |
 | 42 | İsim: growth-compass | ✅ | — | v0.1 |
+| 43 | Panel büyüme yüzeyleri (boş durum, limit anı, terim, ilk ekran, güven; ekosistemden bağımsız, açık kapsam) — konuşma sonrası kullanıcı kararı | ❌ | plan: `docs/superpowers/plans/2026-12-05-v04-panel-yuzeyleri.md` | v0.4 |
 
 ## Özet
 
-- **Toplam 42 madde (v0.3.0 sonrası):** ✅ 35 · 🟡 5 · ❌ 2
+- **Toplam 43 madde (v0.3.1 sonrası):** ✅ 35 · 🟡 5 · ❌ 3 (43 eklendi)
+- v0.3.0 sonrası: 42 madde, ✅ 35 · 🟡 5 · ❌ 2
 - v0.2.1 sonrası: ✅ 30 · 🟡 9 · ❌ 3
 - v0.1, konuşmanın **analiz çekirdeğini** kapsıyor (madde 1–5, 13, 16, 32, 40).
 - Konuşmanın ikinci yarısı neredeyse tamamen 🟡 ya da ❌: **uygulamaya dökme** (patch, TASKS, plan biçimi), **sürdürme** (hook, Action, overrides, ledger), **canlı veri** (MCP bağlayıcıları) ve **ekosistem** (marketplace, skor kartı, benchmark).
@@ -67,6 +69,19 @@ Hedef sürüm, ozel-proje testinin geri bildirimine göre değişebilir.
 | **v0.2: "Analizden işe"** | 6, 7, 14, 15, 17, 18, 20, 21, 22, 26, 28, 29, 33, 34, 37, 38, 41, 36 (plugin manifesti) | Analiz bugün çalışıyor ama kullanıcının eline iş olarak geçmiyor; ozel-proje testi bunu doğrudan ölçer |
 | **v0.3: "Canlı veri"** | 9, 10, 11, 12, 23, 24, 27, 39, 36 (skor kartı) | Ölçüm olmadan ledger ve optimizasyon boş; önce bağlayıcı protokolleri |
 | **v0.4: "Ekosistem"** | 35 ve topluluk katkı süreci | Kullanıcı tabanı oluşunca |
+
+## Açık maddelerin sırası (2026-12-05, kullanıcı onaylı)
+
+Konuşmadan kalan hiçbir madde düşmez; her biri bir dalgaya bağlı:
+
+| Sıra | Dalga | Madde | Bağ |
+|---|---|---|---|
+| 1 | v0.4.0 | 43 panel yüzeyleri + 39'un panel kısmı (ekosistem adaptörleri, açık kapsam) | Saha testinde en zayıf ikinci halka (aktivasyon) |
+| 2 | v0.4.x | 39 kalanı: API-only / marketplace / mobil / i18n için mod başına akış farkı (orkestratör ve skill adımları) | 43'ün kapsam alanı mod farkını görünür yapar; akış farkı onun üstüne kurulur |
+| 3 | v0.5 | 9 pSEO aday varlıkları + JSON-LD, 36 skor kartı (yalnız sayımlar, SVG rozet) | İkisi de tarayıcı çıktısından deterministik; skor kartı pSEO sayımlarını da gösterir |
+| 4 | v0.5.x | 12 ürün odaklı içerik (panel kanıtıyla blog/sosyal, lead magnet), 8 `docs/rakip-repolar.md` | İçerik, 43'ün yüzey kanıtlarını ve 9'un varlıklarını kullanır |
+| — | ayrı belge | 35 gelir modeli | Ürün dışı strateji |
+| — | kullanıcı | 6 npm yayını | `npm login` kullanıcıda; hazır olunca |
 
 ## v0.2.1 — ilk saha testinden (ozel-proje) gelenler
 
