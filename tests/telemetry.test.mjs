@@ -72,3 +72,19 @@ test('her servis bağlayıcısı 6 başlığı içerir', () => {
   assert.deepEqual(files.sort(), ['ads.md', 'payments.md', 'product-analytics.md', 'search-console.md']);
   for (const f of files) { const t = fs.readFileSync(path.join('connectors', f), 'utf8'); for (const h of H) assert.match(t, new RegExp(`^## ${h}`, 'm'), `${f}: ${h}`); }
 });
+
+test('camelCase/tireli kişisel veri anahtarları ve e-posta değerleri reddedilir', () => {
+  for (const k of ['emailAddress', 'userEmail', 'user-id', 'e_mail', 'phoneNumber', 'ipAddress', 'distinct_id', 'uid']) {
+    const t = tpl(); t.sources[0][k] = 'x';
+    assert.equal(validateTelemetry(t).ok, false, k);
+  }
+  const t = tpl(); t.sources[0].segment = 'ali@example.com';
+  assert.ok(validateTelemetry(t).errors.some((e) => e.includes('kişisel veri değeri')));
+  const u = tpl(); u.sources[0].segment = '+90 532 123 45 67';
+  assert.equal(validateTelemetry(u).ok, false);
+});
+test('zararsız anahtarlar kabul (unit, organic_clicks, window)', () => assert.equal(validateTelemetry(tpl()).ok, true));
+test('payments.md metrik adları olay adlarıyla aynı (tekil)', () => {
+  const t = fs.readFileSync('connectors/payments.md', 'utf8');
+  assert.match(t, /`subscription_started`/); assert.doesNotMatch(t, /subscriptions_started|payments_failed|subscriptions_canceled/);
+});
