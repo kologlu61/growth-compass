@@ -66,7 +66,7 @@ Adım 7  Edinme ve drift       → 05-acquisition-drift.md (mesaj eşleşmesi, �
 | `plan_format` | superpowers / openspec / plain | tarama `agent_tooling` (specs/plans/openspec) |
 | `product_modes` | api / mobile / marketplace / i18n (çoklu olabilir) | tarama `product_modes` + `mode_checks`; kısmiysa sahibine sor |
 
-**Ürün türleri.** Tarama `product_modes` (api / mobile / marketplace / i18n; güven + kanıt) ve `mode_checks` verir; türü `state.json` → `business_model.product_modes`'a yaz ve her tür için `references/product-modes.md`'deki adımları 02, 06 ve 07'ye taşı. `product_modes.unchecked[]` (tür tespiti kısmi, ör. şema okunamadı) ya da `kontrol edilmedi` bir kontrol varsa türü **sahibine sor**; `kontrol edilmedi` hiçbir zaman "yok" diye yazılmaz.
+**Ürün türleri.** Tarama `product_modes` (api / mobile / marketplace / i18n; güven + kanıt) ve `mode_checks` verir; türü `state.json` → `business_model.product_modes`'a yaz ve her tür için `references/product-modes.md`'deki adımları 02, 06 ve 07'ye taşı. `product_modes.unchecked[]` doluysa (tür tespiti kısmi, ör. şema okunamadı) türü **sahibine sor**. `kontrol edilmedi` bir kontrolü önce `--url` ile canlı vitrinden oku, olmazsa sahibine sor; hiçbir zaman "yok" diye yazma.
 
 Her arketip için **beklenen modülleri** kontrol listesiyle işaretle (kanıtla). **KAPI 1** sorusu: *"Gelir motoru hangisi?"* + teşhis 6–10 satır.
 
