@@ -113,3 +113,19 @@ test('02/06/07 tür adımı', () => {
 test('README 0.4.1 bölümü', () => {
   for (const f of ['README.md', 'README.tr.md']) { const t = rd(f); assert.match(t, /product_modes/, f); assert.match(t, /0\.4\.1/, f); assert.match(t, /aso/, f); }
 });
+
+test('product-modes.md sinyal adları tarayıcıda var', () => {
+  const t = rd('skills/00-compass-orchestrator/references/product-modes.md');
+  const scan = rd('scripts/scan-workspace.mjs');
+  const names = [...t.matchAll(/`((?:api|mobile|marketplace|i18n)-[a-z-]+)`/g)].map((m) => m[1]);
+  assert.ok(names.length >= 6);
+  for (const n of names) assert.ok(scan.includes(`'${n}'`), n);
+});
+test('product-modes.md yanlış ölçüm iddiası taşımaz, tür eşlemesi var', () => {
+  const t = rd('skills/00-compass-orchestrator/references/product-modes.md');
+  assert.doesNotMatch(t, /usage_metering[^\n]*ölçüm planına girdi/);
+  assert.doesNotMatch(t, /first_listing`[^\n]*ölçüm olayına girdi/);
+  assert.match(t, /mobil = `mobile`/);
+  assert.match(t, /yalnız api ve pazaryeri/);
+  assert.match(rd('skills/00-compass-orchestrator/SKILL.md'), /unchecked\[\]`[^\n]*sahibine sor/);
+});

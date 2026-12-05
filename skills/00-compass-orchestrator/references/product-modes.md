@@ -1,10 +1,11 @@
 # Ürün türleri: türe göre akış farkı
 
-Tarama `workspace.product_modes` (`modes[]`: `mode`, `confidence`, `evidence[]`; `unchecked[]`) ve `workspace.mode_checks` (`{ <tür>: [{ check, status, evidence, reason? }] }`) üretir. Durum: `var | yok | kontrol edilmedi`. Türler birbirini dışlamaz (ör. API + i18n); her tür kendi satırını ekler. Özetteki `## Ürün türleri` bölümü aynı veridir.
+Tarama `workspace.product_modes` (`modes[]`: `mode`, `confidence`, `evidence[]`; `unchecked[]`) ve `workspace.mode_checks` (`{ <tür>: [{ check, status, evidence, reason? }] }`) üretir. Durum: `var | yok | kontrol edilmedi`. Başlık ↔ tarayıcı değeri: api = `api`, mobil = `mobile`, pazaryeri = `marketplace`, çok dilli = `i18n`. Türler birbirini dışlamaz (ör. API + i18n); her tür kendi satırını ekler. Özetteki `## Ürün türleri` bölümü aynı veridir.
 
 **Genel kurallar**
 - `kontrol edilmedi` "yok" değildir: doküman, mağaza bağlantısı, çatının ürettiği `hreflang` repo dışında yaşayabilir. Sahibine sor ya da `--url` ile canlıyı oku; varsayma.
-- Önem 2 yalnız `confidence: yüksek` iken; `orta` güvende sinyal önem 1'dir ve "doğrula" ile biter.
+- Güvene göre değişen yalnız api ve pazaryeri sinyalleridir: `yüksek` güvende önem 2, `orta` güvende önem 1 ve metin "doğrula" ile biter. `mobile-no-deep-link` ve `i18n-no-hreflang` sabit 1; `mobile-no-store-link` sabit 2 (mobil güveni hep `yüksek`).
+- Bir kontrol `kontrol edilmedi` ise tür sorusu açılmaz: önce `--url` ile canlı vitrini oku, olmazsa sahibine sor.
 - `product_modes.unchecked[]` doluysa (ör. şema okunamadı) tür tespiti kısmidir: ajan türü **sahibine sorar** (KAPI 1), kodu okuyup tahmin etmez.
 - Sonuç `state.json` → `business_model.product_modes` alanına yazılır.
 
@@ -12,7 +13,7 @@ Tarama `workspace.product_modes` (`modes[]`: `mode`, `confidence`, `evidence[]`;
 
 - **İlk değer:** ilk başarılı API çağrısı (anahtar → quickstart → çağrı → 200).
 - **KAPI 1:** "Müşteri ilk çağrıyı kaç adımda yapıyor, anahtarı nereden alıyor?"
-- **Kontroller / sinyaller:** `quickstart` → `api-no-quickstart`; `key_path` → `api-key-path-missing` (ikisi de devir: `cro`); `usage_metering` sinyal üretmez, ölçüm planına girdi olur.
+- **Kontroller / sinyaller:** `quickstart` → `api-no-quickstart`; `key_path` → `api-key-path-missing` (ikisi de devir: `cro`); `usage_metering` yalnız durum üretir (özette görünür, sinyal ve ölçüm olayı yok); ajan bağlam olarak okur.
 - **02:** ilk 5 dakika = kayıt → anahtar → ilk çağrı; panel adımı yoksa yazılmaz.
 - **06:** `api_key_created`, `first_api_call` (`first_value_reached`'in yerine geçer).
 - **07:** panel yok (API-only) ise panel tablosu yerine **API ilk değer yolu** bölümü: anahtar → quickstart → ilk çağrı, her adım kanıtlı.
@@ -32,7 +33,7 @@ Tarama `workspace.product_modes` (`modes[]`: `mode`, `confidence`, `evidence[]`;
 
 - **İlk değer:** **her taraf için ayrı**: alıcı ilk sonucu görür; satıcı ilk ilanı yayınlar.
 - **KAPI 1:** "Hangi taraf önce gelmeli (tavuk-yumurta) ve ikinci tarafın başvuru yolu nerede?"
-- **Kontroller / sinyaller:** `two_sided_onboarding` → `marketplace-one-sided-onboarding` (devir: `cro`); `first_listing` sinyal üretmez, ölçüm olayına girdi olur.
+- **Kontroller / sinyaller:** `two_sided_onboarding` → `marketplace-one-sided-onboarding` (devir: `cro`); `first_listing` yalnız durum üretir (özette görünür, sinyal yok); `first_listing_created` olayı koddaki adlardan ayrıca aranır.
 - **02:** rol matrisi taraf başına; ilk 5 dakika her taraf için ayrı yazılır.
 - **06:** `seller_signed_up`, `first_listing_created` (`first_value_reached`'in yerine geçer), `first_transaction` (plan tablosu yoksa `subscription_started`'ın yerine).
 - **07:** yüzey tablosu **taraf başına** ayrılır; bir tarafın boş durumu ötekinin bulgusu sayılmaz.
