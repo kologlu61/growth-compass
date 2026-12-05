@@ -1,0 +1,68 @@
+# Kapsam matrisi: Google AI sohbeti → growth-compass
+
+Kaynak: `docs/00-konusma-analizi.md`'deki 28 tur. Durum anahtarı:
+
+- ✅ **Çalışıyor:** kod ya da skill akışında uygulanmış, test edilebilir
+- 🟡 **Metinde:** skill dosyasında talimat olarak var, ama aracı, şablonu ya da şeması yok
+- ❌ **Yok**
+
+Hedef sürüm, ozel-proje testinin geri bildirimine göre değişebilir.
+
+| # | Konuşmadaki madde | Durum | Repoda nerede / eksik olan | Hedef |
+|---|---|---|---|---|
+| 1 | İddia ↔ kod doğrulama, çıkar mı ekle mi, statik/dinamik | ✅ | `skills/01`, tarayıcı `claim_candidates` | v0.1 |
+| 2 | Özellik → fayda çevirisi, kitle bazında en ince ayrıntı | ✅ | `skills/02` B | v0.1 |
+| 3 | Önce alt sayfalar ve menü, ana sayfa en son; hero → 1. kitle → 2. kitle | ✅ | `skills/03` | v0.1 |
+| 4 | Rakip karşılaştırma / simülasyon / A/B gerekli mi | ✅ | `skills/04` karar kuralları | v0.1 |
+| 5 | Adım 0: iş modeli keşfi + "bunu eklersen katkısı" döngüsü | ✅ | orkestratör + `business-archetypes.md` (yüzde yerine ICE) | v0.1 |
+| 6 | Hibrit npx + SKILL.md | 🟡 | CLI var; **npm'de yayımlanmadı** | v0.2 |
+| 7 | 3 evre otomatik tespiti (fikir / panel / panel + vitrin) | 🟡 | tarayıcı evreyi buluyor; **fikir aşaması akışı** (kod yokken sorulacak sorular, MVP modül listesi, doğrulama vitrini) yazılmadı | v0.2 |
+| 8 | Piyasadaki repoların artısını al, açığını kapat | 🟡 | yalnız analiz dokümanında; `docs/rakip-repolar.md` yok | v0.2 |
+| 9 | Programatik SEO, dinamik JSON-LD, iddia ↔ SEO uyumu | 🟡 | `skills/05` B metin; tarayıcı pSEO aday varlıklarını çıkarmıyor | v0.3 |
+| 10 | Reklam mesaj eşleşmesi, kitle başına reklam açılış sayfası | 🟡 | `skills/05` C metin | v0.3 |
+| 11 | Dönüşüm olayı denetimi (kod ↔ pixel ↔ reklam paneli) | 🟡 | tarayıcı olayları buluyor; reklam paneliyle eşleştirme MCP'ye bağlı | v0.3 |
+| 12 | Ürün odaklı içerik (blog / sosyal medyaya panel kanıtı, lead magnet) | ❌ | — | v0.3 |
+| 13 | Onboarding / "aha" anı / boş durum ekranları | ✅ | `skills/02` D | v0.1 |
+| 14 | Fiyat katmanı ↔ limit kodu (feature gating), yükseltme tetikleyicisi | 🟡 | `skills/01` D metin; tarayıcı limit sembollerini buluyor ama planla eşlemiyor | v0.2 |
+| 15 | Drift Guard: git hook / GitHub Action / PR yorumu | 🟡 | `check` komutu var; **hook, Action ve PR yorumu yok** | v0.2 |
+| 16 | Güven ve uyum (2FA, KVKK, veri silme ↔ vitrin) | ✅ | `skills/01` E | v0.1 |
+| 17 | Monorepo / ayrı repo / canlı URL | 🟡 | `--landing` çalışıyor; `--url` yalnız kaydediliyor, **sayfaları çekmiyor** (Webflow/Framer desteği yok) | v0.2 |
+| 18 | Öneriden uygulamaya: vitrin patch'leri + panel `TASKS.md` | 🟡 | sözleşmede adı geçiyor; **şablon ve üretim adımı yok** | v0.2 |
+| 19 | Sıkı durum dosyaları (bağlam şişmesine karşı) | ✅ | `state.json` şeması, kısa özet dosyası | v0.1 |
+| 20 | `truth-overrides.yaml` (bilinçli istisnalar) | 🟡 | adı geçiyor; **şema yok, tarayıcı ve `check` okumuyor** | v0.2 |
+| 21 | Superpowers / OpenSpec uyumu: algıla, onların plan biçiminde çıktı ver, worktree | 🟡 | algılama var; **plan biçiminde çıktı ve worktree akışı yok** | v0.2 |
+| 22 | Evrensel disiplin: her iddia bir kabul kriteri, git izolasyonu, SSOT, CI | 🟡 | ilkelerde var; **iddia → kabul testi üretimi yok** | v0.2 |
+| 23 | MCP canlı telemetri katmanı (graceful degradation) | 🟡 | `connectors/mcp-telemetry.md` yalnız seviyeler; **MCP başına protokol ve `live-telemetry.json` şeması yok** | v0.3 |
+| 24 | Tak-çıkar bağlayıcılar (GSC, DataForSEO, Ads, Meta, PostHog, Stripe…) | ❌ | `connectors/<servis>.md` dosyaları yok | v0.3 |
+| 25 | MCP seviyeleri 0 / 1 / 2 | ✅ | `connectors/mcp-telemetry.md` | v0.1 |
+| 26 | 3 ana döngü (Planlama → Geliştirme → Sürdürme) ve karar kapıları | 🟡 | orkestratörde planlama ağırlıklı; **geliştirme ve sürdürme döngüleri akış olarak tanımlı değil** | v0.2 |
+| 27 | `impact-ledger.json`: her özelliğin canlıdaki gerçek etkisi | 🟡 | `skills/05` E metin; **şema, kart üretme ve gözlem komutu yok** | v0.3 |
+| 28 | Solo / Team modları | 🟡 | `mode` alanı var; **team çıktıları (rol bazlı spec, issue paketi) yok** | v0.2 |
+| 29 | 30 saniyelik hızlı kazanım (en kritik 3 bulgu) | 🟡 | `quick` modu tanımlı; **tarayıcı tek başına (ajansız) ilk 3 sinyali vermiyor** | v0.2 |
+| 30 | Engellemeyen CI varsayılanı, `strict: true` | ✅ | `check --strict` | v0.1 |
+| 31 | Token yönetimi (deterministik tarama, lazy load, checkpoint, derin düşünme) | ✅ | tarayıcı + özet + orkestratör kuralları | v0.1 |
+| 32 | **Strateji Pusulası** + darboğaz radarı + fırsat maliyeti | ✅ | orkestratör Adım 4 | v0.1 |
+| 33 | Pusula "yaşayan dosya": yeni işe başlarken ajan önce haritaya bakar | ❌ | **projeye eklenecek kural parçası (CLAUDE.md/AGENTS.md) ve görev konumlandırma komutu yok** | v0.2 |
+| 34 | Stack DNA + stack'e göre verimlilik aracı önerisi | 🟡 | stack tespiti var; **stack × eksik modül → araç önerisi tablosu yok** | v0.2 |
+| 35 | Gelir modeli (open-core, UI kit, affiliate, danışmanlık) | ❌ | ürün dışı; ayrı strateji dokümanı | v0.4 |
+| 36 | Keşif: skill marketplace kaydı, viral skor kartı, Show HN | ❌ | **Claude plugin manifesti ve paylaşılabilir skor kartı yok** | v0.2 / v0.3 |
+| 37 | 3. taraf skill önerici (Cloudflare güvenlik vb.) | 🟡 | `trusted-skills.json` var; **ihtiyaç → skill eşleştirme mantığı yok** | v0.2 |
+| 38 | 50 proje simülasyon benchmark'ı (`tests/simulation-benchmark.md`) | ❌ | — | v0.2 |
+| 39 | API-only / marketplace / mobil / i18n özel modları | 🟡 | arketip tablosunda satır var; i18n eşlik kontrolü çalışıyor; **mod başına akış farkı yok** | v0.3 |
+| 40 | Vitrin hedefi arketipi (self-serve / kurumsal / white-label / hizmet vitrini) | ✅ | `business-archetypes.md` | v0.1 |
+| 41 | Pre-launch ↔ production güvenli ölçekleme (301, geriye uyumlu migration, trafik getiren sayfaya dokunmama) | 🟡 | tespit var; **production kuralları skill'lerde yok** | v0.2 |
+| 42 | İsim: growth-compass | ✅ | — | v0.1 |
+
+## Özet
+
+- **Toplam 42 madde:** ✅ 15 · 🟡 21 · ❌ 6
+- v0.1, konuşmanın **analiz çekirdeğini** kapsıyor (madde 1–5, 13, 16, 32, 40).
+- Konuşmanın ikinci yarısı neredeyse tamamen 🟡 ya da ❌: **uygulamaya dökme** (patch, TASKS, plan biçimi), **sürdürme** (hook, Action, overrides, ledger), **canlı veri** (MCP bağlayıcıları) ve **ekosistem** (marketplace, skor kartı, benchmark).
+
+## Önerilen dalgalar
+
+| Dalga | İçerik (madde no) | Neden bu sırada |
+|---|---|---|
+| **v0.2: "Analizden işe"** | 6, 7, 14, 15, 17, 18, 20, 21, 22, 26, 28, 29, 33, 34, 37, 38, 41, 36 (plugin manifesti) | Analiz bugün çalışıyor ama kullanıcının eline iş olarak geçmiyor; ozel-proje testi bunu doğrudan ölçer |
+| **v0.3: "Canlı veri"** | 9, 10, 11, 12, 23, 24, 27, 39, 36 (skor kartı) | Ölçüm olmadan ledger ve optimizasyon boş; önce bağlayıcı protokolleri |
+| **v0.4: "Ekosistem"** | 35 ve topluluk katkı süreci | Kullanıcı tabanı oluşunca |
