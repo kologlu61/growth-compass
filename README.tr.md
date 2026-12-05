@@ -28,9 +28,16 @@ npx growth-compass scan                             # proje kökünde
 npx growth-compass install-skills --target claude   # ya da cursor | agents
 # sonra ajanında:  "bu projede growth-compass'ı çalıştır"
 npx growth-compass check                            # sonra: son taramadan beri ne değişti (engellemez; --strict ile hata verir)
+npx growth-compass hooks                            # engellemeyen pre-push drift notu
+npx growth-compass rule                             # CLAUDE.md / AGENTS.md için "yaşayan pusula" kuralı
+npx growth-compass overrides                        # truth-overrides.yaml doğrula
 ```
 
-Seçenekler: `--landing ../marketing-site` (ayrı repodaki vitrin), `--url https://siten.com` (Webflow/Framer vb.), `--out <klasör>`.
+`scan` ajan çalıştırmadan da konsola **en önemli 3 sinyali** basar (ör. dönüşüm olayı yok, plan limiti kodda zorlanmıyor, emek vitrinden uzakta). Bunlar hüküm değil, bakılacak yerdir; her biri kanıt taşır.
+
+PR'larda drift notu için: [`examples/github/growth-compass.yml`](examples/github/growth-compass.yml).
+
+Seçenekler: `--landing ../marketing-site` (ayrı repodaki vitrin), `--url https://siten.com` (canlı vitrini okur: aynı hostta, sitemap'ten en fazla 25 sayfa), `--out <klasör>`.
 
 ## İlkeler
 
@@ -49,17 +56,21 @@ Taranan repo güvenilmez kabul edilir. Tarayıcı sır değeri okumaz (`.env` ye
 ## Klasör yapısı
 
 ```
-bin/cli.js                      scan · check · install-skills
+bin/cli.js                      scan · check · install-skills · hooks · rule · overrides
 scripts/scan-workspace.mjs      sıfır bağımlılıklı deterministik tarayıcı
-scripts/lib/safe-fs.mjs         güvenli yazma
+scripts/lib/                    güvenli yazma · canlı site · overrides · stack → araç önerisi
 skills/00-compass-orchestrator  ana skill: akış, karar kapıları, Strateji Pusulası (+ references/)
 skills/01-truth-and-limit-audit gerçeklik ve limit denetimi
 skills/02-persona-and-onboarding kitle, baş ağrıları, ilk 5 dakika
 skills/03-layered-site-architect sayfa ağı (ana sayfa en son)
 skills/04-cro-and-growth-lab    karar kurallı büyüme laboratuvarı
 skills/05-acquisition-and-drift edinme kanalları ve drift
-connectors/                     trusted-skills.json · mcp-telemetry.md
-docs/                           tasarım notları
+connectors/                     trusted-skills.json (sinyal → uzman skill) · mcp-telemetry.md
+templates/                      TASKS · truth-overrides · plan biçimleri (Superpowers/OpenSpec/düz) · team çıktıları · iddia → kabul testi
+action.yml                      GitHub Action (PR drift notu)
+.claude-plugin/                 Claude Code plugin + marketplace manifesti
+tests/                          tarayıcı testleri, örnek projeler, 50 arketipli benchmark protokolü
+docs/                           tasarım notları, kapsam matrisi
 ```
 
 Tasarım gerekçesi: [`docs/00-konusma-analizi.md`](docs/00-konusma-analizi.md).

@@ -28,9 +28,16 @@ npx growth-compass scan                       # in your project root
 npx growth-compass install-skills --target claude   # or cursor | agents
 # then in your agent:  "run growth-compass on this project"
 npx growth-compass check                      # later: what changed since last scan (non-blocking; --strict to fail)
+npx growth-compass hooks                      # non-blocking pre-push drift note
+npx growth-compass rule                       # "living compass" rule for CLAUDE.md / AGENTS.md
+npx growth-compass overrides                  # validate truth-overrides.yaml
 ```
 
-Options: `--landing ../marketing-site` (separate repo), `--url https://yoursite.com` (Webflow/Framer etc.), `--out <dir>`.
+Even without an agent, `scan` prints the **top 3 signals** (e.g. no conversion events, plan limits not enforced in code, effort going away from the storefront). They are places to look, not verdicts; each carries evidence.
+
+Drift notes on pull requests: [`examples/github/growth-compass.yml`](examples/github/growth-compass.yml).
+
+Options: `--landing ../marketing-site` (separate repo), `--url https://yoursite.com` (reads the live storefront: same host, up to 25 pages from the sitemap), `--out <dir>`.
 
 ## Principles
 
@@ -49,15 +56,20 @@ The scanned repository is treated as untrusted. The scanner never reads secret v
 ## Layout
 
 ```
-bin/cli.js                      scan · check · install-skills
+bin/cli.js                      scan · check · install-skills · hooks · rule · overrides
 scripts/scan-workspace.mjs      zero-dependency deterministic scanner
+scripts/lib/                    safe writes · live site · overrides · stack → tool suggestions
 skills/00-compass-orchestrator  main skill: flow, gates, strategy compass (+ references/)
 skills/01-truth-and-limit-audit
 skills/02-persona-and-onboarding
 skills/03-layered-site-architect
 skills/04-cro-and-growth-lab
 skills/05-acquisition-and-drift
-connectors/                     trusted-skills.json · mcp-telemetry.md
+connectors/                     trusted-skills.json (signal → specialist skill) · mcp-telemetry.md
+templates/                      TASKS · truth-overrides · plan formats (Superpowers/OpenSpec/plain) · team outputs · claim → acceptance test
+action.yml                      GitHub Action (PR drift note)
+.claude-plugin/                 Claude Code plugin + marketplace manifest
+tests/                          scanner tests, fixture projects, 50-archetype benchmark protocol
 docs/                           design notes
 ```
 
