@@ -151,7 +151,7 @@ const BACKEND_SKIP = /(^|\/)(tests?|__tests__|spec|migrations|lang|locales|i18n|
 const I18N_FILE = /(^|\/)(lang|locales|i18n|messages|translations)\/.*\.(php|json|ya?ml)$/;
 
 // Plan tablosu sütunlarından yalnız limit biçimli olanlar (user_id, country, discount değil).
-const LIMIT_COL = /^(max|min)_|_(limit|quota|seats?|max)$|^(limit|quota)_|^[Mm]ax[A-Z]|[a-z](Limit|Quota|Max)$|^(seats|quota|credits)$/;
+const LIMIT_COL = /^(max|min)_|_(limit|quota|seats?|max|gb|mb|tb)$|^(limit|quota)_|^[Mm]ax[A-Z]|[a-z](Limit|Quota|Max)$|^(seats|quota|credits)$/;
 export const planLimitColumn = (c) => LIMIT_COL.test(c) && !/(_id|Id)$/.test(c);
 // Satırda sayısal karşılaştırma ya da sayım (-> ve => hariç)
 const COMPARE = /(>=|<=|[^-=]>(?![=>])|<(?![=<?%])|\bcount\(|->count\(|\.count\b|\blen\(|\.length\b|\.size\b)/;

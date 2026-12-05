@@ -179,3 +179,9 @@ test('yeni desteklenmeyen şablonlar', () => {
   const api = coverageOf({ ...base, files: ['server.js', 'emails/welcome.mustache'], stack: { frameworks: ['Express'], languages: ['javascript/typescript'] } });
   assert.ok(api.skipped.some((s) => s.part === 'all'), JSON.stringify(api.skipped));
 });
+
+test('planLimitColumn: boyut son ekleri limit, kimlik/indirim/ülke değil', async () => {
+  const { planLimitColumn } = await import('../scripts/lib/panel.mjs');
+  for (const c of ['storage_gb', 'disk_mb', 'bandwidth_tb', 'max_projects', 'seats', 'users_limit']) assert.equal(planLimitColumn(c), true, c);
+  for (const c of ['account_id', 'discount_percent', 'country', 'created_at', 'user_id', 'users', 'projects', 'item_count']) assert.equal(planLimitColumn(c), false, c);
+});
