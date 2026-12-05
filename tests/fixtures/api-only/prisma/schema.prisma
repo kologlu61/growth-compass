@@ -1,0 +1,5 @@
+model ApiKey {
+  id        String @id
+  userId    String
+  hashedKey String
+}
