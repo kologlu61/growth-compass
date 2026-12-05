@@ -19,7 +19,7 @@ import { effortMap, readCellRules } from './lib/effort.mjs';
 import { CLAIM_PATTERNS } from './lib/claims.mjs';
 import { buildTrackingPlan } from './lib/tracking.mjs';
 import { fileURLToPath } from 'node:url';
-import { parseLangPhp, termDrift, readGlossary, glossaryBroken, textLang } from './lib/terms.mjs';
+import { parseLangPhp, termDrift, readGlossary, glossaryBroken, textLang, normLang } from './lib/terms.mjs';
 import { buildPanelSurfaces, collectTexts } from './lib/panel.mjs';
 import { djangoRoutes, railsRoutes, sveltekitRoutes, nuxtRoutes } from './lib/routes-extra.mjs';
 const PKG_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -362,16 +362,25 @@ function flatten(o, pre = '', acc = {}) {
   return acc;
 }
 function detectI18n(base, files) {
-  const byLang = {};
+  const byLang = {}; const unparsed = [];
   for (const f of files) {
     const php = f.match(/(?:^|\/)lang\/([a-z]{2}(?:[-_][A-Za-z]{2})?)\/([^/]+)\.php$/);
     const m = php || f.match(/(?:^|\/)(?:locales|lang|i18n|messages)\/([a-z]{2}(?:[-_][A-Za-z]{2})?)\/([^/]+)\.json$/) || f.match(/(?:^|\/)(?:locales|lang|messages)\/([a-z]{2}(?:[-_][A-Za-z]{2})?)\.json$/);
     if (!m) continue;
-    const lang = m[1]; const ns = m[2] || '_';
-    const j = php ? parseLangPhp(read(base, f) || '') : readJson(base, f); if (!j) continue;
+    // Tam yerel koduna göre kova: tr_TR → tr-TR
+    const [l0, r0] = m[1].split(/[-_]/); const lang = r0 ? `${l0.toLowerCase()}-${r0.toUpperCase()}` : l0.toLowerCase();
+    const ns = m[2] || '_';
+    const raw = read(base, f) || '';
+    const j = php ? parseLangPhp(raw) : readJson(base, f);
+    const empty = php ? /return\s*(?:array\s*\(\s*\)|\[\s*\])\s*;/i.test(raw) : /^\s*\{\s*\}\s*$/.test(raw);
+    if (!j || (!Object.keys(j).length && !empty)) { unparsed.push(f); continue; }
     (byLang[lang] ??= {})[ns] = { file: f, keys: flatten(j) };
   }
   const langs = Object.keys(byLang);
+  // Yalın kod + bölge ikizi tek dil; en-US + en-GB iki dil.
+  const groups = {};
+  for (const l of langs) (groups[normLang(l)] ??= []).push(l);
+  const languages = Object.values(groups).flatMap((g) => { const regions = g.filter((l) => l.includes('-')); return regions.length >= 2 ? regions : [g.find((l) => !l.includes('-')) || regions[0]]; });
   const parity = [];
   if (langs.length > 1) {
     const [a, ...rest] = langs;
@@ -382,7 +391,7 @@ function detectI18n(base, files) {
       if (onlyA.length || onlyB.length) parity.push({ namespace: ns, [`only_${a}`]: onlyA.slice(0, 20), [`only_${b}`]: onlyB.slice(0, 20), counts: [onlyA.length, onlyB.length] });
     }
   }
-  return { languages: langs, namespaces: Object.fromEntries(langs.map((l) => [l, Object.fromEntries(Object.entries(byLang[l]).map(([ns, v]) => [ns, { file: v.file, key_count: Object.keys(v.keys).length }]))])), parity_issues: parity, _raw: byLang };
+  return { languages, locales: langs, unparsed, namespaces: Object.fromEntries(langs.map((l) => [l, Object.fromEntries(Object.entries(byLang[l]).map(([ns, v]) => [ns, { file: v.file, key_count: Object.keys(v.keys).length }]))])), parity_issues: parity, _raw: byLang };
 }
 
 // ---------- 6. Vitrin iddia adayları + statik sayı/fiyat ----------
@@ -804,6 +813,7 @@ const liveSite = args.url ? await scanLiveSite(String(args.url), CLAIM_PATTERNS,
     const live = (liveSite?.pages || []).flatMap((p) => [p.title, ...(p.headings || []).map((h) => String(h).replace(/^h\d:\s*/, '')), ...(p.claim_candidates || []).map((c) => c.text || c)]).filter(Boolean).map((text) => ({ text, lang: textLang(text) }));
     ps.terms = termDrift({ storefrontTexts: [...primary._storefront_texts, ...(landing?._storefront_texts || []), ...live], panelTexts: primary._panel_texts, glossary: readGlossary(OUT) });
     if (ps.terms.skipped) ps.coverage.skipped.push({ part: 'terms', reason: ps.terms.skipped });
+    if (primary.i18n.unparsed.length) ps.coverage.skipped.push({ part: 'terms', reason: `dil dosyası okunamadı: ${primary.i18n.unparsed.slice(0, 5).join(', ')}` });
     if (glossaryBroken(OUT)) ps.coverage.skipped.push({ part: 'terms', reason: 'glossary.yaml biçimi okunamadı (beklenen: - storefront: X / panel: Y)' });
   }
   for (const w of [primary, landing]) if (w) { delete w._storefront_texts; delete w._panel_texts; }

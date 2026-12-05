@@ -10,7 +10,8 @@ test('parseLangPhp iç içe tek satır', () => {
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { stem, nounCandidates, termDrift, readGlossary } from '../scripts/lib/terms.mjs';
+import { scanDir } from './helpers.mjs';
+import { stem, nounCandidates, termDrift, readGlossary, normLang, textLang } from '../scripts/lib/terms.mjs';
 const tr = (...a) => a.map((text) => ({ text, lang: 'tr' }));
 const en = (...a) => a.map((text) => ({ text, lang: 'en' }));
 
@@ -37,4 +38,33 @@ test('bozuk sözlük yok sayılır', () => {
   fs.writeFileSync(path.join(d, 'glossary.yaml'), '- storefront: yedek / panel: snapshot\n');
   assert.deepEqual(readGlossary(d), [['yedek', 'snapshot']]);
   assert.deepEqual(readGlossary(path.join(d, 'yok')), []);
+});
+
+test('normLang', () => { for (const c of ['tr_TR', 'tr-TR', 'TR']) assert.equal(normLang(c), 'tr'); });
+test('bölge kodlu vitrin ortak dil sayılır', () => {
+  const r = termDrift({ storefrontTexts: [{ text: 'Otomatik yedek her gün', lang: 'tr_TR' }, { text: 'Yedek geri yükleme', lang: 'tr_TR' }], panelTexts: [{ text: 'Snapshot listesi', lang: 'tr' }], glossary: [] });
+  assert.equal(r.skipped, undefined);
+});
+test('textLang tahmini', () => {
+  const t = [['Projeler hazır', 'tr'], ['Projeleriniz hazir', 'tr'], ['Görüntüle', 'tr'], ['Für Teams und Projekte', null], ['Unlimited backups', 'en'], ['Regular backups for sellers', 'en'], ['Popular plans', 'en']];
+  for (const [x, l] of t) assert.equal(textLang(x), l, x);
+});
+test('dili bilinmeyen metin sayılmaz', () => assert.deepEqual(nounCandidates([{ text: 'Für Teams und Projekte' }]), []));
+
+const proj = (files) => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'gc-i18n-'));
+  for (const [f, t] of Object.entries(files)) { fs.mkdirSync(path.dirname(path.join(d, f)), { recursive: true }); fs.writeFileSync(path.join(d, f), t); }
+  return d;
+};
+test('bölge ikizleri tek dil', () => {
+  const a = scanDir(proj({ 'lang/tr/a.php': "<?php return ['x' => 'Merhaba'];", 'lang/tr_TR/a.php': "<?php return ['x' => 'Merhaba'];" })).i18n;
+  assert.deepEqual(a.languages, ['tr']); assert.equal(a.locales.length, 2);
+  const b = scanDir(proj({ 'lang/en_US/a.php': "<?php return ['x' => 'Hi'];", 'lang/en_GB/a.php': "<?php return ['x' => 'Hi'];" })).i18n;
+  assert.equal(b.languages.length, 2);
+});
+test('lang ayrıştırma hatası kapsamda', () => {
+  const w = scanDir(proj({ 'lang/tr/x.php': '<?php return array_merge($a, $b);', 'messages/en.json': '{ bozuk', 'lang/tr/empty.php': '<?php return [];', 'lang/tr/ok.php': "<?php return ['a' => 'Bir'];" }));
+  assert.ok(w.i18n.unparsed.includes('lang/tr/x.php') && w.i18n.unparsed.includes('messages/en.json'));
+  assert.ok(!w.i18n.unparsed.includes('lang/tr/empty.php'));
+  assert.ok(w.panel_surfaces.coverage.skipped.some((s) => s.part === 'terms' && /okunamadı/.test(s.reason)));
 });
