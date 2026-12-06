@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { isEvidencePath } from './modes.mjs';
-import { NOT_LIMIT } from './panel.mjs';
+import { NOT_LIMIT, ROUTE_ADAPTED } from './panel.mjs';
 
 // Ürün ailesi (v0.4.2): ilişkili repo argümanı + repo başına tek geçişte olgu toplama.
 // Saf mantık; scan-workspace.mjs'e bağımlı değil.
@@ -370,4 +370,289 @@ export function collectFacts(files = [], rd = () => null, { routes = [] } = {}) 
   for (const l of unsupported.keys()) F.skipped.push({ part: 'family:bridge', reason: `bu dil için istemci deseni yok (${l})` });
   if (unreadable.length) F.skipped.push({ part: 'family:bridge', reason: `${unreadable.length} kaynak dosya okunamadı (boyut sınırı)` });
   return F;
+}
+
+// ---------- 4. Host, köprü, sözleşme (Task 2) ----------
+export const THIRD_PARTY_BASE = /stripe|github|openai|anthropic|google|aws|twilio|sendgrid|mailgun|slack|sentry|algolia|cloudinary|firebase|supabase/i;
+const IGNORED_HOST = /^(?:localhost|127\.0\.0\.1|0\.0\.0\.0|.*\.test|.*\.local|example\.(?:com|org|net)|.*\.example)$/i;
+export const isIgnoredHost = (h) => !h || IGNORED_HOST.test(String(h));
+const hostOf = (v) => {
+  const m = String(v || '').trim().match(/^(?:[a-z][a-z0-9+.-]*:\/\/)?([^/?#\s:@]+)(?::\d+)?(?:[/?#]|$)/i);
+  return m ? m[1].toLowerCase() : null;
+};
+const asList = (x) => (Array.isArray(x) ? x : x ? [x] : []);
+const routePath = (r) => normPath(r.path);
+const PREFIX_OK = /^(?:\/api|\/api\/v\d+|\/v\d+)$/;
+// Segment eşitliği; iki taraftan biri ':p' (parametre) ise herhangi bir segmentle eşleşir.
+function segEq(a, b) {
+  const x = a.split('/'); const y = b.split('/');
+  return x.length === y.length && x.every((s, i) => s === y[i] || s === ':p' || y[i] === ':p');
+}
+const joinPath = (a, b) => normPath(`${a === '/' ? '' : a}/${b}`);
+
+// Aday yol (taban yolu ile birleşik ya da değil) ana rotalarla eşleşir mi? { route, prefix } | null
+function matchRoute(callPath, basePath, routes) {
+  const bp = basePath && basePath !== '/' ? basePath : null;
+  const cands = [{ p: callPath, joined: false }];
+  if (bp) cands.unshift({ p: joinPath(bp, callPath), joined: true });
+  for (const { p, joined } of cands) {
+    for (const r of routes) {
+      const rp = routePath(r);
+      if (segEq(p, rp)) return { route: r, prefix: joined ? bp : null };
+      if (rp === '/') continue;
+      const ps = p.split('/').slice(1); const rs = rp.split('/').slice(1);
+      const cut = ps.length - rs.length;
+      if (cut <= 0 || !segEq(ps.slice(cut).join('/'), rs.join('/'))) continue;
+      const prefix = `/${ps.slice(0, cut).join('/')}`;
+      const ok = (bp && prefix === bp) || PREFIX_OK.test(prefix) || (bp && prefix.startsWith(bp) && PREFIX_OK.test(prefix.slice(bp.length)));
+      if (ok) return { route: r, prefix };
+    }
+  }
+  return null;
+}
+
+const callsOf = (facts) => (facts && facts.calls) || [];
+const basesOf = (facts) => (facts && facts.bases) || [];
+// Çağrının bağlı olduğu taban kaydı (istemci/sabit/env) ve sonuçta çözülen yol/host.
+function baseInfo(call, facts) {
+  const b = basesOf(facts).find((x) => x.name === call.base && x.kind !== 'env') || basesOf(facts).find((x) => x.name === call.base);
+  const names = [call.base, b?.ref].filter(Boolean);
+  return { names, path: b?.path && b.path !== '/' ? b.path : null, host: call.host || b?.host || null };
+}
+const ownMatch = (path, own) => own.some((r) => routePath(r) === path);
+
+// Köprü adayı mı? (aday, tabana ait yol)
+function candidate(call, facts, host, own) {
+  const { names, path: basePath, host: ch } = baseInfo(call, facts);
+  const third = names.some((n) => THIRD_PARTY_BASE.test(n));
+  const anyHost = host === undefined;                                            // ters yön: hedef host bilinmiyor
+  if (!call.base) {
+    if (ch) return anyHost || ch === host ? { basePath: null, hostBound: !anyHost } : null; // mutlak URL
+    if (own.length) return null;                                                 // tabansız göreli, sunucu rotası var
+    return { basePath: null, hostBound: false };
+  }
+  if (ch && !isIgnoredHost(ch)) return anyHost || ch === host ? ownless(call, own, { basePath, hostBound: !anyHost }) : null;
+  if (third) return null;
+  return ownless(call, own, { basePath, hostBound: false });
+}
+const ownless = (call, own, v) => (ownMatch(call.path, own) ? null : v);
+
+const WRITE = /^(?:POST|PUT|PATCH|DELETE)$/;
+const ev = (label, c) => `${label}:${c.file}:${c.line}`;
+const uniq = (a) => [...new Set(a)];
+
+function matchCalls(calls, facts, host, targetRoutes, own) {
+  const matched = []; const rest = [];
+  for (const c of calls) {
+    const cand = candidate(c, facts, host, own);
+    if (!cand) continue;
+    const m = matchRoute(c.path, cand.basePath, targetRoutes);
+    const eff = cand.basePath ? joinPath(cand.basePath, c.path) : c.path;
+    if (m) matched.push({ method: c.method, path: c.path, full: eff, route: routePath(m.route), prefix: m.prefix, file: c.file, line: c.line, hostBound: cand.hostBound || (!!host && baseInfo(c, facts).host === host), base: c.base, host: c.host });
+    else rest.push({ method: c.method, path: c.path, file: c.file, line: c.line, base: c.base, host: c.host });
+  }
+  return { matched, rest };
+}
+
+// Montajlı router / kaynak rotaları: rota üretimi eksik kalabilir.
+const INCOMPLETE = [
+  /\.use\(\s*['"`]\/[^'"`]*['"`]\s*,\s*[A-Za-z_$][\w$.]*\s*\)/,
+  /Route::(?:api)?[rR]esource|Route::apiResources/,
+  /^\s*resources?\s+[:'"]/m,
+  /\brouter\.register\s*\(/,
+];
+const SRC = /\.(?:m?js|cjs|jsx|tsx?|php|rb|py)$/i;
+function adapterComplete(ctx) {
+  const fw = ctx.stack?.frameworks || [];
+  if (!fw.some((f) => ROUTE_ADAPTED.includes(f))) return false;
+  for (const f of ctx.files || []) {
+    if (!SRC.test(f) || !isEvidencePath(f) || /\.(?:test|spec)\./.test(f) || COMPILED.test(f)) continue;
+    const t = ctx.rd(f);
+    if (typeof t === 'string' && INCOMPLETE.some((re) => re.test(t))) return false;
+  }
+  return true;
+}
+
+const ENV_URL_KEY = /^(?:APP_URL|SITE_URL|PUBLIC_URL|NEXT_PUBLIC_\w*URL)$/;
+export function primaryHost({ url, primary, relatedFacts } = {}) {
+  const u = hostOf(url);
+  if (u && !isIgnoredHost(u)) return u;
+  for (const f of (primary?.files || []).filter((x) => /^(?:[^/]+\/)?\.env\.example$/.test(x))) {
+    const t = primary.rd(f);
+    if (typeof t !== 'string') continue;
+    for (const ln of t.split(/\r?\n/)) {
+      const m = ln.match(/^\s*(?:export\s+)?([A-Z0-9_]+)\s*=\s*(.*)$/);
+      if (!m || !ENV_URL_KEY.test(m[1])) continue;
+      const h = hostOf(m[2].replace(/\s+#.*$/, '').trim().replace(/^['"]|['"]$/g, ''));
+      if (h && !isIgnoredHost(h)) return h;
+    }
+  }
+  const routes = primary?.routes || [];
+  const own = routes;
+  for (const rf of asList(relatedFacts)) {
+    const hosts = uniq(basesOf(rf).filter((b) => b.host && !isIgnoredHost(b.host) && !THIRD_PARTY_BASE.test(b.name) && !THIRD_PARTY_BASE.test(b.ref || '')).map((b) => b.host));
+    for (const h of hosts) {
+      const hit = callsOf(rf).some((c) => {
+        const bi = baseInfo(c, rf);
+        if (bi.host !== h || bi.names.some((n) => THIRD_PARTY_BASE.test(n))) return false;
+        return !!matchRoute(c.path, bi.path, own);
+      });
+      if (hit) return h;
+    }
+  }
+  return null;
+}
+
+export function bridgeCheck(primaryCtx, primaryFacts, relatedCtx, relatedFacts, host, { label = 'r1' } = {}) {
+  const pRoutes = primaryFacts?.ownRoutes || primaryCtx?.routes || [];
+  const rOwn = relatedFacts?.ownRoutes || relatedCtx?.routes || [];
+  const { matched, rest } = matchCalls(callsOf(relatedFacts), relatedFacts, host, pRoutes, rOwn);
+  const rev = matchCalls(callsOf(primaryFacts), primaryFacts, undefined, rOwn, pRoutes).matched;
+  const sharedKey = new Set(matched.map((m) => `${m.base || ''}|${m.host || ''}`));
+  const seen = new Set();
+  const unmatched = rest.filter((u) => sharedKey.has(`${u.base || ''}|${u.host || ''}`)).filter((u) => { const k = `${u.method} ${u.path}`; if (seen.has(k)) return false; seen.add(k); return true; })
+    .slice(0, 10).map(({ method, path, file, line }) => ({ method, path, file, line }));
+  const distinct = new Set(matched.map((m) => m.full));
+  const status = distinct.size >= 2 || (distinct.size === 1 && matched.some((m) => m.hostBound)) ? 'var' : 'kontrol edilmedi';
+  const detail = {
+    matched: matched.map(({ method, path, route, prefix, file, line }) => ({ method, path, route, prefix, file, line })),
+    unmatched,
+    prefix: matched.find((m) => m.prefix)?.prefix || null,
+    reverse_matched: rev.map(({ method, path, file, line }) => ({ method, path, file, line })),
+    adapter_complete: adapterComplete(primaryCtx || {}),
+    writes: matched.some((m) => WRITE.test(m.method)),
+  };
+  if (status !== 'var') {
+    return { check: 'bridge', status, evidence: [], reason: 'eşleşen çağrı yok; bağlantı yapılandırmada ya da çalışma zamanında olabilir', detail };
+  }
+  return { check: 'bridge', status, evidence: uniq(matched.map((m) => ev(label, m))).slice(0, 10), detail };
+}
+
+// ---------- contract ----------
+const CONTRACT_FILE = /(?:^|\/)(?:(?:openapi|swagger)[^/]*\.(?:json|ya?ml)|[^/]*contract[^/]*\.json|[^/]*\.schema\.json)$/i;
+const TESTISH = /(^|\/)(?:tests?|__tests__|fixtures?)\//g;
+const isContractPath = (f) => CONTRACT_FILE.test(f) && isEvidencePath(f.replace(TESTISH, '$1'));
+const base = (f) => f.split('/').pop().toLowerCase();
+
+// Sıfır bağımlılık, girinti tabanlı YAML anahtar yolu çıkarıcı. Yalnız eşleme anahtarları;
+// akış stili ({} []) ve blok dize gövdeleri atlanır. Liste öğeleri `[]`; düz `required` öğeleri `required[ad]`.
+export function parseYamlKeys(text) {
+  const out = [];
+  const lines = String(text).replace(/\r/g, '').split('\n');
+  const stack = []; // { indent, seg }
+  let skipAbove = -1;   // blok dize / akış gövdesi: bu girintiden fazlası atlanır
+  let flowDepth = 0;
+  const strip = (l) => l.replace(/(^|\s)#.*$/, '$1');
+  const pathOf = () => stack.map((s) => s.seg).reduce((acc, seg) => (seg === '[]' ? `${acc}[]` : acc ? `${acc}.${seg}` : seg), '');
+  for (const raw of lines) {
+    if (flowDepth > 0) { for (const ch of raw) { if ('{['.includes(ch)) flowDepth++; else if ('}]'.includes(ch)) flowDepth--; } continue; }
+    let line = strip(raw);
+    if (!line.trim() || /^\s*(?:---|\.\.\.)\s*$/.test(line)) continue;
+    let indent = line.match(/^ */)[0].length;
+    if (skipAbove >= 0) { if (indent > skipAbove) continue; skipAbove = -1; }
+    while (stack.length && stack[stack.length - 1].indent >= indent) stack.pop();
+    let rest = line.trim(); let col = indent;
+    while (rest.startsWith('- ') || rest === '-') {
+      stack.push({ indent: col, seg: '[]' });
+      const after = rest.slice(1); const lead = after.match(/^ */)[0].length;
+      rest = after.trim(); col += 1 + lead;
+      if (!rest) break;
+    }
+    if (!rest) continue;
+    const m = rest.match(/^(?:"([^"]*)"|'([^']*)'|([^\s:#'"\[{][^:#]*?|\S[^:]*?))\s*:(?:\s+(.*))?$/);
+    if (!m) {
+      const parent = stack[stack.length - 1]; const grand = stack[stack.length - 2];
+      if (parent?.seg === '[]' && grand && !/^[\[{|>]/.test(rest)) out.push(`${pathOf().replace(/\[\]$/, '')}[${rest.replace(/^['"]|['"]$/g, '')}]`);
+      continue;
+    }
+    const key = m[1] ?? m[2] ?? m[3];
+    const val = (m[4] || '').trim();
+    stack.push({ indent: col, seg: key.trim() });
+    out.push(pathOf());
+    if (/^[|>][+-]?\d*$/.test(val)) skipAbove = col;
+    else if (/^[\[{]/.test(val)) {
+      let d = 0; for (const ch of val) { if ('{['.includes(ch)) d++; else if ('}]'.includes(ch)) d--; }
+      if (d > 0) flowDepth = d;
+    }
+  }
+  return out;
+}
+
+const STRUCT_NOISE = new Set(['description', 'summary', 'example', 'examples', 'title', '$schema', '$id']);
+function flattenJson(v, segs, out) {
+  if (Array.isArray(v)) {
+    if (segs[segs.length - 1] === 'required') { for (const x of v) if (typeof x === 'string') out.push(`${segs.join('.')}[${x}]`); return; }
+    for (const x of v) if (x && typeof x === 'object') flattenJson(x, [...segs.slice(0, -1), `${segs[segs.length - 1]}[]`], out);
+    return;
+  }
+  if (!v || typeof v !== 'object') return;
+  for (const [k, x] of Object.entries(v)) { const s = [...segs, k]; out.push(s.join('.')); flattenJson(x, s, out); }
+}
+// Karşılaştırma anahtarları: info.* hariç; OpenAPI için paths.<yol>.<yöntem> ve schemas alanları.
+function contractKeys(allKeys) {
+  const keys = [];
+  for (const k of allKeys) {
+    if (k === 'info' || k.startsWith('info.')) continue;
+    const segs = k.split('.');
+    if (segs[0] === 'paths') {
+      const mm = k.match(/^paths\.(\/.*?)\.(get|put|post|delete|patch|head|options)$/i);
+      if (mm) keys.push(`paths.${normPath(mm[1])}.${mm[2].toLowerCase()}`);
+      continue;
+    }
+    if (segs[0] === 'components' && segs[1] === 'schemas') {
+      if (segs.length === 5 && segs[3] === 'properties') keys.push(k);
+      continue;
+    }
+    if (segs[0] === 'openapi' || segs[0] === 'swagger' || segs[0] === 'servers' || segs[0] === 'components' || segs[0] === 'tags') continue;
+    const last = segs[segs.length - 1];
+    if (STRUCT_NOISE.has(last) && segs[segs.length - 2] !== 'properties') continue;
+    keys.push(k);
+  }
+  return keys;
+}
+function parseContract(file, text) {
+  try {
+    if (/\.json$/i.test(file)) {
+      const doc = JSON.parse(text);
+      if (!doc || typeof doc !== 'object') return null;
+      const all = []; flattenJson(doc, [], all);
+      // paths ve properties altında '.' içeren yol anahtarları: yol segmenti tek parça kalsın
+      const keys = [];
+      for (const [p, ops] of Object.entries(doc.paths || {})) for (const m of Object.keys(ops || {})) keys.push(`paths.${p}.${m}`);
+      for (const [n, sch] of Object.entries(doc.components?.schemas || {})) for (const f of Object.keys(sch?.properties || {})) keys.push(`components.schemas.${n}.properties.${f}`);
+      const rest = all.filter((k) => !/^(paths|components)(\.|$)/.test(k));
+      return { title: doc.info?.title || null, keys: contractKeys([...rest, ...keys]) };
+    }
+    const all = parseYamlKeys(text);
+    if (!all.length) return null;
+    const tm = String(text).match(/^info:[ \t]*\n(?:[ \t]+[^\n]*\n)*?[ \t]+title:[ \t]*(.+)$/m);
+    return { title: tm ? tm[1].trim().replace(/^['"]|['"]$/g, '') : null, keys: contractKeys(all) };
+  } catch { return null; }
+}
+
+export function contractCheck(primaryCtx, relatedCtx, { label = 'r1' } = {}) {
+  const pf = (primaryCtx.files || []).filter(isContractPath);
+  const rf = (relatedCtx.files || []).filter(isContractPath);
+  const pairs = [];
+  for (const a of pf) { const b = rf.find((x) => base(x) === base(a)); if (b) pairs.push([a, b]); }
+  const nope = (reason) => ({ check: 'contract', status: 'kontrol edilmedi', evidence: [], reason });
+  if (!pairs.length) return nope('iki repoda ortak adlı sözleşme dosyası yok');
+  let reason = null; const onlyP = []; const onlyR = []; const evid = []; let compared = 0;
+  for (const [a, b] of pairs) {
+    const ta = primaryCtx.rd(a); const tb = relatedCtx.rd(b);
+    if (typeof ta !== 'string' || typeof tb !== 'string') { reason ||= `sözleşme dosyası okunamadı (boyut sınırı): ${typeof ta !== 'string' ? 'p' : label}:${typeof ta !== 'string' ? a : b}`; continue; }
+    const da = parseContract(a, ta); const db = parseContract(b, tb);
+    if (!da || !db || (!da.keys.length && !db.keys.length)) { reason ||= `sözleşme dosyası ayrıştırılamadı: ${!da || !da.keys.length ? `p:${a}` : `${label}:${b}`}`; continue; }
+    const A = new Set(da.keys); const B = new Set(db.keys);
+    const common = [...A].filter((k) => B.has(k)).length;
+    const ratio = common / Math.max(1, Math.min(A.size, B.size));
+    const sameTitle = da.title && db.title && da.title === db.title;
+    if (!(ratio >= 0.5 || sameTitle)) { reason ||= `aynı adlı ama ilgisiz sözleşme (${a})`; continue; }
+    compared++;
+    onlyP.push(...[...A].filter((k) => !B.has(k))); onlyR.push(...[...B].filter((k) => !A.has(k)));
+    evid.push(`p:${a}:1`, `${label}:${b}:1`);
+  }
+  if (!compared) return nope(reason);
+  const detail = { only_primary: onlyP.slice(0, 10), only_related: onlyR.slice(0, 10) };
+  return { check: 'contract', status: onlyP.length || onlyR.length ? 'yok' : 'var', evidence: uniq(evid), detail };
 }
