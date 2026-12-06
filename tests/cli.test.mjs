@@ -114,3 +114,14 @@ test('install-hooks --local: out yolu kabukta genişletilmez (tek tırnak)', () 
   const after = JSON.parse(fs.readFileSync(path.join(dir, '.claude/settings.local.json'), 'utf8'));
   assert.equal(JSON.stringify(after).includes('brief --hook'), false);
 });
+
+test('scan --quiet: CLI üzerinden de konsola hiçbir şey yazmaz, dosyaları yine üretir', () => {
+  const out = fs.mkdtempSync(path.join(os.tmpdir(), 'gc-quiet-'));
+  const r = run(['scan', '--root', path.resolve('tests/fixtures/laravel-mini'), '--out', out, '--quiet']);
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.stdout, '');
+  assert.ok(fs.existsSync(path.join(out, 'code-map.json')));
+  const loud = run(['scan', '--root', path.resolve('tests/fixtures/laravel-mini'), '--out', out]);
+  assert.match(loud.stdout, /growth-compass scan/);
+  assert.match(loud.stdout, /Sonraki adım/);
+});
