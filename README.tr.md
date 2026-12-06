@@ -78,7 +78,7 @@ npx growth-compass ledger add --task T-3 --hypothesis "..." --metric signed_up -
 
 ### pSEO + JSON-LD (0.5)
 
-- **`seo.pseo`:** veri modelinden programatik sayfa adayları (varlık, tablo ya da koleksiyon, satır `count`, alan sayısı). `public` değeri `kanıtlı` ya da `belirsiz`; `belirsiz` adayı ajan sahibine sorar, kanıtlı saymaz. `published`, `sitemap` ve `jsonld_types` adayın vitrine ulaşıp ulaşmadığını gösterir.
+- **`seo.pseo`:** veri modelinden programatik sayfa adayları (varlık, rota, tablo ya da koleksiyon; `count` = koleksiyondaki dosya ya da öğe sayısı). `public` değeri `kanıtlı` ya da `belirsiz`; `belirsiz` adayı ajan sahibine sorar, kanıtlı saymaz. `published`, `sitemap` ve `jsonld_types` adayın vitrine ulaşıp ulaşmadığını gösterir.
 - **JSON-LD:** şablonlardan çıkarılır, kod ve vitrinle karşılaştırılır; önerilen parçacıklarda bilinmeyen değer `«DOĞRULA: …»` kalır, `aggregateRating` yalnız gerçek bir yorum kaynağı varsa önerilir.
 - **Yeni sinyaller:** `pseo-unpublished-entity`, `pseo-template-no-jsonld`, `pseo-not-in-sitemap`, `jsonld-claim-mismatch` (skill 01'in iddia denetimine devredilir). Anahtar kelime verisi yoksa arama niyeti `[HİPOTEZ]` olur.
 - **Skill'ler:** `skills/05-acquisition-and-drift` B bölümü.

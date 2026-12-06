@@ -57,7 +57,7 @@ Hedef sürüm, ilk saha testinin geri bildirimine göre değişebilir.
 
 ## Özet
 
-- **Toplam 44 madde (v0.5 sonrası):** ✅ 40 · 🟡 2 · ❌ 2 (44 eklendi, 42 tamamlandı)
+- **Toplam 44 madde (v0.5 sonrası):** ✅ 40 · 🟡 2 · ❌ 2 (v0.5: 9 ve 36 tamamlandı)
 - v0.4.2 sonrası: ✅ 38 · 🟡 4 · ❌ 2 (44 eklendi, 40 tamamlandı)
 - v0.4.1 sonrası: ✅ 37 · 🟡 4 · ❌ 3
 - v0.3.1 sonrası: **43 madde:** ✅ 35 · 🟡 5 · ❌ 3 (43 eklendi)
