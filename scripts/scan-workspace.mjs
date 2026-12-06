@@ -389,14 +389,20 @@ function detectSchema(base, files) {
 function classifySurface(f) {
   const p = f.toLowerCase();
   if (/(^|\/)(admin|operator)(\/|\.)/.test(p)) return 'admin';
-  if (/(^|\/)(auth|login|register|signup|sign-up|password)(\/|\.)/.test(p)) return 'auth';
+  if (/(^|\/)(auth|login|register|registration|signup|sign-up|password|giris|kayit|uye-ol|sifre|sifremi-unuttum)(\/|\.)/.test(p)) return 'auth';
   if (/(^|\/)pages\/app\/|(^|\/)(dashboard|panel|settings|account|\(app\)|\(dashboard\))(\/|\.)/.test(p)) return 'panel';
-  if (/(^|\/)(marketing|landing|\(marketing\)|\(site\)|public|blog|legal|pricing|welcome|home|features?|ozellikler)(\/|\.)/.test(p)) return 'marketing';
+  if (/(^|\/)(marketing|landing|\(marketing\)|\(site\)|public|blog|legal|pricing|fiyatlar|welcome|home|features?|ozellikler|privacy|gizlilik|terms|kosullar|kvkk|docs|demo|contact|iletisim|about|hakkimizda|security|guvenlik|solutions|cozumler)(\/|\.)/.test(p)) return 'marketing';
+  if (/(^|\/)templates\/([^/]+\/)?index\.html$/.test(p)) return 'marketing';
+  // Next app router: kökteki ya da (grup) altındaki page dosyası ana sayfadır
+  if (/(^|\/)app\/(\([^/)]+\)\/)?page\.(tsx|jsx|js|ts)$/.test(p)) return 'marketing';
   return 'other';
 }
 function detectSurfaces(base, files) {
   const pageFiles = files.filter((f) =>
-    /(^|\/)(pages|views|screens|app)\/.*\.(tsx|jsx|vue|svelte|astro|blade\.php)$/.test(f) && !/\.(test|spec|stories)\./.test(f) && !/components\//.test(f));
+    (/(^|\/)(pages|views|screens|app)\/.*\.(tsx|jsx|vue|svelte|astro|blade\.php)$/.test(f)
+      // Django/Jinja şablonları: e-posta, parça ve iskelet şablonları sayfa değildir
+      || (/(^|\/)templates\/.*\.html$/.test(f) && !/(^|\/)(emails?|mail|partials?|includes?|components?|layouts?|snippets)\//.test(f) && !/(^|\/)(base|layout|_[^/]*)\.html$/.test(f)))
+    && !/\.(test|spec|stories)\./.test(f) && !/components\//.test(f));
   const out = { marketing: [], panel: [], auth: [], admin: [], other: [] };
   for (const f of pageFiles) out[classifySurface(f)].push(f);
   // Kökteki sayfalar (Welcome/Pricing/Landing...) genelde vitrindir
