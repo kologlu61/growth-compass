@@ -18,6 +18,9 @@ const snake = (s) => String(s).replace(/([a-z0-9])([A-Z])/g, '$1_$2').replace(/[
 const evidenceFile = (f) => isEvidencePath(f) && !TEST_CODE.test(f) && !COMPILED.test(f);
 
 const EXCLUDED_FIRST = /^(admin|dashboard|panel|app|account|settings|billing|auth|login|register|signup|api|user|users|me|team|teams|org|orgs|workspace|workspaces|checkout|cart|invoice|invoices|internal|preview|draft)$/;
+// Statik segmentin herhangi birinde (tire parçaları dahil) geçerse içerik sayfası sayılmaz: eylem, belirteç, kimlik, webhook.
+const NON_CONTENT_WORD = /^(?:webhooks?|callbacks?|oauth|invitations?|invites?|unsubscribe|password|reset|verify|verification|two-factor|2fa|confirm|tokens?|magic-link|email-change|preferences|sso|saml|impersonate|signed)$/;
+const nonContentSeg = (s) => NON_CONTENT_WORD.test(s) || s.split('-').some((x) => NON_CONTENT_WORD.test(x));
 const NON_PUBLIC_SURFACE = new Set(['panel', 'admin', 'auth']);
 
 const TABLE_ROOTS = new Set(['integration', 'template', 'category', 'tag', 'city', 'location', 'country', 'region', 'product', 'app', 'plugin', 'extension', 'theme', 'post', 'article', 'guide', 'doc', 'glossary', 'term', 'comparison', 'alternative', 'tool', 'recipe', 'listing', 'job', 'course', 'lesson', 'author', 'brand', 'provider', 'service', 'feature', 'use_case', 'industry']);
@@ -82,6 +85,8 @@ export function pseoCandidates({ ctx, landingCtx = null, classifySurface, liveSi
       const segs = normPath(r.path).split('/').filter(Boolean);
       const first = segs.find((s) => !s.includes(':p'));
       if (!first || EXCLUDED_FIRST.test(first)) continue;
+      if (!segs[segs.length - 1].includes(':p')) continue; // yalnız :p ile biten ayrıntı sayfası; eylem rotaları (/x/:p/confirm) aday değil
+      if (segs.some((s) => !s.includes(':p') && nonContentSeg(s))) continue;
       let at = -1;
       for (let i = 0; i < segs.length; i++) if (segs[i] === ':p' && segs.slice(0, i).some((s) => !s.includes(':p'))) { at = i; break; }
       if (at < 0) continue; // tümü dinamik ya da :p'den önce statik segment yok
@@ -174,7 +179,11 @@ export function pseoCandidates({ ctx, landingCtx = null, classifySurface, liveSi
       const created = fileOf(t.created_in);
       if (created && !evidenceFile(created)) continue;
       if (columnsOf(t.name, src.c.schema, src.c.rd).some((col) => OWNER_COL.test(snake(col)))) continue; // kiracı verisi
-      const c = get(entityName(t.name));
+      // Önekli tablo (blog_posts): rota varlığı önek (/blog/:p) ya da kök (/posts/:p) ise birleşir.
+      const tn = entityName(t.name);
+      const pre = TABLE_PREFIXES.find((x) => tn.startsWith(x) && TABLE_ROOTS.has(tn.slice(x.length)));
+      const target = pre && [pre.slice(0, -1), tn.slice(pre.length)].find((k) => map.has(k) && map.get(k).routes.length);
+      const c = get(target || tn);
       addSource(c, 'table'); c.table = c.table || t.name; c.names.add(t.name.toLowerCase());
       c.evidence.push(`table:${t.name}${t.created_in ? ` (${src.pre}${t.created_in})` : ''}`);
     }
