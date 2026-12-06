@@ -5,7 +5,7 @@ import { STOREFRONT_NS_RE } from './text.mjs';
 // Çıktı: { modes: [{ mode, confidence, evidence: [{ type, strength, ref }] }], unchecked: [{ mode, reason }] }
 
 // Kanıt dışı klasörler: tür ya da kontrol kanıtı değildir. true = kanıt olabilecek yol.
-const NON_EVIDENCE = /(^|\/)(tests?|__tests__|spec|fixtures?|examples?|samples?|e2e|node_modules|vendor|dist|build)\//;
+const NON_EVIDENCE = /(^|\/)(tests?|__tests__|spec|fixtures?|examples?|samples?|e2e|node_modules|vendor|dist|build|tmp|temp)\//;
 export const isEvidencePath = (f) => !NON_EVIDENCE.test(String(f));
 
 // camelCase -> snake_case, küçük harf, tekil: ApiKeys / api_keys -> api_key

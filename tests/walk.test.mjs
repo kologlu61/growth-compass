@@ -25,3 +25,9 @@ test('paket deposu ve araç önbellekleri taranmaz', () => {
   const { map } = scanFull(d);
   assert.ok(!map.workspace.routes.web.some((r) => r.path === '/onbellek-rota'));
 });
+
+test('tmp/ ve temp/ kanıt yolu değil', async () => {
+  const { isEvidencePath } = await import('../scripts/lib/modes.mjs');
+  for (const f of ['tmp/header-review/product.html', 'a/temp/x.php']) assert.equal(isEvidencePath(f), false, f);
+  assert.equal(isEvidencePath('app/templates/x.php'), true);
+});

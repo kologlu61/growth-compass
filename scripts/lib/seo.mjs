@@ -21,7 +21,7 @@ const evidenceFile = (f) => isEvidencePath(f) && !TEST_CODE.test(f) && !COMPILED
 
 const EXCLUDED_FIRST = /^(admin|dashboard|panel|app|account|settings|billing|auth|login|register|signup|api|user|users|me|team|teams|org|orgs|workspace|workspaces|checkout|cart|invoice|invoices|internal|preview|draft)$/;
 // Statik segmentin herhangi birinde (tire parçaları dahil) geçerse içerik sayfası sayılmaz: eylem, belirteç, kimlik, webhook.
-const NON_CONTENT_WORD = /^(?:webhooks?|callbacks?|oauth|invitations?|invites?|unsubscribe|password|reset|verify|verification|two-factor|2fa|confirm|tokens?|magic-link|email-change|preferences|sso|saml|impersonate|signed|auth|assets?|downloads?|export|redirect|track|click|vcard|qr)$/;
+const NON_CONTENT_WORD = /^(?:webhooks?|callbacks?|oauth|invitations?|invites?|unsubscribe|password|reset|verify|verification|two-factor|2fa|confirm|tokens?|magic-link|email-change|preferences|sso|saml|impersonate|signed|auth|assets?|downloads?|export|redirect|track|click|vcard|qr|opt|optout|login|logout|signin|signup|register|cart|checkout|payments?|orders?|refunds?|invoices?|address(?:es)?|api|keys?|drafts?|share|settings|account|dashboard|giris|cikis|cik|kayit|sifre|parola|sifirla|dogrula|dogrulama|onay|onayla|davet|abonelik|abonelikten|indir|yukle|odeme|sepet|siparis|siparisler|iade|fatura|adres|adresler|takip|kargo|profil|hesap|hesabim|ayarlar|paylas|taslak)$/;
 // Controller metodu yönlendirme/indirme/OAuth/varlık sunumu gibi içerik olmayan bir eylemi gösteriyorsa rota aday değil.
 const NON_CONTENT_ACTION = /^(redirect|download|click|track|callback|provider|asset|stream|proxy|export|vcard)|Redirect|Download|Callback|Asset|Provider|Click|Track/;
 const nonContentSeg = (s) => NON_CONTENT_WORD.test(s) || s.split(/[-_]/).some((x) => NON_CONTENT_WORD.test(x));
@@ -94,6 +94,8 @@ export function pseoCandidates({ ctx, landingCtx = null, classifySurface, liveSi
       if (!first || EXCLUDED_FIRST.test(first)) continue;
       if (!segs[segs.length - 1].includes(':p')) continue; // yalnız :p ile biten ayrıntı sayfası; eylem rotaları (/x/:p/confirm) aday değil
       if (segs.some((s) => !s.includes(':p') && nonContentSeg(s))) continue;
+      if (segs.some((s) => !s.includes(':p') && s.length === 1)) continue; // tek harfli önek: kısa bağlantı ya da izleme (/s/:p, /t/o/:p)
+      if (r.page && r.page.split('/').pop().replace(/\.[^.]+$/, '').split(/[-_.]/).some((x) => NON_CONTENT_WORD.test(x.toLowerCase()))) continue; // şablon adı: unsubscribe, opt-out, login…
       let at = -1;
       for (let i = 0; i < segs.length; i++) if (segs[i] === ':p' && segs.slice(0, i).some((s) => !s.includes(':p'))) { at = i; break; }
       if (at < 0) continue; // tümü dinamik ya da :p'den önce statik segment yok
@@ -196,6 +198,8 @@ export function pseoCandidates({ ctx, landingCtx = null, classifySurface, liveSi
     addSource(c, 'route'); c.names.add(e.first); c.routes.push(e);
   }
   for (const col of collections) {
+    // Rotası olmayan veri dosyası (json/yaml) sayfa değildir (tohum, e-posta şablonu, yapılandırma olabilir); yalnız Markdown kanıtsız kalır.
+    if (/\.(json|ya?ml)$/.test(col.path) && !claimedCols.has(col) && !colOwner.has(col)) continue;
     const c = get(colOwner.get(col) || col.entity);
     addSource(c, 'collection'); c.collection = c.collection || col.src.pre + col.path; c.count = Math.max(c.count || 0, col.count);
     c.names.add(col.name.toLowerCase());

@@ -203,11 +203,14 @@ test('koleksiyon sınırı', () => {
   assert.equal(run(memCtx(md('.github', 8), route)).items.length, 0);
   assert.equal(run(memCtx(md('notes', 8), route)).items.length, 0);
   assert.equal(by(run(memCtx(md('content/posts', 5), route)), 'post').count, 5);
-  const json = run(memCtx({ 'data/items.json': JSON.stringify([1, 2, 3, 4, 5]) }, route));
+  // Rotası olmayan veri dosyası aday değil (v0.5.3); şablonu dosyayı anan rota onu sahiplenir.
+  assert.equal(by(run(memCtx({ 'data/items.json': JSON.stringify([1, 2, 3, 4, 5]) }, route)), 'item'), undefined);
+  const owned = [pageRoute('/items/[slug]', 'app/items/[slug]/page.tsx')];
+  const json = run(memCtx({ 'data/items.json': JSON.stringify([1, 2, 3, 4, 5]), 'app/items/[slug]/page.tsx': "import items from '../../../data/items.json'" }, owned));
   assert.equal(by(json, 'item').count, 5);
   assert.equal(by(json, 'item').collection, 'data/items.json');
   assert.equal(run(memCtx({ 'data/items.json': JSON.stringify([1, 2, 3]) }, route)).items.length, 0);
-  assert.equal(by(run(memCtx({ 'data/tools.yaml': '- a\n- b\n- c\n- d\n- e\n' }, route)), 'tool').count, 5);
+  assert.equal(by(run(memCtx({ 'data/tools.yaml': '- a\n- b\n- c\n- d\n- e\n', 'app/tools/[slug]/page.tsx': "const t = load('data/tools.yaml')" }, [pageRoute('/tools/[slug]', 'app/tools/[slug]/page.tsx')])), 'tool').count, 5);
   const bad = run(memCtx({ 'data/big.json': null }, route));
   assert.equal(bad.items.length, 0);
   assert.ok(bad.skipped.some((s) => s.part === 'seo:pseo' && /data\/big\.json/.test(s.reason)));
@@ -591,11 +594,11 @@ test('yönlendirme, indirme, varlık ve OAuth rotaları aday değil; içerik rot
   const lr = (p, action) => ({ method: 'get', path: p, file: 'routes/web.php:1', kind: 'web', auth: null, ...(action ? { action } : {}) });
   const routes = [
     lr('/going/{id}', 'clickNumber'), lr('/info/{id}', 'redirectInfo'), lr('/vcard/{id}', 'vcard'),
-    lr('/block-asset/{type}', 'blockAsset'), lr('/social-auth/{provider}', 'redirectToProvider'), lr('/u/{id}', 'show'),
+    lr('/block-asset/{type}', 'blockAsset'), lr('/social-auth/{provider}', 'redirectToProvider'), lr('/members/{id}', 'show'),
   ];
   const r = run(memCtx({ 'routes/web.php': '<?php' }, routes, LARAVEL));
   for (const e of ['going', 'info', 'vcard', 'block_asset', 'block-asset', 'social_auth', 'social-auth']) assert.equal(by(r, e), undefined, e);
-  assert.ok(by(r, 'u'));
+  assert.ok(by(r, 'member'));
   assert.equal(r.items.length, 1);
 });
 test('action adı tek başına eler (statik segment masum)', () => {
@@ -645,4 +648,29 @@ test('_ ile başlayan klasör koleksiyon değildir', () => {
 test('CMS (Wagtail) yığınında tablo adayı published null', () => {
   const r = run(memCtx({}, [pageRoute('/x/', 'templates/x.html')], { frameworks: ['Django', 'Wagtail'] }, [tbl('Product')]));
   assert.equal(by(r, 'product').published, null);
+});
+
+test('Türkçe ve hesap/ticaret rotaları aday değil; içerik rotası kalır', () => {
+  const lr = (p) => ({ method: 'get', path: p, file: 'routes/web.php:1', kind: 'web', auth: null });
+  const bad = ['/giris/{t}', '/cikis/{t}', '/bulten/abonelikten-cik/{t}', '/sifre-sifirla/{t}', '/davet/{t}', '/indir/{id}', '/odeme/{id}', '/sepet/{id}', '/iade/{id}', '/kargo-takip/{no}', '/fatura/{id}', '/cart/{id}', '/checkout/{id}', '/orders/{id}', '/api-keys/{id}', '/addresses/{id}', '/paylas/{id}'];
+  const r = run(memCtx({ 'routes/web.php': '<?php' }, [...bad.map(lr), lr('/hizmetler/{slug}')], LARAVEL));
+  assert.deepEqual(r.items.map((i) => i.entity), ['hizmetler'].map((x) => r.items.find((i) => i.route === '/hizmetler/:p')?.entity));
+  assert.equal(r.items.length, 1);
+});
+test('tek harfli statik segment (kısa bağlantı, izleme) aday değil', () => {
+  const lr = (p) => ({ method: 'get', path: p, file: 'routes/web.php:1', kind: 'web', auth: null });
+  const r = run(memCtx({ 'routes/web.php': '<?php' }, [lr('/s/{code}'), lr('/t/o/{id}'), lr('/p/{id}'), lr('/guides/{slug}')], LARAVEL));
+  assert.equal(r.items.length, 1); assert.ok(by(r, 'guide'));
+});
+test('şablon adı içerik dışıysa (unsubscribe, opt-out, login) aday değil', () => {
+  const routes = [pageRoute('/cik/[a]/[b]', 'resources/js/pages/site/reminders/unsubscribe.tsx'), pageRoute('/bilgi/[a]', 'resources/js/pages/site/messages/opt-out.tsx'), pageRoute('/cozum/[slug]', 'resources/js/pages/site/service.tsx')];
+  const files = Object.fromEntries(routes.map((x) => [x.file, 'export default () => null']));
+  const r = run(memCtx(files, routes, LARAVEL));
+  assert.deepEqual(r.items.map((i) => i.entity), ['cozum']);
+});
+test('rotası olmayan veri dosyası koleksiyonu aday değil; Markdown koleksiyonu kalır', () => {
+  const items = JSON.stringify([1, 2, 3, 4, 5, 6].map((i) => ({ id: i })));
+  const r = run(memCtx({ 'database/seeders/content/emails/welcome-en.json': items, 'content/data/regions.json': items, ...Object.fromEntries([1, 2, 3, 4, 5].map((i) => [`content/notes/n${i}.md`, '# n'])) }, [], LARAVEL));
+  assert.equal(by(r, 'welcome_en'), undefined); assert.equal(by(r, 'region'), undefined);
+  assert.ok(by(r, 'note'));
 });
