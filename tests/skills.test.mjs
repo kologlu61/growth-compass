@@ -268,3 +268,7 @@ test('rakip belgesi altı repo ve alınacaklar tablosu', () => {
 test('README skill listesi 08 i içerir', () => {
   for (const f of ['README.md', 'README.tr.md']) assert.match(fs.readFileSync(f, 'utf8'), /08-product-led-content/, f);
 });
+
+test('README config bölümü', () => {
+  for (const f of ['README.md', 'README.tr.md']) assert.match(fs.readFileSync(f, 'utf8'), /growth-compass\.json/, f);
+});

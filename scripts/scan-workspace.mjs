@@ -25,6 +25,7 @@ import { djangoRoutes, railsRoutes, sveltekitRoutes, nuxtRoutes, astroRoutes } f
 import { extractRoles, detectModes, modeChecks, finalizeModeChecks } from './lib/modes.mjs';
 import { parseRelatedArg, collectFacts, analyzeFamily, familySignals } from './lib/family.mjs';
 import { analyzeSeo, seoSignals } from './lib/seo.mjs';
+import { loadConfig, mergeConfig } from './lib/config.mjs';
 import { parseGitLog, existingContent, contentSeeds } from './lib/content.mjs';
 import { resolveLang, badgeEmbedPath, buildScorecard } from './lib/scorecard.mjs';
 const PKG_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -32,8 +33,10 @@ const PKG_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'
 const VERSION = '0.5.2';
 
 // ---------- argümanlar ----------
-const args = parseArgs(process.argv.slice(2));
-const ROOT = path.resolve(args.root || process.cwd());
+const ROOT = path.resolve(parseArgs(process.argv.slice(2)).root || process.cwd());
+const CONFIG = loadConfig(ROOT);
+const args = mergeConfig(parseArgs(process.argv.slice(2)), CONFIG.config, ROOT);
+for (const w of CONFIG.warnings) process.stderr.write(`⚠ ${w}\n`);
 const LANDING = args.landing ? path.resolve(args.landing) : null;
 const OUT = path.resolve(args.out || path.join(ROOT, '.growth-context'));
 const QUIET = Boolean(args.quiet);
@@ -65,6 +68,9 @@ const MAX_BYTES = 512 * 1024;
 
 function walk(base) {
   const files = [];
+  // Çıktı klasörü taranan kökün içindeyse (--out ya da growth-compass.json) kaynak sayılmaz.
+  const outRel = path.relative(base, OUT).split(path.sep).join('/');
+  const skipOut = outRel && !outRel.startsWith('..') && !path.isAbsolute(outRel) ? outRel : null;
   const stack = [''];
   while (stack.length) {
     const rel = stack.pop();
@@ -73,7 +79,7 @@ function walk(base) {
     for (const e of entries) {
       const r = rel ? `${rel}/${e.name}` : e.name;
       if (e.isDirectory()) {
-        if (IGNORE_DIRS.has(e.name) || IGNORE_DIRS.has(r)) continue;
+        if (IGNORE_DIRS.has(e.name) || IGNORE_DIRS.has(r) || r === skipOut) continue;
         stack.push(r);
       } else if (e.isFile()) {
         files.push(r);

@@ -45,6 +45,8 @@ Adım 8  İçerik (isteğe bağlı) → 08-content-briefs.md (skills/08-product-
 Çıkış   decisions.md + TASKS.md + devir listesi + (team) rol paketleri
 ```
 
+**Proje ayarı.** Proje kökünde `growth-compass.json` varsa tarama `landing`, `url`, `related`, `lang` ve `out` değerlerini oradan alır (komut satırı önce gelir). Kullanıcı aynı seçenekleri tekrar yazıyorsa bu dosyayı **karar kapısıyla** öner; gizli değer koyma.
+
 **Skor kartı.** Taramayı her çalıştırışta sohbet dilini `--lang` ile geç (her komut örneğinde). Tarama `scorecard.svg`, `badge.svg` ve `scorecard.md` yazar; rapor sonunda kartın yolunu ver ve kartın **yalnız sayım** içerdiğini (ad, yol, rota yok) söyle. Kartı paylaşıp paylaşmamak kullanıcının kararıdır; otomatik paylaşım yok. pSEO adayları ve `seo` verisi `code-map.json` → `workspace.seo` altındadır (skill 05 B).
 
 **Ürün bağlamı dosyası (`.agents/product-marketing.md`).** Varsa girdi olarak oku (tarama bulur). Yoksa ya da pusula çıktılarından eskiyse, pusula çıktılarından bölüm başlıklarıyla bir **taslak öner** (eşleme: `references/output-contract.md`). Dosya kullanıcının reposuna yazıldığı için **karar kapısı** şarttır: varsa önce farkı göster, onaydan sonra yaz ve `## Changelog` satırı ekle; onay yoksa yazma.

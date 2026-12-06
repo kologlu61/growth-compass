@@ -10,6 +10,7 @@ import { quickCheck } from '../scripts/lib/quick-check.mjs';
 import { buildBrief } from '../scripts/lib/brief.mjs';
 import { readTelemetry } from '../scripts/lib/telemetry.mjs';
 import { readLedger, addCard, observe } from '../scripts/lib/ledger.mjs';
+import { loadConfig } from '../scripts/lib/config.mjs';
 
 const PKG_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SCAN = path.join(PKG_ROOT, 'scripts', 'scan-workspace.mjs');
@@ -19,7 +20,9 @@ const [cmd = 'help', ...rest] = process.argv.slice(2);
 const isOurHook = (h) => /cli\.js"? (brief --hook|check --changed --hook)/.test(JSON.stringify(h).replace(/\\"/g, '"'));
 const opt = (name, def) => { const i = rest.indexOf(`--${name}`); return i >= 0 && rest[i + 1] && !rest[i + 1].startsWith('--') ? rest[i + 1] : def; };
 const root = path.resolve(opt('root', process.env.CLAUDE_PROJECT_DIR || process.cwd()));
-const out = path.resolve(opt('out', path.join(root, '.growth-context')));
+// growth-compass.json (varsa) yalnız komut satırında verilmeyen değerleri doldurur.
+const cfg = loadConfig(root).config;
+const out = path.resolve(opt('out', cfg.out ? path.resolve(root, cfg.out) : path.join(root, '.growth-context')));
 
 function runScan(extra = []) {
   const r = spawnSync(process.execPath, [SCAN, '--root', root, '--out', out, ...passThrough(), ...extra], { stdio: 'inherit' });
@@ -226,7 +229,7 @@ switch (cmd) {
     console.log(`growth-compass — kod ↔ vitrin ↔ büyüme pusulası
 
 Kullanım:
-  npx growth-compass scan   [--root .] [--landing ../site] [--url https://site] [--related ../repo[:rol]] [--lang tr|en] [--out .growth-context]
+  npx growth-compass scan   [--root .] [--landing ../site] [--url https://site] [--related ../repo[:rol]] [--lang tr|en] [--out .growth-context]   (varsayılanlar: growth-compass.json)
   npx growth-compass check  [--strict]      # drift: son taramadan beri değişen rota/tablo/bayrak/vitrin
   npx growth-compass install-skills --target claude|cursor|agents
   npx growth-compass check --changed [dosya…] [--base HEAD]  # yalnız değişen cümle/kapılar, yeniden taramadan (<1 sn)

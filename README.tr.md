@@ -104,6 +104,15 @@ PR'larda drift notu için: [`examples/github/growth-compass.yml`](examples/githu
 
 Seçenekler: `--landing ../marketing-site` (ayrı repodaki vitrin), `--url https://siten.com` (canlı vitrini okur: aynı hostta, sitemap'ten en fazla 25 sayfa), `--related ../diger-repo[:feeder|companion|admin|sdk]` (başka bir ürün reposu, rolüyle okunur; tekrar edilebilir, en çok 3), `--lang <kod>` (skor kartı dili: `en` | `tr`; yoksa sistem dili), `--out <klasör>`.
 
+
+**Proje ayarı (0.5.2).** Her seferinde yeniden yazdığın seçenekleri proje kökündeki `growth-compass.json` dosyasına koy:
+
+```json
+{ "landing": "../marketing-site", "url": "https://siten.com", "related": ["../diger-repo:feeder"], "lang": "tr", "out": ".growth-context" }
+```
+
+Yalnız bu beş anahtar okunur; yollar proje köküne göredir. Komut satırında verilen değer her zaman dosyadakinden önce gelir. Bilinmeyen anahtar ve yanlış tür bildirilir ve yok sayılır; dosyada gizli değer için yer yoktur. Tarayıcı yalnız üç ortam değişkeni okur: `LANG`/`LC_ALL` (`--lang` yoksa kart dili) ve `CLAUDE_PROJECT_DIR` (`--root` yoksa kök). Ajanın tuttuğu dosyalar (`truth-overrides.yaml`, `glossary.yaml`, `cell-rules.yaml`, `live-telemetry.json`, `impact-ledger.json`) çıktı klasöründe durur.
+
 ## İlkeler
 
 1. **Kanıt yoksa hüküm yok.** Tarayıcı kanıt adaylarını toplar, ajan hükmü verir; `dosya:satır` taşımayan hüküm geçersizdir.

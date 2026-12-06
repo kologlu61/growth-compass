@@ -104,6 +104,15 @@ Drift notes on pull requests: [`examples/github/growth-compass.yml`](examples/gi
 
 Options: `--landing ../marketing-site` (separate repo), `--url https://yoursite.com` (reads the live storefront: same host, up to 25 pages from the sitemap), `--related ../other-repo[:feeder|companion|admin|sdk]` (another product repo, read by role; repeatable, up to 3), `--lang <code>` (scorecard language: `en` | `tr`; defaults to your locale), `--out <dir>`.
 
+
+**Project config (0.5.2).** Put the options you would otherwise retype in `growth-compass.json` at the project root:
+
+```json
+{ "landing": "../marketing-site", "url": "https://yoursite.com", "related": ["../other-repo:feeder"], "lang": "en", "out": ".growth-context" }
+```
+
+Only these five keys are read; paths are relative to the project root. A flag on the command line always wins over the file. Unknown keys and wrong types are reported and ignored, and the file has no place for secrets. The scanner reads only three environment variables: `LANG`/`LC_ALL` (card language when `--lang` is not given) and `CLAUDE_PROJECT_DIR` (root when `--root` is not given). Files the agent maintains (`truth-overrides.yaml`, `glossary.yaml`, `cell-rules.yaml`, `live-telemetry.json`, `impact-ledger.json`) live in the output folder.
+
 ## Principles
 
 1. **No evidence, no verdict.** Scanner collects evidence candidates; the agent judges; a verdict without `file:line` is invalid.
