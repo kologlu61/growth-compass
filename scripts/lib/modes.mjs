@@ -74,7 +74,7 @@ const ev = (type, strength, ref) => ({ type, strength, ref });
 // ---------- api ----------
 const KEY_TABLES = new Set(['api_key', 'api_token', 'access_key']);
 const THIRD_PARTY_COL = /^(provider|service|vendor|encrypted_key)$/;
-const SDK_MANIFEST = /(^|\/)(sdks?|packages\/[^/]+-sdk|clients\/(?!(?:web|www|site|admin|dashboard|frontend|app|mobile|desktop|ios|android|panel)\/)[^/]+)\/(?:.*\/)?(package\.json|pyproject\.toml|setup\.py|go\.mod|[^/]+\.gemspec|composer\.json)$/;
+export const SDK_MANIFEST = /(^|\/)(sdks?|packages\/[^/]+-sdk|clients\/(?!(?:web|www|site|admin|dashboard|frontend|app|mobile|desktop|ios|android|panel)\/)[^/]+)\/(?:.*\/)?(package\.json|pyproject\.toml|setup\.py|go\.mod|[^/]+\.gemspec|composer\.json)$/;
 const DOCS = /(^|\/)docs\/(?:.*\/)?quickstart[^/]*$|(^|\/)docs\/api\//i;
 const OPENAPI = /(^|\/)(openapi|swagger)[^/]*\.(ya?ml|json)$/i;
 

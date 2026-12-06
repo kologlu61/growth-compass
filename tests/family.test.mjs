@@ -662,3 +662,197 @@ test('ödeme: hata kodu deseni', () => {
   assert.deepEqual(codes("throw new Err({ code: 'PLAN_LIMIT_REACHED' });\nclass PlanLimitExceeded extends Error {}\n").sort(), ['plan_limit_exceeded', 'plan_limit_reached']);
   assert.deepEqual(codes("x({ code: 'plan_id' }); y({ code: 'trial_ends_at' }); z({ code: 'rate_limit_exceeded' }); w({ code: 'upload_limit' });\n"), []);
 });
+
+// ---------- Task 4: terminology, panel_hops, suggestRole, analyzeFamily, familySignals ----------
+import { terminologyCheck, panelHopsCheck, suggestRole, analyzeFamily, familySignals } from '../scripts/lib/family.mjs';
+
+const T = (words, n = 2, lang = 'en') => words.flatMap((w) => Array.from({ length: n }, () => ({ text: `${w} ${w}`, lang })));
+const COMMON = ['workspace', 'invoice', 'report', 'member', 'billing', 'project'];
+const BRIDGE_VAR = (route) => ({ check: 'bridge', status: 'var', evidence: [], detail: { matched: [{ method: 'GET', path: route, route }], writes: false } });
+
+test('terim: köprü kaynak adı ilişkili arayüzde yok → yok (board vs workspace)', () => {
+  const ptx = T([...COMMON, 'board', 'metric', 'channel', 'folder', 'account'], 2);
+  const rtx = T([...COMMON, 'metric', 'channel', 'folder', 'account', 'tenant'], 2);
+  const c = terminologyCheck({ primaryTexts: ptx, relatedTexts: rtx, bridge: BRIDGE_VAR('/v2/boards/:p/exports'), glossary: [] });
+  assert.equal(c.check, 'terminology'); assert.equal(c.status, 'yok');
+  assert.equal(c.detail.drift[0].resource, 'board'); assert.equal(c.detail.drift[0].primary_term, 'board');
+  assert.ok(Array.isArray(c.detail.drift[0].related_top));
+});
+
+test('terim: tüm köprü kaynak adları ilişkili arayüzde geçiyor → var', () => {
+  const ptx = T([...COMMON, 'board', 'metric', 'channel', 'folder'], 2);
+  const rtx = T([...COMMON, 'board', 'metric', 'channel', 'folder'], 2);
+  assert.equal(terminologyCheck({ primaryTexts: ptx, relatedTexts: rtx, bridge: BRIDGE_VAR('/v2/boards'), glossary: [] }).status, 'var');
+});
+
+test('terim: sözlük eşanlamı simetrik', () => {
+  const ptx = T([...COMMON, 'board', 'metric', 'channel', 'folder', 'account'], 2);
+  const rtx = T([...COMMON, 'metric', 'channel', 'folder', 'account', 'tenant'], 2);
+  const br = BRIDGE_VAR('/v2/boards');
+  assert.equal(terminologyCheck({ primaryTexts: ptx, relatedTexts: rtx, bridge: br, glossary: [] }).status, 'yok');
+  assert.equal(terminologyCheck({ primaryTexts: ptx, relatedTexts: rtx, bridge: br, glossary: [['board', 'tenant']] }).status, 'var');
+  assert.equal(terminologyCheck({ primaryTexts: ptx, relatedTexts: rtx, bridge: br, glossary: [['tenant', 'board']] }).status, 'var');
+});
+
+test('terim: ilgisiz sözlükler, az metin, ortak dil yok, köprüsüz → kontrol edilmedi', () => {
+  const a = T(['alpha', 'bravo', 'charlie', 'delta', 'echo', 'foxtrot', 'golf', 'hotel', 'india', 'juliet', 'board']);
+  const b = T(['kilo', 'lima', 'mike', 'november', 'oscar', 'papa', 'quebec', 'romeo', 'sierra', 'tango', 'uniform']);
+  const br = BRIDGE_VAR('/v2/boards');
+  assert.equal(terminologyCheck({ primaryTexts: a, relatedTexts: b, bridge: br, glossary: [] }).status, 'kontrol edilmedi');
+  assert.match(terminologyCheck({ primaryTexts: a, relatedTexts: b, bridge: br, glossary: [] }).reason, /ortak/);
+  assert.equal(terminologyCheck({ primaryTexts: T(['board', 'report']), relatedTexts: T(['board', 'report']), bridge: br, glossary: [] }).status, 'kontrol edilmedi');
+  assert.equal(terminologyCheck({ primaryTexts: a, relatedTexts: T(['tablo'], 3, 'tr'), bridge: br, glossary: [] }).status, 'kontrol edilmedi');
+  const same = T([...COMMON, 'board', 'metric', 'channel', 'folder']);
+  const nb = terminologyCheck({ primaryTexts: same, relatedTexts: same, bridge: { check: 'bridge', status: 'kontrol edilmedi' }, glossary: [] });
+  assert.equal(nb.status, 'kontrol edilmedi');
+});
+
+test('panel_hops: ana host\'a beş biçim, üçüncü taraf sayılmaz, host yoksa kontrol edilmedi', () => {
+  const f = facts({
+    'a.html': '<a href="https://app.famweb.dev/billing/upgrade">x</a>\n<a href="https://other.com/x">y</a>\n',
+    'b.js': "openExternal('https://app.famweb.dev/projects/42');\nwindow.open('https://app.famweb.dev/settings');\nLinking.openURL('https://app.famweb.dev/a/b');\n",
+    'c.dart': "launchUrl(Uri.parse('https://app.famweb.dev/plans'));\n",
+  });
+  const c = panelHopsCheck(f, 'app.famweb.dev');
+  assert.equal(c.check, 'panel_hops'); assert.equal(c.status, 'var');
+  assert.equal(c.detail.targets.length, 5);
+  assert.ok(c.detail.targets.includes('/projects/:p') || c.detail.targets.includes('/projects/42'));
+  assert.ok(c.evidence.every((e) => e.startsWith('r1:')));
+  assert.ok(!c.detail.targets.some((t) => /other/.test(t)));
+  assert.equal(panelHopsCheck(f, null).status, 'kontrol edilmedi');
+  assert.equal(panelHopsCheck(f, 'nowhere.dev').status, 'kontrol edilmedi');
+  assert.notEqual(panelHopsCheck(f, null).reason, panelHopsCheck(f, 'nowhere.dev').reason);
+});
+
+const WS = (o = {}) => ({ product_modes: { modes: [] }, stack: { frameworks: [] }, panel_surfaces: { pages: [] }, surfaces: { panel: { count: 0 } }, routes: { count: 0, web: [], api: [] }, _files: [], ...o });
+const RL = (map) => ({ rd: (f) => map[f] ?? null });
+const VARW = { bridge: { status: 'var' }, bridgeWrites: true };
+
+test('rol: mobil → companion; Electron/Tauri + yazma köprüsü → feeder', () => {
+  assert.equal(suggestRole(WS({ product_modes: { modes: [{ mode: 'mobile' }] } }), {}, { bridge: { status: 'var' }, bridgeWrites: false }), 'companion');
+  assert.equal(suggestRole(WS({ stack: { frameworks: ['Electron'] } }), {}, { ...VARW, rd: () => null }), 'feeder');
+  assert.equal(suggestRole(WS({ _files: ['src-tauri/tauri.conf.json'] }), {}, { ...VARW, rd: () => null }), 'feeder');
+  assert.equal(suggestRole(WS({ stack: { frameworks: ['Electron'] } }), {}, { bridge: { status: 'var' }, bridgeWrites: false, rd: () => null }), null);
+  assert.equal(suggestRole(WS({ panel_surfaces: { pages: [{ file: 'a' }] } }), {}, { ...VARW, rd: () => null }), 'feeder');
+});
+
+test('rol: Expo package.json main sdk değildir; bin + köprü → sdk; admin rotaları → admin; hiçbiri → null', () => {
+  const files = ['package.json'];
+  const expo = RL({ 'package.json': '{"name":"x","main":"expo/AppEntry.js","dependencies":{"expo":"1"}}' });
+  assert.equal(suggestRole(WS({ _files: files }), {}, { bridge: { status: 'var' }, bridgeWrites: false, rd: expo.rd }), null);
+  const bin = RL({ 'package.json': '{"name":"cli","bin":{"cli":"./cli.js"}}' });
+  assert.equal(suggestRole(WS({ _files: files }), {}, { bridge: { status: 'var' }, bridgeWrites: false, rd: bin.rd }), 'sdk');
+  assert.equal(suggestRole(WS({ _files: files }), {}, { bridge: { status: 'kontrol edilmedi' }, bridgeWrites: false, rd: bin.rd }), null);
+  const lib = RL({ 'package.json': '{"name":"lib","exports":"./i.js"}' });
+  assert.equal(suggestRole(WS({ _files: files }), {}, { bridge: { status: 'var' }, bridgeWrites: false, rd: lib.rd }), 'sdk');
+  const priv = RL({ 'package.json': '{"name":"lib","private":true,"exports":"./i.js"}' });
+  assert.equal(suggestRole(WS({ _files: files }), {}, { bridge: { status: 'var' }, bridgeWrites: false, rd: priv.rd }), null);
+  assert.equal(suggestRole(WS({ _files: ['sdk/package.json'] }), {}, { bridge: { status: 'var' }, bridgeWrites: false, rd: () => null }), 'sdk');
+  const adm = WS({ routes: { count: 3, web: [{ method: 'get', path: '/admin/users' }, { method: 'get', path: '/internal/jobs' }], api: [{ method: 'get', path: '/staff/x' }, { method: 'get', path: '/open' }] } });
+  assert.equal(suggestRole(adm, {}, { bridge: { status: 'kontrol edilmedi' }, bridgeWrites: false, rd: () => null }), 'admin');
+  assert.equal(suggestRole(WS(), {}, { bridge: { status: 'var' }, bridgeWrites: false, rd: () => null }), null);
+});
+
+// ---- analyzeFamily ----
+const CORE_ROUTES = R([['GET', '/v2/boards'], ['POST', '/v2/boards/:id/exports'], ['POST', '/oauth/token'], ['POST', '/register'], ['GET', '/health']]);
+const sideOf = (name, routes, extra = {}) => { const c = fixtureCtx(name, routes, extra); return { ws: WS(), ctx: c, facts: collectFacts(c.files, c.rd, c), texts: [] }; };
+const NAMES = ['bridge', 'contract', 'identity', 'handoff_tracking', 'paywall_path', 'terminology', 'panel_hops'];
+
+test('analyzeFamily: köprü yok → 6 kontrol kontrol edilmedi + kapsam; 7 kontrol sabit sırada', () => {
+  const p = sideOf('family-web', R([['GET', '/x']]));
+  const r = sideOf('family-core', R([['GET', '/y']]));
+  const fam = analyzeFamily({ index: 1, primary: p, related: { ...r, role: null, role_source: null }, url: null, glossary: [] });
+  assert.equal(fam.label, 'r1');
+  assert.deepEqual(fam.checks.map((c) => c.check), NAMES);
+  assert.equal(fam.checks[0].status, 'kontrol edilmedi');
+  for (const c of fam.checks.filter((x) => x.check !== 'bridge' && x.check !== 'panel_hops')) assert.equal(c.status, 'kontrol edilmedi');
+  const parts = fam.coverage.skipped.map((s) => s.part);
+  for (const n of ['bridge', 'contract', 'identity', 'handoff_tracking', 'paywall_path', 'terminology']) assert.ok(parts.includes(`family:${n}`), n);
+  assert.equal(new Set(fam.coverage.skipped.map((s) => `${s.part}|${s.reason}`)).size, fam.coverage.skipped.length);
+  assert.equal(fam.role, null); assert.equal(fam.role_source, 'bilinmiyor');
+});
+
+test('analyzeFamily: core ↔ tool, öneklar ve rol kaynağı', () => {
+  const p = sideOf('family-core', CORE_ROUTES);
+  const t = sideOf('family-tool', []);
+  t.ws = WS({ stack: { frameworks: ['Electron'] } });
+  const mk = (role, role_source) => analyzeFamily({ index: 1, primary: p, related: { ...t, role, role_source }, url: null, glossary: [] });
+  const g = mk(null, null);
+  assert.equal(g.checks[0].status, 'var');
+  assert.equal(g.role, 'feeder'); assert.equal(g.role_source, 'tahmin');
+  assert.equal(g.checks.find((c) => c.check === 'contract').status, 'yok');
+  for (const c of g.checks) for (const e of c.evidence) assert.match(e, /^(p|r1):/);
+  assert.ok(g.checks.some((c) => c.evidence.some((e) => e.startsWith('r1:'))));
+  const u = mk('sdk', 'kullanıcı');
+  assert.equal(u.role, 'sdk'); assert.equal(u.role_source, 'kullanıcı');
+  assert.equal(analyzeFamily({ index: 2, primary: p, related: { ...t, role: null, role_source: null }, url: null, glossary: [] }).label, 'r2');
+});
+
+// ---- familySignals ----
+const mkc = (check, status, extra = {}) => ({ check, status, evidence: [], ...extra });
+const FAM = (over = {}, checks = {}) => ({
+  label: 'r1', role: 'feeder', role_source: 'kullanıcı', coverage: { skipped: [] },
+  checks: NAMES.map((n) => checks[n] || mkc(n, 'kontrol edilmedi')), ...over,
+});
+const run = (fams, opts) => { const out = []; familySignals(fams, (id, sev, text, evidence) => out.push({ id, sev, text, evidence }), opts); return out; };
+
+test('sinyal: ilgisiz ya da kontrol edilmedi → sinyal yok', () => {
+  assert.deepEqual(run([FAM()]), []);
+  assert.deepEqual(run([FAM({}, { bridge: mkc('bridge', 'var', { detail: { unmatched: [], matched: [] } }), contract: mkc('contract', 'var'), identity: mkc('identity', 'var') })]), []);
+});
+
+test('sinyal: altı sinyal çıkar', () => {
+  const fam = FAM({}, {
+    bridge: mkc('bridge', 'var', { detail: { unmatched: [{ method: 'GET', path: '/teams', file: 'a.js', line: 3 }], adapter_complete: true } }),
+    contract: mkc('contract', 'yok', { evidence: ['p:openapi.yaml:1'], detail: { only_primary: [], only_related: ['x'] } }),
+    identity: mkc('identity', 'yok'), handoff_tracking: mkc('handoff_tracking', 'yok'),
+    paywall_path: mkc('paywall_path', 'yok'), terminology: mkc('terminology', 'yok'),
+  });
+  const s = Object.fromEntries(run([fam]).map((x) => [x.id, x]));
+  assert.deepEqual(Object.keys(s).sort(), ['family-contract-drift', 'family-handoff-untracked', 'family-paywall-unhandled', 'family-route-missing', 'family-second-signup', 'family-term-drift']);
+  assert.equal(s['family-route-missing'].sev, 2); assert.equal(s['family-contract-drift'].sev, 2);
+  assert.equal(s['family-second-signup'].sev, 2); assert.equal(s['family-handoff-untracked'].sev, 2);
+  assert.equal(s['family-paywall-unhandled'].sev, 1); assert.equal(s['family-term-drift'].sev, 1);
+  assert.equal(typeof s['family-route-missing'].evidence, 'string');
+});
+
+test('sinyal: önem kuralları (adapter_complete, only_related, feeder/companion)', () => {
+  const br = (ac) => mkc('bridge', 'var', { detail: { unmatched: [{ method: 'GET', path: '/t', file: 'a', line: 1 }], adapter_complete: ac } });
+  assert.equal(run([FAM({}, { bridge: br(false) })])[0].sev, 1);
+  const cd = (o) => mkc('contract', 'yok', { detail: { only_primary: ['a'], only_related: o } });
+  assert.equal(run([FAM({}, { contract: cd([]) })])[0].sev, 1);
+  assert.equal(run([FAM({}, { contract: cd(['b']) })])[0].sev, 2);
+  const id = mkc('identity', 'yok');
+  assert.equal(run([FAM({ role: 'admin' }, { identity: id })])[0].sev, 1);
+  assert.equal(run([FAM({ role: 'companion' }, { identity: id })])[0].sev, 2);
+  assert.equal(run([FAM({ role: 'sdk' }, { identity: id })])[0].sev, 1);
+});
+
+test('sinyal: tahmin ve bilinmiyor rolde önem 1 + doğrula', () => {
+  for (const src of ['tahmin', 'bilinmiyor']) {
+    const s = run([FAM({ role_source: src }, { handoff_tracking: mkc('handoff_tracking', 'yok') })])[0];
+    assert.equal(s.sev, 1); assert.match(s.text, /doğrula$/);
+  }
+  const u = run([FAM({}, { handoff_tracking: mkc('handoff_tracking', 'yok') })])[0];
+  assert.equal(u.sev, 2); assert.doesNotMatch(u.text, /doğrula$/);
+});
+
+test('sinyal: iki ilişkili repoda aynı sinyal → tek sinyal, birleşik kanıt, en yüksek önem', () => {
+  const a = FAM({ label: 'r1' }, { paywall_path: mkc('paywall_path', 'yok', { evidence: ['p:a.js:1', 'r1:b.js:2'] }), handoff_tracking: mkc('handoff_tracking', 'yok', { evidence: ['r1:x.js:1'] }) });
+  const b = FAM({ label: 'r2', role_source: 'tahmin' }, { paywall_path: mkc('paywall_path', 'yok', { evidence: ['p:a.js:1', 'r2:c.js:3'] }), handoff_tracking: mkc('handoff_tracking', 'yok', { evidence: ['r2:y.js:1'] }) });
+  const out = run([a, b]);
+  assert.equal(out.filter((x) => x.id === 'family-paywall-unhandled').length, 1);
+  const pw = out.find((x) => x.id === 'family-paywall-unhandled');
+  assert.ok(pw.evidence.includes('r1:b.js:2') && pw.evidence.includes('r2:c.js:3'));
+  assert.equal(pw.evidence.split('p:a.js:1').length, 2);
+  const h = out.find((x) => x.id === 'family-handoff-untracked');
+  assert.equal(h.sev, 2); assert.doesNotMatch(h.text, /doğrula$/);
+  assert.ok(h.evidence.includes('r1:x.js:1') && h.evidence.includes('r2:y.js:1'));
+});
+
+test('sinyal: no-conversion-events varken handoff metni anar', () => {
+  const f = FAM({}, { handoff_tracking: mkc('handoff_tracking', 'yok') });
+  assert.doesNotMatch(run([f])[0].text, /no-conversion-events/);
+  assert.match(run([f], { primarySignals: [{ id: 'no-conversion-events' }] })[0].text, /no-conversion-events/);
+  assert.match(run([f], { primarySignals: ['no-conversion-events'] })[0].text, /no-conversion-events/);
+});
