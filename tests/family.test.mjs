@@ -982,3 +982,28 @@ test('wrapper tabanı: aynı adlı birden çok const root arasında sarmalayıc�
   assert.ok(!f.bases.some((b) => b.name === 'trim'));
   assert.equal(f.calls.find((c) => c.path === '/me')?.base, 'apiRoot');
 });
+
+test('r5: birleştirilmiş yol argümanları parametre segmenti olur', () => {
+  const src = [
+    'function request(path, schema) { return fetch(`${root}${path}`); }',
+    'request("/deployments/" + id(deploymentId) + "/cancel", s);',
+    'request("/boards/" + boardId, s);',
+    'request("/log?after=" + n);',
+    'request("/v" + n + "/x", s);',
+    "request('/plain', s);",
+  ].join('\n');
+  const f = facts({ 'src/c.ts': src });
+  const paths = f.calls.map((c) => c.path);
+  assert.ok(paths.includes('/deployments/:p/cancel') && paths.includes('/boards/:p') && paths.includes('/log') && paths.includes('/plain'));
+  const partial = f.calls.find((c) => c.partial);
+  assert.equal(partial.path, '/v'); assert.equal(f.calls.filter((c) => c.partial).length, 1);
+  assert.equal(f.calls.find((c) => c.path === '/boards/:p').partial, undefined);
+});
+
+test('r5: kısmi çağrı unmatched listesine girmez ama eşleşebilir', () => {
+  const rf = mem({ 'src/c.ts': 'function request(path) { return fetch(`${root}${path}`); }\nrequest("/v" + n + "/x");\nrequest("/api/me" + n);\nrequest("/api/other");\nrequest("/api/more");' });
+  const p = mem({ 'server.js': 'x' }, [{ method: 'GET', path: '/api/me', file: 's.js' }, { method: 'GET', path: '/api/team', file: 's.js' }]);
+  const b = bridgeCheck(p.c, p.f, rf.c, rf.f, 'x.dev');
+  assert.ok(!b.detail.unmatched.some((u) => u.path === '/v'));
+  assert.ok(b.detail.matched.some((m) => m.path === '/api/me'));
+});
