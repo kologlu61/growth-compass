@@ -645,7 +645,7 @@ export function contractCheck(primaryCtx, relatedCtx, { label = 'r1' } = {}) {
     if (!da || !db || (!da.keys.length && !db.keys.length)) { reason ||= `sözleşme dosyası ayrıştırılamadı: ${!da || !da.keys.length ? `p:${a}` : `${label}:${b}`}`; continue; }
     const A = new Set(da.keys); const B = new Set(db.keys);
     const common = [...A].filter((k) => B.has(k)).length;
-    const ratio = common / Math.max(1, Math.min(A.size, B.size));
+    const ratio = common / Math.max(1, Math.max(A.size, B.size));
     const sameTitle = da.title && db.title && da.title === db.title;
     if (!(ratio >= 0.5 || sameTitle)) { reason ||= `aynı adlı ama ilgisiz sözleşme (${a})`; continue; }
     compared++;
