@@ -1,0 +1,33 @@
+openapi: 3.0.0
+info:
+  title: Family Core API
+  version: 1.0.0
+paths:
+  /v2/boards:
+    get:
+      summary: List boards
+  /v2/boards/{id}/exports:
+    post:
+      summary: Export a board
+  /oauth/token:
+    post:
+      summary: Exchange credentials
+  /register:
+    post:
+      summary: Create account
+components:
+  schemas:
+    Board:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+    Export:
+      type: object
+      properties:
+        id:
+          type: string
+        status:
+          type: string
