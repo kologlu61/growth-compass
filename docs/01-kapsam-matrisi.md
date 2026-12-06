@@ -15,7 +15,7 @@ Hedef sürüm, ilk saha testinin geri bildirimine göre değişebilir.
 | 3 | Önce alt sayfalar ve menü, ana sayfa en son; hero → 1. kitle → 2. kitle | ✅ | `skills/03` | v0.1 |
 | 4 | Rakip karşılaştırma / simülasyon / A/B gerekli mi | ✅ | `skills/04` karar kuralları | v0.1 |
 | 5 | Adım 0: iş modeli keşfi + "bunu eklersen katkısı" döngüsü | ✅ | orkestratör + `business-archetypes.md` (yüzde yerine ICE) | v0.1 |
-| 6 | Hibrit npx + SKILL.md | 🟡 | CLI var; **npm'de yayımlanmadı** | v0.2 |
+| 6 | Hibrit npx + SKILL.md | ✅ | CLI npm'de yayında (`npx growth-compass`, ilk yayın 0.5.4, 2026-12-06) | v0.2 |
 | 7 | 3 evre otomatik tespiti (fikir / panel / panel + vitrin) | ✅ | tarayıcı evreyi buluyor; fikir aşaması akışı `skills/00…/references/idea-stage.md` (sorular, varsayım haritası, en küçük doğrulama, MVP) | v0.2.1 |
 | 8 | Piyasadaki repoların artısını al, açığını kapat | ✅ | v0.5.1: `docs/rakip-repolar.md` altı repoyu (2026-12-06 itibarıyla doğrulanmış) ve dalgalara bağlı "Alınacaklar" tablosunu içerir | v0.5.1 |
 | 9 | Programatik SEO, dinamik JSON-LD, iddia ↔ SEO uyumu | ✅ | v0.5: tarayıcı `seo.pseo` aday varlıklarını (kanıtlı/belirsiz), JSON-LD toplamayı ve 4 sinyali verir; `skills/05` B adayları okur, parçacığı `«DOĞRULA: …»` kuralıyla yazar | v0.5 |
@@ -57,7 +57,7 @@ Hedef sürüm, ilk saha testinin geri bildirimine göre değişebilir.
 
 ## Özet
 
-- **Toplam 44 madde (v0.5.2 sonrası):** ✅ 43 · 🟡 1 · ❌ 0 (v0.5.2: 35 tamamlandı; kalan 🟡: npm yayını)
+- **Toplam 44 madde (v0.5.4 sonrası):** ✅ 44 · 🟡 0 · ❌ 0 (v0.5.4: npm yayını tamamlandı)
 - v0.5.1 sonrası: ✅ 42 · 🟡 1 · ❌ 1
 - v0.5 sonrası: ✅ 40 · 🟡 2 · ❌ 2 (9 ve 36 tamamlandı)
 - v0.4.2 sonrası: ✅ 38 · 🟡 4 · ❌ 2 (44 eklendi, 40 tamamlandı)
@@ -88,7 +88,7 @@ Konuşmadan kalan hiçbir madde düşmez; her biri bir dalgaya bağlı:
 | 4 | v0.5 ✅ | 9 pSEO aday varlıkları + JSON-LD, 36 skor kartı (yalnız sayımlar, SVG rozet) | İkisi de tarayıcı çıktısından deterministik; skor kartı pSEO sayımlarını da gösterir |
 | 5 | v0.5.x | 12 ürün odaklı içerik (panel kanıtıyla blog/sosyal, lead magnet), 8 `docs/rakip-repolar.md` | İçerik, 43'ün yüzey kanıtlarını ve 9'un varlıklarını kullanır |
 | — | ayrı belge | 35 gelir modeli | Ürün dışı strateji |
-| — | kullanıcı | 6 npm yayını | `npm login` kullanıcıda; hazır olunca |
+| — | kullanıcı ✅ | 6 npm yayını | 0.5.4 ile yayımlandı (2026-12-06) |
 
 ## v0.2.1 — ilk saha testinden gelenler
 

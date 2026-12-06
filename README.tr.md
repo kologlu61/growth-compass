@@ -6,7 +6,7 @@
 
 Bir **ajan skill** paketidir (Claude Code, Cursor, Codex ve `SKILL.md` okuyan her ajan) ve **sıfır bağımlılıklı bir Node.js tarayıcısı** içerir. Düşünme işini mevcut yapay zekâ aboneliğin yapar; ek API anahtarı gerekmez.
 
-> Durum: **v0.5.4, erken sürüm.** npm'de henüz yayımlanmadı; o zamana kadar repoyu klonlayıp `npx growth-compass` yerine `node <klon>/bin/cli.js` kullan. Geriye dönük uyumsuz değişiklikler olabilir.
+> Durum: **v0.5.4, erken sürüm.** npm'de yayında: `npx growth-compass`. Geriye dönük uyumsuz değişiklikler olabilir.
 
 ## Ne yapar
 

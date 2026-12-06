@@ -6,7 +6,7 @@
 
 It's a set of **agent skills** (Claude Code, Cursor, Codex, any agent that reads `SKILL.md`) plus a **zero-dependency Node.js scanner**. Your existing AI subscription does the thinking; no extra API key.
 
-> Status: **v0.5.4 — early.** Not on npm yet; until then clone the repo and use `node <clone>/bin/cli.js` instead of `npx growth-compass`. Expect breaking changes.
+> Status: **v0.5.4 — early.** On npm: `npx growth-compass`. Expect breaking changes.
 
 ## What it does
 
