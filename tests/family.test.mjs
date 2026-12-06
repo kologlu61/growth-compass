@@ -856,3 +856,16 @@ test('sinyal: no-conversion-events varken handoff metni anar', () => {
   assert.match(run([f], { primarySignals: [{ id: 'no-conversion-events' }] })[0].text, /no-conversion-events/);
   assert.match(run([f], { primarySignals: ['no-conversion-events'] })[0].text, /no-conversion-events/);
 });
+
+test('perf: yalnız ilgili dosyalar okunur, uzun satır doğrusal taranır', () => {
+  const map = { 'blob.gz': 'x'.repeat(300 * 1024), 'logo.png': 'y', 'app.js': "fetch('/ok')", '.env.example': 'A_URL=http://h.x.dev', 'package.json': '{}', 'v.html': '<a href="https://a.x.dev/p">x</a>' };
+  const seen = [];
+  const files = Object.keys(map).sort();
+  const f = collectFacts(files, (x) => { seen.push(x); return map[x] ?? null; });
+  assert.deepEqual(seen.filter((x) => x === 'blob.gz' || x === 'logo.png'), []);
+  assert.deepEqual(f.calls.map((c) => c.path), ['/ok']);
+  assert.equal(f.opens.length, 1);
+  assert.deepEqual(f.skipped, []);
+  const big = collectFacts(['x.js'], () => `fetch('/a');${'a'.repeat(6000)}`);
+  assert.deepEqual(big.calls, []);
+});
