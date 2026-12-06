@@ -196,6 +196,18 @@
         "mobile-no-deep-link",
         "mobile-no-store-link"
       ]
+    },
+    {
+      "need": "content",
+      "when": "İçerik tohumu brief'e dönüştü (skill 08)",
+      "skills": [
+        "marketing-skills:content-strategy",
+        "marketing-skills:social",
+        "marketing-skills:lead-magnets",
+        "marketing-skills:copy-editing"
+      ],
+      "source": "https://github.com/coreyhaines31/marketingskills",
+      "signals": []
     }
   ]
 }

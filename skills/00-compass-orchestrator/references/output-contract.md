@@ -16,11 +16,34 @@ Araçtan bağımsızdır: düz Markdown + JSON. İnsan da başka bir ajan da oku
 | `05-acquisition-drift.md` | 05 | Mesaj eşleşmesi, ölçüm olayları, drift kontrolü |
 | `06-measurement-plan.md`, `tracking-plan.json` | 06 | ≤8 huni olayı, tetik, karar, rıza, kabul testi |
 | `07-panel-surfaces.md` | 07 | kapsam (tarayıcı + elle), yüzey tablosu (`SÜRDÜRÜYOR/ZAYIF/KOPUK/KAPILI`), ilk ekran yolu, terim sözlüğü, canlıda doğrula, tasarım devri; ≤10 bulgu |
+| `workspace.content` (`code-map.json` içinde) | tarayıcı | `content`: `seeds[]` (`id`, `kind`: `undersold/shipped/calculator/pseo_hub/stuck_screen`, `key`, `title_hint`, `audience_hint: null`, `evidence[]`, `channels[]`, `handoff`: `content/free-tool/seo`, varsa `duplicate_of`), `truncated`, `existing` (`count`, `titles`), `coverage.skipped` (`part: 'content:<tür>'`); skill 08 okur |
+| `08-content-briefs.md` | 08 | kapsam, kanıt turu (numaralı soru listesi + cevaplar), tohum başına brief (kitle, acı, açı, kanıt, izinli iddialar, kanal, CTA + `impact-ledger` kartı önerisi), açık `«DOĞRULA: …»`, devir, yayın öncesi sonucu |
 | `live-telemetry.json` | ajan (MCP) | Salt okunur toplu canlı veri; kaynak + pencere; kişisel veri yok (`growth-compass telemetry check`) |
 | `decisions.md` | orkestratör | Karar kaydı |
 | `truth-overrides.yaml` | kullanıcı/orkestratör | Bilinçli istisnalar |
 | `TASKS.md` | orkestratör | Onaylanan işler: atomik, kabul kriterli, devir hedefli |
 | `impact-ledger.json` | CLI (`growth-compass ledger`) | Yayına alınan değişikliklerin gözlem kartları; sonuç gözlemdir, nedensellik değil |
+
+## Eksik bilgi işareti ve kanıt turu
+
+Tek işaret: **`«DOĞRULA: …»`** (içinde eksik bilginin ne olduğu yazılır, ör. `«DOĞRULA: plan başına proje limiti»`). Başka biçimler (köşeli parantezli etiketler, işaretsiz "doğrula:" satırları) kullanılmaz; testle korunur.
+
+**Kanıt turu:** metin, brief ya da JSON-LD yazımı başlamadan önce o işin bütün `«DOĞRULA: …»` maddeleri **tek bir numaralı soru listesi** olarak kullanıcıya sorulur (etkileşimsiz koşuda `decisions.md`'ye `BEKLİYOR`). Cevaplanan madde kanıt olur; cevaplanmayan işaret çıktıda kalır ve o parça yayınlanmaz. Uygulayanlar: skill 05 (B, JSON-LD) ve skill 08 (Adım 1).
+
+## `.agents/product-marketing.md` eşlemesi (marketingskills uyumu)
+
+Dosya varsa **girdi** olarak okunur. Yoksa ya da eskiyse (pusula çıktılarından daha eski) orkestratör aşağıdaki eşlemeyle bir **taslak** önerir:
+
+| marketingskills bölümü | Kaynak |
+|---|---|
+| Product Overview | `state.json` + `01-truth-audit.md` |
+| Target Audience, Personas, Problems & Pain Points | `02-audience-pains.md` |
+| Competitive Landscape | `04-growth-lab.md` |
+| Proof Points | iddia kaydında doğrulanmış (`DOĞRU`) iddialar |
+| Goals | `strategy-map.md` |
+| Differentiation, Objections, Switching Dynamics, Customer Language, Brand Voice | kaynak yok: `«DOĞRULA: …»` olarak boş bırakılır |
+
+**Yazma kapısı:** dosya kullanıcının reposuna yazıldığı için yalnız **karar kapısıyla** yazılır. Dosya varsa önce **fark** gösterilir; onaydan sonra `## Changelog` bölümüne tarihli bir satır eklenir (mevcut bölüm başlığı korunur). Onay yoksa taslak yalnız `.growth-context/` altında kalır.
 
 ## state.json şeması (0.2)
 

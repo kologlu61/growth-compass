@@ -18,6 +18,7 @@ Girdi: `state.json`, `01`, `02`, `strategy-map.md`, `code-map.json` (analytics_e
 - **Programatik SEO fırsatı:** adayları `code-map.json` → `workspace.seo.pseo` alanından oku (varlık, rota, tablo/koleksiyon, `count` (koleksiyondaki dosya/öğe sayısı), `public`, `published`, `sitemap`, `jsonld_types`). Her aday için: kanıt, arama niyeti hipotezi `[HİPOTEZ]`, kalite riski (ince içerik: `count` ve tablonun alanları bağlamında; alanları şemadan oku).
   - `public: belirsiz` adayı **"doğrula"** olarak sun ve **sahibine sor** (herkese açık mı?); kanıtlı sayma.
   - Sinyaller: `pseo-unpublished-entity` (varlık var, herkese açık sayfa yok), `pseo-template-no-jsonld` (şablonda JSON-LD yok), `pseo-not-in-sitemap` (sitemap'te yok), `jsonld-claim-mismatch` (JSON-LD ↔ kod/vitrin uyumsuz).
+- **Kanıt turu:** JSON-LD ya da SEO metni yazmadan önce bütün `«DOĞRULA: …»` maddelerini tek numaralı soru listesi olarak kullanıcıya sor (tanım: `../00-compass-orchestrator/references/output-contract.md`); cevaplanmayan işaret çıktıda kalır, o parça yayınlanmaz.
 - **JSON-LD parçacığı:** yalnız kanıtlı değerlerle yaz; bilinmeyen değer `«DOĞRULA: …»` olur (uydurma yok). `aggregateRating` yalnız gerçek bir yorum kaynağı varsa önerilir.
 - `jsonld-claim-mismatch` bulgusunu skill 01'in iddia denetimine kaynak olarak devret.
 - Mevcut SEO sözleşmesi (başlık, açıklama, canonical, hreflang, şema, sitemap, llms.txt) — testle korunuyor mu?
@@ -52,6 +53,8 @@ Komutlar (kart dosyasını elle yazma):
 - `growth-compass ledger list`.
 
 `observe` öncesi `live-telemetry.json`'ı **yenile**: güncel pencere kart açılışından sonra başlamıyorsa ya da baseline penceresiyle aynı uzunlukta değilse sonuç `VERİ YETERSİZ` olur ve kart açık kalır.
+
+İçerik brief'lerinin (skill 08) ölçümü de burada kart olur: 08'in önerdiği `impact-ledger` kartı aynı `ledger add` komutuyla açılır.
 
 Metrik adı `tracking-plan.json` olay adı ya da `live-telemetry.json` metriğidir. Rapora "X, Y'yi artırdı" yazma; "X sonrası Y'de artış gözlendi (güven: düşük, aynı dönemde 12 commit)" yaz.
 

@@ -80,7 +80,7 @@ test('panel sinyalleri devre bağlı', () => {
   const j = JSON.parse(fs.readFileSync('connectors/trusted-skills.json', 'utf8'));
   const all = j.handoffs.flatMap((h) => h.signals || []);
   for (const s of ['panel-empty-no-action', 'limit-no-upgrade-path', 'paywall-before-value', 'term-drift', 'panel-no-help']) assert.ok(all.includes(s), s);
-  assert.equal(j.handoffs.length, 15);
+  assert.equal(j.handoffs.length, 16);
 });
 test('README skill listesi 07 yi içerir', () => {
   for (const f of ['README.md', 'README.tr.md']) assert.match(fs.readFileSync(f, 'utf8'), /07-panel-growth-surfaces/, f);
@@ -212,5 +212,49 @@ test('README kart', () => {
     assert.ok(t.includes(`](${img})`), f);
     assert.ok(fs.existsSync(img), img);
     assert.match(t, /v0\.5\.0/, f);
+  }
+});
+
+// v0.5.1 ürün odaklı içerik (skill 08)
+const walkMd = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walkMd(path.join(d, e.name)) : e.name.endsWith('.md') ? [path.join(d, e.name)] : []));
+test('skill 08 kanıt turu ve devir adımlarını anar', () => {
+  const t = rd('skills/08-product-led-content/SKILL.md');
+  for (const w of ['«DOĞRULA:', 'pre-publish.md', 'check --changed', '08-content-briefs.md', 'duplicate_of', 'workspace.content', 'pseo_hub', 'stuck_screen', '07', '04', 'impact-ledger', '05']) assert.ok(t.includes(w), w);
+  assert.match(t, /^---\nname: growth-compass-product-led-content\ndescription: Use when /);
+});
+test('pre-publish listesi iki dilde', () => {
+  const t = rd('skills/00-compass-orchestrator/references/pre-publish.md');
+  const iTr = t.indexOf('\n## TR\n');
+  const iEn = t.indexOf('\n## EN\n');
+  assert.ok(iTr >= 0 && iEn >= 0, 'başlıklar');
+  const bullets = (s) => s.split('\n').filter((l) => /^- \S/.test(l)).length;
+  const next = (i) => { const m = t.slice(i + 6).search(/\n## /); return m < 0 ? t.length : i + 6 + m; };
+  const tr = t.slice(iTr, next(iTr)), en = t.slice(iEn, next(iEn));
+  assert.ok(bullets(tr) >= 15 && bullets(tr) <= 30, `TR ${bullets(tr)}`);
+  assert.ok(bullets(en) >= 15 && bullets(en) <= 30, `EN ${bullets(en)}`);
+  for (const w of ['check --changed', 'duplicate_of']) assert.ok(t.includes(w), w);
+});
+test('sözleşme content ve product-marketing eşlemesini anar', () => {
+  const t = rd('skills/00-compass-orchestrator/references/output-contract.md');
+  for (const w of ['workspace.content', 'product-marketing.md', 'Proof Points', '«DOĞRULA: …»', '08-content-briefs.md', '## Changelog']) assert.ok(t.includes(w), w);
+});
+test('orkestratör product-marketing taslağını anar', () => {
+  const t = rd('skills/00-compass-orchestrator/SKILL.md');
+  assert.ok(t.includes('product-marketing.md'));
+  assert.ok(t.includes('08-product-led-content'));
+});
+test('content devri var', () => {
+  const j = JSON.parse(rd('connectors/trusted-skills.json'));
+  const h = j.handoffs.find((x) => x.need === 'content');
+  assert.ok(h);
+  assert.equal(h.skills.length, 4);
+  for (const s of ['marketing-skills:content-strategy', 'marketing-skills:social', 'marketing-skills:lead-magnets', 'marketing-skills:copy-editing']) assert.ok(h.skills.includes(s), s);
+});
+test('skill\'lerde tek eksik bilgi işareti', () => {
+  for (const f of walkMd('skills')) {
+    const t = rd(f);
+    assert.ok(!t.includes('[NEEDS INPUT'), `${f} NEEDS INPUT`);
+    assert.ok(!t.includes('[DOĞRULA'), `${f} [DOĞRULA`);
+    assert.ok(!/(^|[^«])DOĞRULA:/.test(t), `${f} guillemetsiz DOĞRULA:`);
   }
 });

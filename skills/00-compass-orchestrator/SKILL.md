@@ -41,10 +41,13 @@ Adım 4c Panel yüzeyleri       → 07-panel-surfaces.md (skills/07-panel-growth
 Adım 5  Sayfa ağı (istenirse) → 03-site-map.md         (önce alt sayfalar+menü, ana sayfa EN SON)
 Adım 6  Büyüme laboratuvarı   → 04-growth-lab.md       (rakip tablosu / simülasyon / A/B gerekli mi — karar kuralıyla)
 Adım 7  Edinme ve drift       → 05-acquisition-drift.md (mesaj eşleşmesi, ölçüm olayları, drift)
+Adım 8  İçerik (isteğe bağlı) → 08-content-briefs.md (skills/08-product-led-content) (kullanıcı içerik isterse ya da `workspace.content` içinde `undersold` tohumu varsa önerilir; önce kanıt turu, yazım devredilir)
 Çıkış   decisions.md + TASKS.md + devir listesi + (team) rol paketleri
 ```
 
 **Skor kartı.** Taramayı her çalıştırışta sohbet dilini `--lang` ile geç (her komut örneğinde). Tarama `scorecard.svg`, `badge.svg` ve `scorecard.md` yazar; rapor sonunda kartın yolunu ver ve kartın **yalnız sayım** içerdiğini (ad, yol, rota yok) söyle. Kartı paylaşıp paylaşmamak kullanıcının kararıdır; otomatik paylaşım yok. pSEO adayları ve `seo` verisi `code-map.json` → `workspace.seo` altındadır (skill 05 B).
+
+**Ürün bağlamı dosyası (`.agents/product-marketing.md`).** Varsa girdi olarak oku (tarama bulur). Yoksa ya da pusula çıktılarından eskiyse, pusula çıktılarından bölüm başlıklarıyla bir **taslak öner** (eşleme: `references/output-contract.md`). Dosya kullanıcının reposuna yazıldığı için **karar kapısı** şarttır: varsa önce farkı göster, onaydan sonra yaz ve `## Changelog` satırı ekle; onay yoksa yazma.
 
 **Evre özel akışları:** `phase=idea` (kod yok) → `references/idea-stage.md`. `lifecycle=production` → her öneri `references/production-safety.md` süzgecinden geçer.
 

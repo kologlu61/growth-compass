@@ -131,7 +131,7 @@ test('özet SEO ve pSEO bölümü, CLI kart satırı', () => {
 
 test('devirler: sayı 15, dört yeni sinyal seo devrinde', () => {
   const j = JSON.parse(fs.readFileSync('connectors/trusted-skills.json', 'utf8'));
-  assert.equal(j.handoffs.length, 15);
+  assert.equal(j.handoffs.length, 16);
   for (const id of ['pseo-unpublished-entity', 'pseo-template-no-jsonld', 'pseo-not-in-sitemap', 'jsonld-claim-mismatch']) {
     assert.equal(j.handoffs.find((h) => (h.signals || []).includes(id))?.need, 'seo', id);
   }

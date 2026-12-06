@@ -225,7 +225,7 @@ test('--landing yalnız i18n türü çalıştırır', () => {
 // ---- devirler ----
 test('her yeni sinyal bir devirde, devir sayısı 15', () => {
   const j = JSON.parse(fs.readFileSync('connectors/trusted-skills.json', 'utf8'));
-  assert.equal(j.handoffs.length, 15);
+  assert.equal(j.handoffs.length, 16);
   const need = (id) => j.handoffs.find((h) => (h.signals || []).includes(id))?.need;
   assert.equal(need('api-no-quickstart'), 'cro');
   assert.equal(need('api-key-path-missing'), 'cro');
