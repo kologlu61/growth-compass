@@ -136,6 +136,18 @@
       ]
     },
     {
+      "need": "local-seo",
+      "when": "Şehir/konum sayfaları ya da yerel hizmet vitrini: işletme profili (harita), NAP tutarlılığı, LocalBusiness yapısal verisi",
+      "skills": [
+        "seo-local",
+        "seo-maps"
+      ],
+      "source": "ortam",
+      "signals": [
+        "local-seo-no-localbusiness"
+      ]
+    },
+    {
       "need": "planning",
       "when": "Onaylanan işler uygulama planına dönüşecek",
       "skills": [
@@ -158,7 +170,9 @@
         "security-audit"
       ],
       "source": "ortam",
-      "signals": []
+      "signals": [
+        "api-route-no-auth"
+      ]
     },
     {
       "need": "analytics-setup",

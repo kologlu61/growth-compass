@@ -80,7 +80,7 @@ test('panel sinyalleri devre bağlı', () => {
   const j = JSON.parse(fs.readFileSync('connectors/trusted-skills.json', 'utf8'));
   const all = j.handoffs.flatMap((h) => h.signals || []);
   for (const s of ['panel-empty-no-action', 'limit-no-upgrade-path', 'paywall-before-value', 'term-drift', 'panel-no-help']) assert.ok(all.includes(s), s);
-  assert.equal(j.handoffs.length, 16);
+  assert.equal(j.handoffs.length, 17);
 });
 test('README skill listesi 07 yi içerir', () => {
   for (const f of ['README.md', 'README.tr.md']) assert.match(fs.readFileSync(f, 'utf8'), /07-panel-growth-surfaces/, f);

@@ -92,6 +92,7 @@ Dosya varsa **girdi** olarak okunur. Yoksa ya da eskiyse (pusula çıktılarınd
 | `EŞLEŞİYOR` / `KISMİ` / `KOPUK` | Mesaj eşleşmesi (05-C): sorgu/reklam başlığı ↔ iniş sayfası ↔ kayıt satırı |
 | `DOĞRU (kapılı)` | Cümle vitrinde bayrak/koşul arkasında; kapı kapalıyken görünmüyor. Bulgu değil |
 | `KİTLE UYUMSUZ` | Metin doğru ama hizmet edilemeyen kitleyi çağırıyor (ör. bir rakibin kullanıcılarını çağırıp onların en yaygın ihtiyacını desteklememek) |
+| `TERS` | Kod iddianın tersini yapıyor (ör. "verileriniz saklanmaz" ama içerik tabloya yazılıyor; "sınırsız" ama limit zorlanıyor). En yüksek öncelik: vitrin yanlış bilgi veriyor |
 | `KAYNAK ÇELİŞKİSİ` | Girdi belgesi kendi içinde çelişiyor (ör. kayıt kendi yasakladığı cümleyi örnek veriyor) |
 | `ESKİMİŞ` | Girdi belgesi, sonradan tarihlenmiş bir kararla geçersizleşmiş |
 | `KANIT YOK` | Karar verilemedi |

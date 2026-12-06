@@ -61,3 +61,13 @@ test('yalnız eğitim botu engeli, AI arama görünürlüğü kapalı diye sunul
   assert.match(s.msg, /eğitim/);
   assert.doesNotMatch(s.msg, /alıntılayamaz/);
 });
+
+test('şehir sayfası adayı var, LocalBusiness JSON-LD yok: yerel SEO sinyali', () => {
+  const got = []; const add = (id) => got.push(id);
+  seoSignals({ geo: null, checks: [], pseo: { items: [{ entity: 'city', sources: ['route'], evidence: ['route:/<slug:city>-kuafor-randevu'] }] }, jsonld: { code: [{ types: ['WebSite'] }] } }, add);
+  assert.ok(got.includes('local-seo-no-localbusiness'));
+  const got2 = []; seoSignals({ geo: null, checks: [], pseo: { items: [{ entity: 'city', sources: ['route'] }] }, jsonld: { code: [{ types: ['HairSalon'] }] } }, (id) => got2.push(id));
+  assert.ok(!got2.includes('local-seo-no-localbusiness'));
+  const got3 = []; seoSignals({ geo: null, checks: [], pseo: { items: [{ entity: 'integration' }] }, jsonld: { code: [] } }, (id) => got3.push(id));
+  assert.ok(!got3.includes('local-seo-no-localbusiness'));
+});

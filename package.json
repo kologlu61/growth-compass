@@ -24,7 +24,7 @@
   },
   "scripts": {
     "scan": "node scripts/scan-workspace.mjs",
-    "test": "node --test tests/*.test.mjs"
+    "test": "node --import ./tests/setup-tmp.mjs --test tests/*.test.mjs"
   },
   "keywords": [
     "claude-code",

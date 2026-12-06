@@ -90,6 +90,14 @@ export function pseoCandidates({ ctx, landingCtx = null, classifySurface, liveSi
       if (r.auth === true) continue;
       if (r.action && NON_CONTENT_ACTION.test(r.action)) continue;
       const segs = normPath(r.path).split('/').filter(Boolean);
+      // Parametre + metin tek segmentte (/<slug:city>-kuafor-randevu, /kuafor-{city}): yerel/programatik açılış sayfası
+      const mixed = segs.length === 1 && /^(?:[\p{L}\d-]{3,}-)?:p(?:-[\p{L}\d-]{3,})?$/u.test(segs[0]) && segs[0] !== ':p';
+      if (mixed) {
+        const pname = (String(r.path).match(/<(?:\w+:)?(\w+)>|\{(\w+)\??\}|\[(\w+)\]|:(\w+)/) || []).slice(1).find(Boolean) || 'item';
+        const page = r.page || null; const surface = page ? classifySurface(page) : null;
+        if (!(surface && NON_PUBLIC_SURFACE.has(surface))) eligible.push({ r, src, si, np: '/' + segs.join('/'), first: segs[0], seg: pname, entity: entityName(pname), page, surface });
+        continue;
+      }
       const first = segs.find((s) => !s.includes(':p'));
       if (!first || EXCLUDED_FIRST.test(first)) continue;
       if (!segs[segs.length - 1].includes(':p')) continue; // yalnız :p ile biten ayrıntı sayfası; eylem rotaları (/x/:p/confirm) aday değil
@@ -639,6 +647,11 @@ export function geoCheck({ ctx, landingCtx = null, hasStorefront }) {
 // add(id, severity, text, evidence: string). seo tanımsızsa (ilişkili repolar) hiçbir şey yapmaz.
 export function seoSignals(seo, add) {
   if (!seo) return;
+  // Yerel SEO: şehir/ilçe/konum sayfası adayı var ama yerel işletme yapısal verisi yok
+  const LOCAL_ENTITY = /^(city|cities|sehir|il|ilce|district|location|konum|region|bolge|town|neighbou?rhood|semt|mahalle|area)$/i;
+  const LOCAL_LD = /LocalBusiness|Store|Restaurant|Salon|BeautySalon|HairSalon|Dentist|MedicalBusiness|RealEstateAgent|AutoRepair|HomeAndConstructionBusiness|ProfessionalService|LodgingBusiness|FoodEstablishment|HealthAndBeautyBusiness|SportsActivityLocation|Place/;
+  const localItems = (seo.pseo?.items || []).filter((x) => LOCAL_ENTITY.test(String(x.entity || '')) && (x.sources || []).some((s) => s !== 'table'));
+  if (localItems.length && !(seo.jsonld?.code || []).some((c) => (c.types || []).some((t) => LOCAL_LD.test(t)))) add('local-seo-no-localbusiness', 1, `Şehir/konum sayfası adayı var (${localItems.map((x) => x.entity).join(', ')}) ama yerel işletme yapısal verisi (LocalBusiness ve alt türleri) bulunamadı; harita/yerel aramada işletme bilgisi (ad, adres, telefon) makinece okunmaz.`, localItems.flatMap((x) => x.evidence || []).slice(0, 2).join(', '));
   const geo = seo.geo;
   if (geo?.all_crawlers_blocked) add('geo-all-crawlers-blocked', 2, 'robots.txt tüm botlara siteyi kapatıyor (User-agent: * / Disallow: /); arama motorları ve AI asistanları vitrini göremez. Bilinçli değilse açılış öncesi düzeltilmeli.', geo.robots_txt || '');
   else if (geo?.ai_crawlers_blocked?.length) {
