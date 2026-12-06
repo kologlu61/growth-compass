@@ -46,3 +46,13 @@ test('plan tablosu var ama sütunları okunamıyorsa sessiz sıfır değil, kaps
   assert.ok((r2.coverage?.skipped || []).some((s) => s.part === 'pricing:limit_columns' && /plans/.test(s.reason)), JSON.stringify(r2.coverage));
   assert.ok(map.workspace.pricing.limit_enforcement.some((c) => c.column === 'max_seats'));
 });
+
+test('config/ dışındaki plan tanım dosyası (src/lib/plans.ts) plan kaynağı sayılır', () => {
+  const d = mk({
+    'package.json': JSON.stringify({ dependencies: { next: '15' } }),
+    'src/lib/plans.ts': "export const PLANS = { free: { maxDocuments: 10 }, pro: { maxDocuments: 500 } };\n",
+    'src/lib/plans.test.ts': 'x',
+  });
+  const p = scanFull(d).map.workspace.pricing;
+  assert.deepEqual(p.plan_config_files, ['src/lib/plans.ts']);
+});

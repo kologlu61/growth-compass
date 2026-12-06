@@ -513,7 +513,8 @@ function detectPricing(base, files, schema) {
   }
   const byName = {};
   for (const s of limitSignals) (byName[s.name] ??= []).push(s.file);
-  const configPlans = files.filter((f) => /config\/.*(plan|pricing|billing|subscription)\w*\.(php|ts|js|json)$/i.test(f));
+  const configPlans = files.filter((f) => (/config\/.*(plan|pricing|billing|subscription)\w*\.(php|ts|js|json)$/i.test(f)
+    || /(^|\/)(plans?|pricing|tiers?|packages?)\.(ts|js|mjs|json|py|rb)$/i.test(f)) && !/\.(test|spec)\.|(^|\/)tests?\/|(^|\/)(package|composer)\.json$/.test(f));
   // Plan tablosu sütunları (migration'lardan) ve her limit sütununun kodda kaç yerde geçtiği.
   // Hiç geçmeyen limit sütunu = "vitrinde/katalogda var ama zorlanmıyor olabilir" sinyali (hüküm değil).
   const planColumns = [];
