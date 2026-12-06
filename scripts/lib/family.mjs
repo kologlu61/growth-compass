@@ -199,29 +199,41 @@ function scanCandidates(F, f, t, line, lang, skip) {
 const WRAP_PARAM = 'path|url|endpoint|route|p|uri|pathname';
 const WRAP_DEF = [
   new RegExp(String.raw`\bfunction\s+([A-Za-z_$][\w$]*)\s*(?:<[^(]*>)?\(\s*(${WRAP_PARAM})\b`, 'g'),
-  new RegExp(String.raw`\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*(?::[^=]+?)?=\s*(?:async\s+)?(?:function\s*[\w$]*\s*)?\(\s*(${WRAP_PARAM})\b`, 'g'),
+  new RegExp(String.raw`\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*(?::[^=]+?)?=\s*(?:async\s+)?(?:function\s*[\w$]*\s*)?(?:<[^(]*>\s*)?\(\s*(${WRAP_PARAM})\b`, 'g'),
 ];
-function bodyOf(t, from) {
+function bodyOf(t, start) {
+  let from = start;
+  for (let i = start, d = 1; i < Math.min(t.length, start + 2000); i++) { if (t[i] === '(') d++; else if (t[i] === ')' && --d === 0) { from = i + 1; break; } }
   const arrow = t.indexOf('=>', from); const brace = t.indexOf('{', from);
   const inline = arrow !== -1 && arrow - from < 300 && !/^\s*\{/.test(t.slice(arrow + 2, arrow + 40)) && (brace === -1 || brace > arrow);
-  const win = t.slice(from, from + 4000).split('\n').slice(0, inline ? 5 : 60).join('\n');
+  const win = t.slice(from, from + 12000).split('\n').slice(0, inline ? 5 : 200).join('\n');
   if (inline) return win;
   const o = win.indexOf('{'); if (o === -1) return win;
   let d = 0;
   for (let i = o; i < win.length; i++) { if (win[i] === '{') d++; else if (win[i] === '}' && --d === 0) return win.slice(o, i + 1); }
   return win;
 }
+const FETCH_LIKE = String.raw`(?:[\w$.?]*fetch[\w$.?]*|\((?:[^()]|\([^()]*\))*fetch(?:[^()]|\([^()]*\))*\)|[\w$]+\.request|axios)`;
 function wrapperBase(t, body, param) {
   const q = param.replace(/[$]/g, '\\$');
-  const tpl = body.match(new RegExp(String.raw`(?:fetch|axios|[\w$]+\.request)\(\s*\x60\$\{([^}]+)\}\/?\$\{${q}\}`));
-  const cat = tpl ? null : body.match(new RegExp(String.raw`(?:fetch|axios|[\w$]+\.request)\(\s*([\w$.]+(?:\([^)]*\))?)\s*\+\s*${q}\b`));
+  const tpl = body.match(new RegExp(String.raw`${FETCH_LIKE}\s*\(\s*\x60\$\{([^}]+)\}\/?\$\{${q}\}`, 'i'));
+  const cat = tpl ? null : body.match(new RegExp(String.raw`${FETCH_LIKE}\s*\(\s*([\w$.]+(?:\([^)]*\))?)\s*\+\s*${q}\b`, 'i'));
   const expr = ((tpl || cat) || [])[1];
   if (!expr) return null;
   const call = expr.match(/^([\w$.]+)\(/);
-  if (call) return lastSeg(call[1]);
+  if (call) return { name: lastSeg(call[1]), fn: lastSeg(call[1]) };
   const id = lastSeg(expr);
   const decl = t.match(new RegExp(String.raw`\b(?:const|let|var)\s+${id.replace(/[$]/g, '\\$')}\s*=\s*(?:await\s+)?([A-Za-z_$][\w$.]*)\(`));
-  return decl ? lastSeg(decl[1]) : id;
+  return decl ? { name: lastSeg(decl[1]), fn: lastSeg(decl[1]) } : { name: id, fn: null };
+}
+// Taban işlevinin döndürdüğü sabit yol soneki (`b + '/api/v1'`, `${x}/api/v1`).
+function fnSuffix(t, fn) {
+  const def = t.match(new RegExp(String.raw`(?:\bfunction\s+${fn}\b|\b(?:const|let|var)\s+${fn}\s*(?::[^=]+?)?=)`));
+  if (!def) return null;
+  const body = bodyOf(t, def.index + def[0].length);
+  let suffix = null;
+  for (const m of body.matchAll(/return\b[^;\n]*?(?:\+\s*['"](\/[\w\/.-]*)['"]|\$\{[^}]*\}(\/[\w\/.-]*)\x60)\s*;?/g)) suffix = m[1] || m[2];
+  return suffix ? normPath(suffix) : null;
 }
 // Çağrının kendi parantezi içindeki metin (en çok 400 karakter).
 function callArgs(t, from) {
@@ -233,10 +245,14 @@ function scanWrappers(F, f, t, line) {
   for (const re of WRAP_DEF) {
     for (const m of t.matchAll(re)) {
       if (F._w.defs.has(m[1])) continue;
-      const base = wrapperBase(t, bodyOf(t, m.index + m[0].length), m[2]);
-      if (!base) continue;
+      const wb = wrapperBase(t, bodyOf(t, m.index + m[0].length), m[2]);
+      if (!wb) continue;
+      const base = wb.name;
       F._w.defs.set(m[1], base);
-      if (!F.bases.some((b) => b.name === base)) F.bases.push({ name: base, value: null, host: null, path: null, kind: 'client', ref: null, file: f, line: line(m.index) });
+      let entry = F.bases.find((b) => b.name === base);
+      if (!entry) { entry = { name: base, value: null, host: null, path: null, kind: 'client', ref: null, file: f, line: line(m.index) }; F.bases.push(entry); }
+      const suffix = wb.fn ? fnSuffix(t, wb.fn) : null;
+      if (suffix && !entry.suffix) entry.suffix = suffix;
     }
   }
   for (const m of t.matchAll(/(?<![.\w$])([A-Za-z_$][\w$]*)(?:<[^()]*>)?\(\s*(?=['"\x60]\/)/g)) {
@@ -379,6 +395,7 @@ function resolveBases(F) {
     let v = b.value;
     if (v == null && b.ref) { const r = byName(b.ref, b.file); v = r && r !== b ? r.value : null; }
     Object.assign(b, urlParts(v), { value: v ?? null });
+    if (v == null && b.suffix) b.path = b.suffix;
   }
   // Çağrıda kullanılan ama bağı olmayan env/ad: değersiz kayıt
   for (const c of F.calls) {

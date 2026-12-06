@@ -919,3 +919,36 @@ test('r2-3: fetch içermeyen yerel işlev sarmalayıcı değildir', () => {
   const f = facts({ 'src/a.ts': "function request(path) { return path + '/x'; }\nrequest('/y');" });
   assert.deepEqual(f.calls, []);
 });
+
+test('r3: TS generikli, çok satırlı, enjekte fetch ve apiRoot soneki', () => {
+  const filler = Array.from({ length: 30 }, (_, i) => `  const step${i} = ${i};`).join('\n');
+  const src = [
+    "function apiRoot(b: string): string { const r = b.replace(/\\/+$/, ''); return r.endsWith('/api/v2') ? r : r + '/api/v2'; }",
+    'const root = apiRoot(opts.baseUrl);',
+    'async function request<T>(',
+    '  path: string,',
+    '  schema: unknown,',
+    ') {',
+    filler,
+    '  const res = await (opts.fetchImpl ?? globalThis.fetch)(root + path, { method });',
+    '  return res;',
+    '}',
+    "export const me = () => request('/me', s);",
+    "export const create = () => request('/boards/create', s, 200, { method: 'POST' });",
+  ].join('\n');
+  const rf = mem({ 'src/client/client.ts': src });
+  const by = (p) => rf.f.calls.find((c) => c.path === p);
+  assert.deepEqual([by('/me').base, by('/me').method, by('/boards/create').base, by('/boards/create').method], ['apiRoot', 'GET', 'apiRoot', 'POST']);
+  const b = rf.f.bases.find((x) => x.name === 'apiRoot');
+  assert.deepEqual([b.value, b.path], [null, '/api/v2']);
+  const p = mem({ 'server.js': 'x' }, [{ method: 'GET', path: '/api/v2/me', file: 's.js' }, { method: 'POST', path: '/api/v2/boards/create', file: 's.js' }]);
+  assert.equal(bridgeCheck(p.c, p.f, rf.c, rf.f, 'x.dev').status, 'var');
+});
+
+test('r3: ok işlev generiği ve this.fetchFn / fetchImpl kalıpları', () => {
+  const f1 = facts({ 'a.ts': "const request = async <T,>(path: string, o?: any) => {\n  return this.fetchFn(base + path);\n};\nrequest('/a');" });
+  assert.deepEqual(f1.calls.map((c) => [c.path, c.base]), [['/a', 'base']]);
+  const f2 = facts({ 'a.ts': "function call(url: string) {\n  return fetchImpl(`${root}${url}`);\n}\ncall('/b');" });
+  assert.deepEqual(f2.calls.map((c) => [c.path, c.base]), [['/b', 'root']]);
+  assert.deepEqual(facts({ 'a.ts': "function call(url: string) { return sender(`${root}${url}`); }\ncall('/c');" }).calls, []);
+});
