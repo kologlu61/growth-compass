@@ -122,7 +122,7 @@ function parseArg(t, i, lang) {
   return null;
 }
 
-function newFacts() { return { calls: [], bases: [], analytics: null, errorCodes: [], opens: [], authDeps: [], ownRoutes: [], skipped: [] }; }
+function newFacts() { return { cands: [], calls: [], bases: [], analytics: null, errorCodes: [], opens: [], authDeps: [], ownRoutes: [], skipped: [] }; }
 
 function addBase(F, b) { F.bases.push({ name: b.name, value: b.value ?? null, host: null, path: null, kind: b.kind, ref: b.ref ?? null, file: b.file, line: b.line }); }
 
@@ -169,6 +169,16 @@ function pushCall(F, f, line, idx, method, a, boundName, interpCtx) {
 }
 const bodyMethod = (t, i) => (t.slice(i, i + 300).match(/\bmethod\s*[:=]\s*['"](\w+)['"]/i) || [])[1] || 'GET';
 
+// Başka dosyada bağlanmış olabilecek <ident>.<m>('…') çağrıları; tur sonunda tabanı olanlar tutulur.
+function scanCandidates(F, f, t, line, lang, skip) {
+  const re = new RegExp(`\\b([A-Za-z_$][\\w$]*)\\.(get|post|put|patch|delete|request)(?:<[^>]*>)?\\(\\s*`, 'g');
+  for (const m of t.matchAll(re)) {
+    if (skip.has(m[1]) || (lang === 'dart' && /dio/i.test(m[1]))) continue;
+    const a = parseArg(t, m.index + m[0].length, lang);
+    if (a) F.cands.push({ method: (m[2] === 'request' ? bodyMethod(t, m.index) : m[2]).toUpperCase(), raw: a.raw, path: a.path, base: m[1], host: a.host, file: f, line: line(m.index) });
+  }
+}
+
 function scanCallsJs(F, f, t, line, bound) {
   for (const m of t.matchAll(/\bfetch\(\s*/g)) pushCall(F, f, line, m.index, bodyMethod(t, m.index + m[0].length), parseArg(t, m.index + m[0].length, 'js'), null);
   for (const m of t.matchAll(new RegExp(`\\b(?:axios|ky|got|http|https)\\.(${METHODS})\\(\\s*`, 'g'))) {
@@ -187,7 +197,11 @@ function scanCallsJs(F, f, t, line, bound) {
 function scanCallsDart(F, f, t, line, bound) {
   const seen = new Set();
   for (const m of t.matchAll(new RegExp(`\\bhttp\\.(get|post|put|patch|delete)\\(\\s*Uri\\.parse\\(\\s*`, 'g'))) { seen.add(m.index + m[0].length); pushCall(F, f, line, m.index, m[1], parseArg(t, m.index + m[0].length, 'dart'), null); }
-  for (const m of t.matchAll(/\b(\w*[dD]io\w*)\.(get|post|put|patch|delete|request)(?:<[^>]*>)?\(\s*/g)) pushCall(F, f, line, m.index, m[2], parseArg(t, m.index + m[0].length, 'dart'), bound.has(m[1]) ? m[1] : null);
+  for (const m of t.matchAll(/\b(\w*[dD]io\w*)\.(get|post|put|patch|delete|request)(?:<[^>]*>)?\(\s*/g)) {
+    const a = parseArg(t, m.index + m[0].length, 'dart');
+    if (bound.has(m[1])) pushCall(F, f, line, m.index, m[2], a, m[1]);
+    else if (a) F.cands.push({ method: m[2].toUpperCase(), raw: a.raw, path: a.path, base: m[1], host: a.host, file: f, line: line(m.index), fallback: true });
+  }
   for (const m of t.matchAll(/\bUri\.parse\(\s*/g)) if (!seen.has(m.index + m[0].length)) pushCall(F, f, line, m.index, 'ANY', parseArg(t, m.index + m[0].length, 'dart'), null);
 }
 
@@ -243,14 +257,18 @@ const SNIPPETS = [
   ['vercel', /<Analytics\b[^>]*\/?>|@vercel\/analytics\/react/],
 ];
 const CALL_PATS = [/\b(?:posthog|analytics|mixpanel|amplitude|segment)\.(?:capture|track)\(/g, /\bgtag\(\s*['"]event['"]/g, /\bfbq\(\s*['"]track/g, /\bdataLayer\.push\(\s*\{\s*event/g, /\.logEvent\(/g, /\b(?:track|trackEvent)\(\s*['"][a-z]/g, /(?<!posthog|analytics|mixpanel|amplitude|segment)\.capture\(\s*['"]/g];
-const DISABLED_FLAG = /\b[\w.]*(?:ANALYTICS|TELEMETRY|TRACKING)\w*\s*(?::\s*[\w<>?]+\s*)?[=:]\s*(?:false|False)\b(?!\s*(?:\?\?|\|\||&&|or\b))/gi;
+const FALSE_LIT = String.raw`(?:false|False)\b(?!\s*(?:\?\?|\|\||&&|or\b))`;
+const DISABLED_CONST = new RegExp(String.raw`\b(?:[A-Z][A-Z0-9]*_)*(?:ANALYTICS|TELEMETRY|TRACKING)(?:_[A-Z0-9]+)*\s*(?::\s*[\w<>?]+\s*)?[=:]\s*` + FALSE_LIT, 'g');
+const DISABLED_DECL = new RegExp(String.raw`\b(?:const|let|var|final|val)\s+(?:[\w<>?]+\s+)?([a-z_]\w*)\s*(?::\s*[\w<>?]+\s*)?=\s*` + FALSE_LIT, 'g');
+const camelFlag = (n) => /(analytics|telemetry|tracking)/i.test(n) && /(Enabled|Available|On)$/.test(n);
 const DEF = /(?:\bfunction\s+|\bvoid\s+|\bfun\s+|\bfunc\s+|\bconst\s+|\blet\s+|\bvar\s+|\bdef\s+)(track|capture|logEvent|trackEvent)\b/g;
 const KEY_HINT = /\.identify\(|\b(?:capture|track|logEvent|setUserId|setUserProperty)\([^)]{0,200}\b(?:user|account)_?[iI]d\b/g;
 
 function scanAnalyticsCode(A, f, t, line) {
   for (const [kind, re] of SNIPPETS) { const m = t.match(re); if (m) A.snippets.push({ kind, file: f, line: line(m.index) }); }
   for (const re of CALL_PATS) for (const m of t.matchAll(re)) { if (!/function|def |func |void /.test(lineText(t, m.index))) { A.calls++; if (A.call_sample.length < 5) A.call_sample.push({ file: f, line: line(m.index) }); } }
-  for (const m of t.matchAll(DISABLED_FLAG)) A.disabled.push({ kind: 'flag', file: f, line: line(m.index) });
+  for (const m of t.matchAll(DISABLED_CONST)) A.disabled.push({ kind: 'flag', file: f, line: line(m.index) });
+  for (const m of t.matchAll(DISABLED_DECL)) if (camelFlag(m[1])) A.disabled.push({ kind: 'flag', file: f, line: line(m.index) });
   for (const m of t.matchAll(KEY_HINT)) A.shared_key_hint.push({ file: f, line: line(m.index) });
   for (const m of t.matchAll(DEF)) {
     const rest = t.slice(m.index + m[0].length, m.index + m[0].length + 300);
@@ -263,16 +281,18 @@ const lineText = (t, i) => t.slice(t.lastIndexOf('\n', i - 1) + 1, (t.indexOf('\
 // Hata kodu (ödeme/limit) literalleri
 const CODE_KEY = /\b(?:code|error|type|reason|error_code|errorCode)['"]?\s*(?:===?|=>|:|=)\s*['"]([A-Za-z][\w.:-]{2,63})['"]/g;
 const EXC_ARG = /(?:throw\s+new\s+\w+|raise\s+\w+|abort)\(\s*['"]([A-Za-z][\w.:-]{2,63})['"]/g;
-const EXC_CLASS = /(?:throw\s+new|raise|class)\s+([A-Z][A-Za-z0-9]{3,63})\b/g;
+const EXC_THROW = /(?:throw\s+new|raise)\s+([A-Z][A-Za-z0-9]{3,63})\b/g;
+const EXC_DECL = /\bclass\s+([A-Z][A-Za-z0-9]{3,63})\s*(?:extends\s+[\w.]*(?:Exception|Error)\b|\(\s*[\w.]*(?:Exception|Error)\s*\))/g;
 const LIMIT_WORD = /^(?:limit|quota|trial|upgrade|card|plan|seat|paywall|subscription)s?$/;
 export const normCode = (s) => String(s).replace(/([a-z0-9])([A-Z])/g, '$1_$2').replace(/[-.:\s]+/g, '_').toLowerCase();
 function limitCode(raw, srcLine) {
   const c = normCode(raw);
   if (/(_id|_at)$/.test(c) || /rate_limit|upload_limit|throttle/.test(c) || NOT_LIMIT.test(srcLine) || NOT_LIMIT.test(c)) return null;
-  return c.split('_').some((w) => LIMIT_WORD.test(w)) ? c : null;
+  const words = c.split('_');
+  return words.length >= 2 && words.some((w) => LIMIT_WORD.test(w)) ? c : null;
 }
 function scanErrorCodes(F, f, t, line) {
-  for (const re of [CODE_KEY, EXC_ARG, EXC_CLASS]) {
+  for (const re of [CODE_KEY, EXC_ARG, EXC_THROW, EXC_DECL]) {
     for (const m of t.matchAll(re)) {
       const c = limitCode(m[1], lineText(t, m.index));
       if (c) F.errorCodes.push({ code: c, file: f, line: line(m.index) });
@@ -331,6 +351,7 @@ export function collectFacts(files = [], rd = () => null, { routes = [] } = {}) 
     if (lang === 'js') scanCallsJs(F, f, t, line, bound);
     else if (lang === 'dart') scanCallsDart(F, f, t, line, bound);
     else scanCallsOther(F, f, t, line, lang, bound);
+    if (lang === 'js' || lang === 'dart' || lang === 'rb') scanCandidates(F, f, t, line, lang, new Set([...bound, 'axios', 'ky', 'got', 'http', 'https']));
     scanOpens(F, f, t, line);
     if (!/(^|\/)(tests?|__tests__)\/|\.(test|spec)\.[a-z]+$/.test(f)) { scanErrorCodes(F, f, t, line); scanAnalyticsCode(A, f, t, line); scanErrorExtras(F, f, t, line); }
   }
@@ -338,6 +359,12 @@ export function collectFacts(files = [], rd = () => null, { routes = [] } = {}) 
   const defs = A.defs; delete A.defs;
   if (defs.length === 1 && defs[0].empty) A.disabled.push({ kind: 'empty_track', file: defs[0].file, line: defs[0].line });
   F.analytics = A;
+  const clients = new Set(F.bases.filter((b) => b.kind !== 'env').map((b) => b.name));
+  for (const { fallback, ...c } of F.cands) {
+    if (clients.has(c.base)) F.calls.push(c);
+    else if (fallback) F.calls.push({ ...c, base: null });
+  }
+  delete F.cands;
   resolveBases(F);
   F.ownRoutes = routes.slice();
   for (const l of unsupported.keys()) F.skipped.push({ part: 'family:bridge', reason: `bu dil için istemci deseni yok (${l})` });
