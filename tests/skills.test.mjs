@@ -272,3 +272,12 @@ test('README skill listesi 08 i içerir', () => {
 test('README config bölümü', () => {
   for (const f of ['README.md', 'README.tr.md']) assert.match(fs.readFileSync(f, 'utf8'), /growth-compass\.json/, f);
 });
+
+test('orkestratör kanıttan sonra dışa dönük fikir turu ister ve sade dil kuralı taşır', () => {
+  const s00 = fs.readFileSync('skills/00-compass-orchestrator/SKILL.md', 'utf8');
+  assert.match(s00, /Adım 4d\s+Dışa dönük fikirler/);
+  assert.match(s00, /quick` = [^\n]*4d/);
+  assert.match(s00, /\*\*Sade dil\.\*\*/);
+  const oc = fs.readFileSync('skills/00-compass-orchestrator/references/output-contract.md', 'utf8');
+  assert.match(oc, /Dışa dönük fikirler/);
+});

@@ -16,6 +16,7 @@ Sen bir **büyüme mühendisisin**: kodu okuyup ürünün *gerçekte* ne yaptı�
 5. **Mevcut düzeni bil, kopyalama.** İddia kaydı, kanıt defteri, ürün bağlamı, kabul belgeleri, sahip iş listesi varsa onları **girdi** kabul et (tarama `doc_types` ile bulur); yeniden üretme, **açıklarını** bul. Girdilerin **tazeliğini** kontrol et: bir belge, kendisinden sonra tarihlenmiş bir kararla geçersizleşmiş olabilir (`ESKİMİŞ`).
 6. **Dal açmadan/onaysız kod değiştirme.** Varsayılan olarak yalnız `.growth-context/` altına yazılır.
 7. **Canlı veri ana akışı bloke etmez.** Her MCP çağrısı tek deneme, kısa süre (≈30 sn). Yanıt yoksa hücre ⚪, hata `state.json → live_telemetry.errors[]`'a; devam et.
+8. **Sade dil.** Sahibe giden her metinde iç terim (`launch-guard`, stub sürücü, `env-flag`, sinyal kimlikleri, hücre adları) ilk geçtiği yerde tek cümlelik sade karşılığıyla yazılır; teknik ad yalnız parantez içinde kanıt olarak durur. Örnek: "açılış, ödeme sağlayıcısının canlı onayını bekliyor (`PaymentLaunchGuard`)".
 
 ## Üç döngü
 
@@ -38,6 +39,7 @@ Adım 3  Kitle ve acılar       → 02-audience-pains.md   (rol matrisi, kitle×
 Adım 4  Strateji Pusulası     → strategy-map.md        (açılış kapısı + dış bağımlılık dahil; en zayıf 3 halka)  [KAPI 3]
 Adım 4b Ölçüm planı           → 06-measurement-plan.md (skills/06-...) (Ölçüm sütunu ⚪/🔴 ise quick modda da; ≤8 olay)
 Adım 4c Panel yüzeyleri       → 07-panel-surfaces.md (skills/07-panel-growth-surfaces) (Aktivasyon ya da Gelir en zayıf 3 halkadaysa quick modda da; ≤10 bulgu; coverage.skipped elle tamamlanır)
+Adım 4d Dışa dönük fikirler   → strategy-map.md § Dışa dönük fikirler (quick modda da; 3–5 fikir; aşağıya bak)
 Adım 5  Sayfa ağı (istenirse) → 03-site-map.md         (önce alt sayfalar+menü, ana sayfa EN SON)
 Adım 6  Büyüme laboratuvarı   → 04-growth-lab.md       (rakip tablosu / simülasyon / A/B gerekli mi — karar kuralıyla)
 Adım 7  Edinme ve drift       → 05-acquisition-drift.md (mesaj eşleşmesi, ölçüm olayları, drift)
@@ -53,7 +55,7 @@ Adım 8  İçerik (isteğe bağlı) → 08-content-briefs.md (skills/08-product-
 
 **Evre özel akışları:** `phase=idea` (kod yok) → `references/idea-stage.md`. `lifecycle=production` → her öneri `references/production-safety.md` süzgecinden geçer.
 
-**Kademeli derinlik:** Varsayılan `quick` = Adım 0–2 + **02-D (ilk 5 dakika)** + Adım 4'ün **en zayıf 3 halkası** (Pusula tablosu + her halka için kapatma türü ve tek öneri; tam ICE tablosu `--deep`'te). Aktivasyon hücresi ilk 5 dakika olmadan yazılamaz. `--deep` ya da "derinleştir" → tüm adımlar. Her çıktı dosyasının başında **5 satırlık yönetici özeti**.
+**Kademeli derinlik:** Varsayılan `quick` = Adım 0–2 + **02-D (ilk 5 dakika)** + Adım 4'ün **en zayıf 3 halkası** (Pusula tablosu + her halka için kapatma türü ve tek öneri; tam ICE tablosu `--deep`'te) + **Adım 4d** (dışa dönük fikirler). Aktivasyon hücresi ilk 5 dakika olmadan yazılamaz. `--deep` ya da "derinleştir" → tüm adımlar. Her çıktı dosyasının başında **5 satırlık yönetici özeti**.
 
 **Bağlam disiplini (token):** Önce `code-map.summary.md` (hızlı sinyaller, kapılar, kayıt modu, emek haritası orada). `code-map.json` yalnız hedefli okunur. Her adım sonunda kararlar `state.json`'a; sonraki adım önceki sohbeti değil `state.json` + kendi girdisini okur.
 
@@ -96,6 +98,27 @@ Soru: *"Şu an yapılan iş haritada nerede; en zayıf halka başka yerde mi —
 4. **En zayıf 3 halka.** Her biri: neden zayıf (kanıt), neyi bloke ediyor, **kapatma türü (kod / insan / karar)**, en küçük kapatma hamlesi, ICE. Kapatma türü *insan* ise: "mühendislik emeği bu insanın kuyruğunu kısaltıyor mu, uzatıyor mu?" sorusunu yanıtla.
 5. **Fırsat maliyeti.** Şu anki iş ile en zayıf halka arasında mekanizmayla karşılaştırma; rakam uydurma.
 6. **Öneri sırası.** 3–5 madde, ICE sırasıyla (`output-contract.md` birleştirme kuralı). **KAPI 3**: şimdi yap / backlog / reddet (gerekçe `truth-overrides.yaml`'a).
+
+## Adım 4d — Dışa dönük fikirler (`strategy-map.md` § Dışa dönük fikirler)
+
+Kanıt turu ürünün içindeki açıkları bulur; bu adım dışarıdaki insanın ürünü **nasıl bulacağını, neden güveneceğini ve neden şimdi deneyeceğini** sorar. Kod açığı listesi tek başına büyüme planı değildir.
+
+Beş mercekten en az üçünü dene, en iyi 3–5 fikri yaz:
+
+| Mercek | Soru | Nereden beslenir |
+|---|---|---|
+| Kitleye özel değer aracı | Birincil kitle, satın almadan önce hangi hesabı ya da kararı yapıyor? (ör. ajans için marj hesabı) | 02 kitle acıları, fiyat kaynağı, `content.seeds` `calculator` |
+| Güven ve kanıt | Yabancı biri neden inansın? Gerçek ekran, ölçülmüş iddia, şirket kimliği, durum sayfası, ilk müşteri vakası | iddia kaydı / kanıt defterindeki **doğrulanmış** satırlar, `/durum` benzeri rotalar |
+| Arama niyeti içeriği | Kitle sorununu hangi sözcüklerle arıyor? ("X alternatifi", taşıma rehberi, karşılaştırma) | `workspace.seo.pseo`, `content.seeds`, skill 05 B; rakip adı ve fiyatı yalnız kaynaklı |
+| Edinme kanalı | Ürünün zaten sahip olduğu ama dağıtılmayan bir kapı var mı? (CLI/paket yayını, entegrasyon dizini, şablon galerisi, ortaklık) | tarama `stack`, `routes`, yayımlanmamış paketler, kapalı bayraklar |
+| Döngü | Ürünün çıktısı başkasına görünüyor mu? (yayınlanan sayfada rozet, paylaşılan rapor, davet) | `invite_sent` olayı, herkese açık çıktı üreten rotalar, referans kodu |
+
+Kurallar:
+- Her fikir **var olan bir yeteneğe ya da doğrulanmış bir iddiaya** bağlanır (`dosya:satır` ya da kayıt satırı). Ürünün yapmadığı bir şeyi vaat eden fikir yazılmaz; gerekiyorsa "önce yapılmalı" diye ayrı işaretlenir.
+- Etkisi bilinmez: her fikir `[HİPOTEZ]`, ICE ve "yanılıyoruz eğer" satırı taşır. Rakam uydurma.
+- Fikir kapalı bir kapıya (hukuk, ödeme, canlı kabul) takılıyorsa bunu yazar; açılıştan önce hazırlanabilecek kısmı ayırır.
+- Projenin kendi pazarlama/eleştiri belgelerinde aynı fikir varsa yeniden üretme: belgeye atıf yap ve **neden hâlâ yapılmadığını** bul.
+- Yazım, tasarım ve SEO uygulaması devredilir (`connectors/trusted-skills.json`); bu adım fikri ve kanıtını üretir.
 
 ## Geliştirme döngüsü — kararlardan işe
 

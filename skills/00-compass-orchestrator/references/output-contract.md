@@ -10,13 +10,13 @@ Araçtan bağımsızdır: düz Markdown + JSON. İnsan da başka bir ajan da oku
 | `state.json` | orkestratör | Teşhis + adım durumu + kararların özeti |
 | `01-truth-audit.md` | 01 | İddia↔kod matrisi, kodda olup vitrinde olmayanlar, statik/dinamik, limit, güven |
 | `02-audience-pains.md` | 02 | Rol matrisi, kitle×özellik×fayda, baş ağrıları, ilk 5 dk |
-| `strategy-map.md` | orkestratör | Pusula haritası, emeğin dağılımı, en zayıf 3 halka, fırsat maliyeti |
+| `strategy-map.md` | orkestratör | Pusula haritası, emeğin dağılımı, en zayıf 3 halka, fırsat maliyeti, Dışa dönük fikirler (3–5; mercek, bağlı yetenek/kanıt, `[HİPOTEZ]`, ICE, yanılıyoruz eğer) |
 | `03-site-map.md` | 03 | Sayfa ağı, menü, ana sayfa bölüm sözleşmesi |
 | `04-growth-lab.md` | 04 | Rakip/simülasyon/A-B karar kuralları ve sonuçları |
 | `05-acquisition-drift.md` | 05 | Mesaj eşleşmesi, ölçüm olayları, drift kontrolü |
 | `06-measurement-plan.md`, `tracking-plan.json` | 06 | ≤8 huni olayı, tetik, karar, rıza, kabul testi |
 | `07-panel-surfaces.md` | 07 | kapsam (tarayıcı + elle), yüzey tablosu (`SÜRDÜRÜYOR/ZAYIF/KOPUK/KAPILI`), ilk ekran yolu, terim sözlüğü, canlıda doğrula, tasarım devri; ≤10 bulgu |
-| `workspace.content` (`code-map.json` içinde) | tarayıcı | `content`: `seeds[]` (`id`, `kind`: `undersold/shipped/calculator/pseo_hub/stuck_screen`, `key`, `title_hint`, `audience_hint: null`, `evidence[]`, `channels[]`, `handoff`: `content/free-tool/seo`, varsa `duplicate_of`), `truncated`, `existing` (`count`, `titles`), `coverage.skipped` (`part: 'content:<tür>'`); skill 08 okur |
+| `workspace.content` (`code-map.json` içinde) | tarayıcı | `content`: `seeds[]` (`id`, `kind`: `undersold/shipped/calculator/pseo_hub/stuck_screen`, `key`, `title_hint`, `audience_hint: null`, `evidence[]`, `channels[]`, `handoff`: `content/free-tool/seo`, varsa `duplicate_of`), `truncated`, `existing` (`count`: sayı ya da `null` = bilinmiyor, ör. içerik veritabanında; `titles`), `coverage.skipped` (`part: 'content:<tür>'`); skill 08 okur |
 | `08-content-briefs.md` | 08 | kapsam, kanıt turu (numaralı soru listesi + cevaplar), tohum başına brief (kitle, acı, açı, kanıt, izinli iddialar, kanal, CTA + `impact-ledger` kartı önerisi), açık `«DOĞRULA: …»`, devir, yayın öncesi sonucu |
 | `live-telemetry.json` | ajan (MCP) | Salt okunur toplu canlı veri; kaynak + pencere; kişisel veri yok (`growth-compass telemetry check`) |
 | `decisions.md` | orkestratör | Karar kaydı |
