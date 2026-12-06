@@ -1,4 +1,4 @@
-// Ek rota adaptörleri (Django, Rails, SvelteKit, Nuxt). Her biri (files, rd, stack) -> Route[]
+// Ek rota adaptörleri (Django, Rails, SvelteKit, Nuxt, Astro). Her biri (files, rd, stack) -> Route[]
 // Route = { method, path, file, kind, name?, auth: true|false|null, page? }. Yalnız yığında ilgili framework varsa çalışır.
 const has = (stack, re) => (stack?.frameworks || []).some((f) => re.test(f));
 const lineAt = (t, idx) => t.slice(0, idx).split('\n').length;
@@ -125,6 +125,24 @@ export function nuxtRoutes(files, rd, stack) {
     const meta = (rd(f) || '').match(/definePageMeta\(\s*\{[\s\S]*?\}\s*\)/)?.[0] || '';
     const auth = /middleware\s*:\s*(\[[^\]]*['"]auth[\w-]*['"][^\]]*\]|['"]auth[\w-]*['"])/.test(meta) ? true : null;
     out.push({ method: 'page', path: p, file: f, kind: kindOf(p), auth, page: f });
+  }
+  return out;
+}
+
+// ---------- Astro ----------
+export function astroRoutes(files, rd, stack) {
+  if (!has(stack, /^Astro$/)) return [];
+  const out = [];
+  for (const f of files) {
+    const m = f.match(/(?:^|\/)src\/pages\/(.+)\.(astro|md|mdx|html|ts|js)$/); if (!m) continue;
+    if (m[1].split('/').some((s) => s.startsWith('_'))) continue; // Astro kuralı: _ ile başlayan dosya/klasör rota değildir
+    if (/^(ts|js)$/.test(m[2])) { // uç nokta: rss.xml.js -> /rss.xml
+      const p = fileRoutePath(m[1].replace(/(^|\/)index$/, '')).replace(/\/$/, '') || '/';
+      out.push({ method: 'handler', path: p, file: f, kind: 'api', auth: null });
+      continue;
+    }
+    const p = fileRoutePath(m[1].replace(/(^|\/)index$/, '')).replace(/\/$/, '') || '/';
+    out.push({ method: 'page', path: p, file: f, kind: kindOf(p), auth: null, page: f });
   }
   return out;
 }

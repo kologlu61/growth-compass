@@ -1,0 +1,7 @@
+---
+export async function getStaticPaths() {
+  return [{ params: { slug: 'a' } }];
+}
+const { slug } = Astro.params;
+---
+<h1>{slug}</h1>

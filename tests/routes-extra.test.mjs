@@ -69,3 +69,18 @@ test('rails son ek if blok açmaz', () => {
   assert.equal(r.find((x) => x.path === '/d').auth, true);
   assert.equal(r.find((x) => x.path === '/e').auth, null);
 });
+
+test('astro dosya rotaları, uç nokta, _ öneki, pSEO kanıtı', async () => {
+  const { scanFull, copyFixture } = await import('./helpers.mjs');
+  const { map } = scanFull(copyFixture('astro-mini'));
+  const web = map.workspace.routes.web; const at = (p) => web.find((x) => x.path === p);
+  assert.equal(at('/').method, 'page'); assert.equal(at('/about').method, 'page');
+  assert.equal(at('/blog/:slug').method, 'page');
+  assert.ok(!web.some((x) => /hidden/.test(x.path)));
+  const all = [...web, ...(map.workspace.routes.api || [])];
+  const rss = all.find((x) => x.path === '/rss.xml'); assert.equal(rss.method, 'handler');
+  const blog = map.workspace.seo.pseo.items.find((x) => x.entity === 'blog');
+  assert.equal(blog.public, 'kanıtlı');
+  assert.equal(blog.collection, 'src/content/blog');
+  assert.ok(blog.sources.includes('route') && blog.sources.includes('collection'));
+});

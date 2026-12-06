@@ -21,7 +21,7 @@ import { buildTrackingPlan } from './lib/tracking.mjs';
 import { fileURLToPath } from 'node:url';
 import { parseLangPhp, termDrift, readGlossary, glossaryBroken, textLang, normLang } from './lib/terms.mjs';
 import { buildPanelSurfaces, collectTexts, planLimitColumn } from './lib/panel.mjs';
-import { djangoRoutes, railsRoutes, sveltekitRoutes, nuxtRoutes } from './lib/routes-extra.mjs';
+import { djangoRoutes, railsRoutes, sveltekitRoutes, nuxtRoutes, astroRoutes } from './lib/routes-extra.mjs';
 import { extractRoles, detectModes, modeChecks, finalizeModeChecks } from './lib/modes.mjs';
 import { parseRelatedArg, collectFacts, analyzeFamily, familySignals } from './lib/family.mjs';
 import { analyzeSeo, seoSignals } from './lib/seo.mjs';
@@ -220,7 +220,7 @@ function detectRoutes(base, files, stack) {
     let m; while ((m = ex.exec(t))) routes.push({ method: m[1], path: m[2], file: `${f}:${lineOf(t, m.index)}`, kind: 'web', auth: null });
   }
   const rd = (f) => read(base, f);
-  for (const adapter of [djangoRoutes, railsRoutes, sveltekitRoutes, nuxtRoutes]) routes.push(...adapter(files, rd, stack));
+  for (const adapter of [djangoRoutes, railsRoutes, sveltekitRoutes, nuxtRoutes, astroRoutes]) routes.push(...adapter(files, rd, stack));
   return routes;
 }
 
