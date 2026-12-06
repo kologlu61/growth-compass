@@ -15,7 +15,11 @@ Girdi: `state.json`, `01`, `02`, `strategy-map.md`, `code-map.json` (analytics_e
 
 ## B. SEO
 
-- **Programatik SEO fırsatı:** veri modelinde herkese açık, tekrarlayan ve aranan varlıklar var mı (entegrasyonlar, şablonlar, yığınlar, şehirler)? Her biri için: tablo/config kanıtı, arama niyeti, kalite riski (ince içerik).
+- **Programatik SEO fırsatı:** adayları `code-map.json` → `workspace.seo.pseo` alanından oku (varlık, tablo/koleksiyon, `count`, alan sayısı, `public`, `published`, `sitemap`, `jsonld_types`). Her aday için: kanıt, arama niyeti hipotezi `[HİPOTEZ]`, kalite riski (ince içerik: `count` ve alan sayısı bağlamında).
+  - `public: belirsiz` adayı **"doğrula"** olarak sun ve **sahibine sor** (herkese açık mı?); kanıtlı sayma.
+  - Sinyaller: `pseo-unpublished-entity` (varlık var, herkese açık sayfa yok), `pseo-template-no-jsonld` (şablonda JSON-LD yok), `pseo-not-in-sitemap` (sitemap'te yok), `jsonld-claim-mismatch` (JSON-LD ↔ kod/vitrin uyumsuz).
+- **JSON-LD parçacığı:** yalnız kanıtlı değerlerle yaz; bilinmeyen değer `«DOĞRULA: …»` olur (uydurma yok). `aggregateRating` yalnız gerçek bir yorum kaynağı varsa önerilir.
+- `jsonld-claim-mismatch` bulgusunu skill 01'in iddia denetimine kaynak olarak devret.
 - Mevcut SEO sözleşmesi (başlık, açıklama, canonical, hreflang, şema, sitemap, llms.txt) — testle korunuyor mu?
 - Gerçek anahtar kelime verisi yalnız MCP/servis bağlıysa (GSC, DataForSEO…); yoksa niyet hipotezi `[HİPOTEZ]`.
 

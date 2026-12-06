@@ -18,7 +18,7 @@ Hedef sürüm, ilk saha testinin geri bildirimine göre değişebilir.
 | 6 | Hibrit npx + SKILL.md | 🟡 | CLI var; **npm'de yayımlanmadı** | v0.2 |
 | 7 | 3 evre otomatik tespiti (fikir / panel / panel + vitrin) | ✅ | tarayıcı evreyi buluyor; fikir aşaması akışı `skills/00…/references/idea-stage.md` (sorular, varsayım haritası, en küçük doğrulama, MVP) | v0.2.1 |
 | 8 | Piyasadaki repoların artısını al, açığını kapat | 🟡 | yalnız analiz dokümanında; `docs/rakip-repolar.md` yok | v0.2 |
-| 9 | Programatik SEO, dinamik JSON-LD, iddia ↔ SEO uyumu | 🟡 | `skills/05` B metin; tarayıcı pSEO aday varlıklarını çıkarmıyor | v0.3 |
+| 9 | Programatik SEO, dinamik JSON-LD, iddia ↔ SEO uyumu | ✅ | v0.5: tarayıcı `seo.pseo` aday varlıklarını (kanıtlı/belirsiz), JSON-LD toplamayı ve 4 sinyali verir; `skills/05` B adayları okur, parçacığı `«DOĞRULA: …»` kuralıyla yazar | v0.5 |
 | 10 | Reklam mesaj eşleşmesi, kitle başına reklam açılış sayfası | ✅ | `skills/05` C: sorgu/başlık ↔ iniş sayfası ↔ kayıt satırı tablosu, `EŞLEŞİYOR/KISMİ/KOPUK` | v0.3 |
 | 11 | Dönüşüm olayı denetimi (kod ↔ pixel ↔ reklam paneli) | ✅ | `tracking_plan` (8 olay, aday dosya, eş anlamlı eşleşme), rıza denetimi, `skills/06`, `connectors/ads.md` olay adı eşlemesi | v0.3 |
 | 12 | Ürün odaklı içerik (blog / sosyal medyaya panel kanıtı, lead magnet) | ❌ | — | v0.3 |
@@ -45,7 +45,7 @@ Hedef sürüm, ilk saha testinin geri bildirimine göre değişebilir.
 | 33 | Pusula "yaşayan dosya": yeni işe başlarken ajan önce haritaya bakar | ✅ | `rule` + `brief` + `install-hooks` (SessionStart: pusula özeti, Stop: `check --changed`) + plugin `hooks/hooks.json` | v0.2.1 |
 | 34 | Stack DNA + stack'e göre verimlilik aracı önerisi | ✅ | `scripts/lib/stack-tools.mjs`: eksik analitik/canlı sohbet/hata izleme/e-posta/sitemap/bayrak → dile göre tarafsız seçenekler (ortaklık bağlantısı yok) | v0.2 |
 | 35 | Gelir modeli (open-core, UI kit, affiliate, danışmanlık) | ❌ | ürün dışı; ayrı strateji dokümanı | v0.4 |
-| 36 | Keşif: skill marketplace kaydı, viral skor kartı, Show HN | 🟡 | `.claude-plugin/plugin.json` + `marketplace.json` var; **skor kartı v0.3** | v0.2 / v0.3 |
+| 36 | Keşif: skill marketplace kaydı, viral skor kartı, Show HN | ✅ | `.claude-plugin/plugin.json` + `marketplace.json`; v0.5: her tarama `scorecard.svg` / `badge.svg` / `scorecard.md` yazar (yalnız sayım, `--lang`) | v0.2 / v0.5 |
 | 37 | 3. taraf skill önerici (Cloudflare güvenlik vb.) | ✅ | `trusted-skills.json` içinde `signals`; tarayıcı sinyal ↔ devir eşleştirip `skill_handoffs` üretir; kurulum yapmaz | v0.2 |
 | 38 | 50 proje simülasyon benchmark'ı (`tests/simulation-benchmark.md`) | ✅ | 50 arketip + tuzak + puanlama protokolü; 4 arketip deterministik örnek projeyle `npm test`'te | v0.2 |
 | 39 | API-only / marketplace / mobil / i18n özel modları | ✅ | arketip tablosunda satır var; i18n eşlik kontrolü çalışıyor; v0.4: API-only projede panel bölümü "panel yok" der, mobil ekranlar (`mobil-ekran`) panel yüzeyine girer; v0.4.1: `product_modes` (api / mobile / marketplace / i18n) + `mode_checks`, tür sinyalleri, `aso` devri, tür olayları, `references/product-modes.md` ile 02 / 06 / 07 adımları | v0.4.1 |
@@ -57,7 +57,8 @@ Hedef sürüm, ilk saha testinin geri bildirimine göre değişebilir.
 
 ## Özet
 
-- **Toplam 44 madde (v0.4.2 sonrası):** ✅ 38 · 🟡 4 · ❌ 2 (44 eklendi, 40 tamamlandı)
+- **Toplam 44 madde (v0.5 sonrası):** ✅ 40 · 🟡 2 · ❌ 2 (44 eklendi, 42 tamamlandı)
+- v0.4.2 sonrası: ✅ 38 · 🟡 4 · ❌ 2 (44 eklendi, 40 tamamlandı)
 - v0.4.1 sonrası: ✅ 37 · 🟡 4 · ❌ 3
 - v0.3.1 sonrası: **43 madde:** ✅ 35 · 🟡 5 · ❌ 3 (43 eklendi)
 - v0.3.0 sonrası: 42 madde, ✅ 35 · 🟡 5 · ❌ 2
@@ -82,7 +83,7 @@ Konuşmadan kalan hiçbir madde düşmez; her biri bir dalgaya bağlı:
 | 1 | v0.4.0 | 43 panel yüzeyleri + 39'un panel kısmı (ekosistem adaptörleri, açık kapsam) | Saha testinde en zayıf ikinci halka (aktivasyon) |
 | 2 | v0.4.x ✅ | 39 kalanı: API-only / marketplace / mobil / i18n için mod başına akış farkı (orkestratör ve skill adımları) | 43'ün kapsam alanı mod farkını görünür yapar; akış farkı onun üstüne kurulur |
 | 3 | v0.4.2 ✅ | 44 ürün ailesi, ilişkili repolar | Tek repo tek ürünü anlatmaz; ikinci repoyu rolüyle okumak aralarındaki boşlukları görünür yapar |
-| 4 | v0.5 | 9 pSEO aday varlıkları + JSON-LD, 36 skor kartı (yalnız sayımlar, SVG rozet) | İkisi de tarayıcı çıktısından deterministik; skor kartı pSEO sayımlarını da gösterir |
+| 4 | v0.5 ✅ | 9 pSEO aday varlıkları + JSON-LD, 36 skor kartı (yalnız sayımlar, SVG rozet) | İkisi de tarayıcı çıktısından deterministik; skor kartı pSEO sayımlarını da gösterir |
 | 5 | v0.5.x | 12 ürün odaklı içerik (panel kanıtıyla blog/sosyal, lead magnet), 8 `docs/rakip-repolar.md` | İçerik, 43'ün yüzey kanıtlarını ve 9'un varlıklarını kullanır |
 | — | ayrı belge | 35 gelir modeli | Ürün dışı strateji |
 | — | kullanıcı | 6 npm yayını | `npm login` kullanıcıda; hazır olunca |
