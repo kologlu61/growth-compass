@@ -139,6 +139,7 @@ MIT
 - **Truth from code, with `file:line` evidence.** No "I think". Every finding points at a file, a line, a table. You see what your site promises that the code doesn't do, and what the code does that your site never mentions.
 - **No silent zeros.** The scanner never passes over what it can't see as "fine". Anything it can't read is written down as `not checked`; things that can live outside the repo (docs, store links) are never reported as missing.
 - **Knows what kind of product you have.** API, mobile app, marketplace, multilingual? It detects the mode from code and asks each mode's own questions: is there a quickstart, how do sellers join, is there a deep link into the app, is there hreflang.
+- **Reads your product family together.** A tool and its platform, a mobile app and its web panel: `--related` puts separate repos side by side and finds the bridge, second-signup walls, untracked handoffs and terminology drift. It never says "missing" before the relation is proven.
 - **Walks into your panel.** What happens after sign-in? Empty screens with no next step, limits that refuse without an upgrade path, a paywall right after signup, a panel that speaks a different language than the site.
 - **Measurement first.** Proposes at most 8 funnel events, each with the file where it should fire. You can't grow what you don't measure.
 - **Shows where your effort goes.** Maps the last two weeks of commits onto the funnel: are you working on the weakest link, or polishing what's already strong?
