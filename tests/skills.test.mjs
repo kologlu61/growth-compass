@@ -38,10 +38,10 @@ test('05-C mesaj eşleşmesi canlı telemetriye bağlı', () => {
 
 test('sürüm her yerde aynı', () => {
   const v = JSON.parse(fs.readFileSync('package.json', 'utf8')).version;
-  assert.equal(v, '0.4.1');
+  assert.equal(v, '0.4.2');
   assert.equal(JSON.parse(fs.readFileSync('.claude-plugin/plugin.json', 'utf8')).version, v);
   assert.equal(JSON.parse(fs.readFileSync('.claude-plugin/marketplace.json', 'utf8')).metadata.version, v);
-  assert.match(fs.readFileSync('scripts/scan-workspace.mjs', 'utf8'), /const VERSION = '0\.4\.1'/);
+  assert.match(fs.readFileSync('scripts/scan-workspace.mjs', 'utf8'), /const VERSION = '0\.4\.2'/);
 });
 
 test('README yeni komutları anlatır', () => {
@@ -128,4 +128,53 @@ test('product-modes.md yanlış ölçüm iddiası taşımaz, tür eşlemesi var'
   assert.match(t, /mobil = `mobile`/);
   assert.match(t, /yalnız api ve pazaryeri/);
   assert.match(rd('skills/00-compass-orchestrator/SKILL.md'), /unchecked\[\]`[^\n]*sahibine sor/);
+});
+
+// v0.4.2 ürün ailesi akışı
+test('aile tablosu', () => {
+  const t = rd('skills/00-compass-orchestrator/references/product-family.md');
+  for (const r of ['feeder', 'companion', 'admin', 'sdk']) assert.ok(t.includes(`\`${r}\``), r);
+  for (const c of ['bridge', 'contract', 'identity', 'handoff_tracking', 'paywall_path', 'terminology', 'panel_hops']) assert.ok(t.includes(`\`${c}\``), c);
+  assert.match(t, /KAPI 1/);
+  assert.match(t, /sahibine sor/);
+  assert.match(t, /yayın akışı/);
+});
+test('aile sinyalleri gerçek', () => {
+  const t = rd('skills/00-compass-orchestrator/references/product-family.md');
+  const src = rd('scripts/lib/family.mjs');
+  const names = [...t.matchAll(/`(family-[a-z-]+)`/g)].map((m) => m[1]);
+  assert.ok(new Set(names).size >= 6);
+  for (const n of names) assert.ok(src.includes(`'${n}'`), n);
+});
+test('orkestratör ailesi okur', () => {
+  const s = rd('skills/00-compass-orchestrator/SKILL.md');
+  assert.match(s, /product_family/);
+  assert.match(rd('skills/00-compass-orchestrator/references/output-contract.md'), /product_family/);
+  assert.match(s, /product-family\.md/);
+  assert.match(s, /tahmin[^\n]*sahibine sor/);
+});
+test('06 devir olayı', () => {
+  const s = rd('skills/06-measurement-plan/SKILL.md');
+  assert.match(s, /product-family\.md/);
+  assert.match(s, /devir başlatıldı/);
+  assert.match(s, /devir tamamlandı/);
+});
+test('07 duvar tablosu', () => {
+  const s = rd('skills/07-panel-growth-surfaces/SKILL.md');
+  assert.match(s, /product-family\.md/);
+  assert.match(s, /duvar hangi üründe/);
+  assert.match(s, /paywall_path/);
+});
+test('README 0.4.2 bölümü', () => {
+  for (const f of ['README.md', 'README.tr.md']) {
+    const t = rd(f);
+    assert.match(t, /--related/, f);
+    assert.match(t, /\(0\.4\.2\)/, f);
+    assert.doesNotMatch(t, /Coming next|Sırada: ürün ailesi/, f);
+  }
+});
+test('kapsam matrisi 44 tamam', () => {
+  const t = rd('docs/01-kapsam-matrisi.md');
+  assert.match(t, /^\| 44 \|[^\n]*✅/m);
+  assert.match(t, /v0\.4\.2 sonrası/);
 });

@@ -30,7 +30,7 @@ Sürdürme döngüsü insansız da işler: `npx growth-compass hooks` (git), `in
 ## Akış (Planlama döngüsü)
 
 ```
-Adım 0  Tarama (0 token)      npx growth-compass scan [--landing ../site] [--url https://...]
+Adım 0  Tarama (0 token)      npx growth-compass scan [--landing ../site] [--url https://...] [--related ../other-repo[:feeder|companion|admin|sdk]]
                               (npx yoksa: depo kökünden node scripts/scan-workspace.mjs --root <proje>; kurulu skill klasöründe scripts/ yoktur)
 Adım 1  Bağlam ve teşhis      → state.json             (evre, yaşam döngüsü, arketip(ler), vitrin hedefi, mod)  [KAPI 1]
 Adım 2  Gerçeklik denetimi    → 01-truth-audit.md      (kayıt varsa KAYIT MODU)                                 [KAPI 2]
@@ -65,8 +65,11 @@ Adım 7  Edinme ve drift       → 05-acquisition-drift.md (mesaj eşleşmesi, �
 | `mode` | solo (kodu ajan yazar) / team (rol bazlı paket üretilir) | kullanıcıya sor; varsayılan solo |
 | `plan_format` | superpowers / openspec / plain | tarama `agent_tooling` (specs/plans/openspec) |
 | `product_modes` | api / mobile / marketplace / i18n (çoklu olabilir) | tarama `product_modes` + `mode_checks`; kısmiysa sahibine sor |
+| `product_family` | `[{ label, role, role_source }]` (`--related` verildiyse) | tarama `family`; rol `tahmin`/`bilinmiyor` ise sahibine sor |
 
 **Ürün türleri.** Tarama `product_modes` (api / mobile / marketplace / i18n; güven + kanıt) ve `mode_checks` verir; türü `state.json` → `business_model.product_modes`'a yaz ve her tür için `references/product-modes.md`'deki adımları 02, 06 ve 07'ye taşı. `product_modes.unchecked[]` doluysa (tür tespiti kısmi, ör. şema okunamadı) türü **sahibine sor**. `kontrol edilmedi` bir kontrolü önce `--url` ile canlı vitrinden oku, olmazsa sahibine sor; hiçbir zaman "yok" diye yazma.
+
+**Ürün ailesi.** `--related` ile ikinci repo verildiyse tarama `family[]` verir (7 kontrol, `family-*` sinyalleri); `label` / `role` / `role_source` değerlerini `state.json` → `business_model.product_family`'ye yaz ve `references/product-family.md`'deki adımları 02, 06 ve 07'ye taşı. `role_source` `tahmin` ya da `bilinmiyor` ise rolü **sahibine sor**, tahmini doğrulanmış sayma. Köprü (`bridge`) `var` değilse diğer kontroller `kontrol edilmedi`'dir; hiçbir zaman "yok" diye yazma.
 
 Her arketip için **beklenen modülleri** kontrol listesiyle işaretle (kanıtla). **KAPI 1** sorusu: *"Gelir motoru hangisi?"* + teşhis 6–10 satır.
 

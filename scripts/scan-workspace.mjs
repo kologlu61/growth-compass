@@ -26,7 +26,7 @@ import { extractRoles, detectModes, modeChecks, finalizeModeChecks } from './lib
 import { parseRelatedArg, collectFacts, analyzeFamily, familySignals } from './lib/family.mjs';
 const PKG_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
-const VERSION = '0.4.1';
+const VERSION = '0.4.2';
 
 // ---------- argümanlar ----------
 const args = parseArgs(process.argv.slice(2));

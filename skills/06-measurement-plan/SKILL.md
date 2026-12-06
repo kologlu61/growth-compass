@@ -25,6 +25,8 @@ Girdi: `code-map.summary.md` → "Ölçüm planı adayı", hedefli `code-map.jso
 
 **Tür olayları.** `product_modes` doluysa plana türün olayları girer (`../00-compass-orchestrator/references/product-modes.md`): api → `api_key_created`, `first_api_call`; mobil → `app_installed`, `deep_link_opened`; pazaryeri → `seller_signed_up`, `first_listing_created`, `first_transaction`. Tür ilk değer olayı `first_value_reached`'in yerine geçer; tür tespit edilmediyse tür olayı önerme. 8 sınırı aynıdır (kırpılan olay `applies: false`).
 
+**Devir olayı (ürün ailesi).** `family[]` doluysa ve `handoff_tracking` `yok`/`kontrol edilmedi` ise bir olay çifti öner (`../00-compass-orchestrator/references/product-family.md`): ilişkili üründe `devir başlatıldı` (ör. `handoff_started`), ana üründe `devir tamamlandı` (ör. `handoff_completed`), ikisinde de aynı **kişisel olmayan** ortak anahtar (opak devir kimliği; e-posta ya da kullanıcı kimliği değil). Tarayıcı olay önermez; tetik yerlerini iki repoda ajan okur. 8 sınırı aynıdır; ilişkili repoda ölçüm `kapalı` ise önce sahibine sor.
+
 ## B. Rıza (çerez / KVKK)
 
 `tracking_plan.consent`: vitrin düzeninde izleme pikseli var ve rıza bileşeni yoksa → bulgu (`consent-risk`). Pikseller rıza verilene dek yüklenmemeli; sunucu tarafı ölçüm rızadan bağımsız değildir. Hukuki yeterliliği **sen onaylama**: "hukuk teyidi gerekir" diye işaretle.
