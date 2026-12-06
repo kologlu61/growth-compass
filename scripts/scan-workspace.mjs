@@ -31,7 +31,7 @@ import { parseGitLog, existingContent, contentSeeds } from './lib/content.mjs';
 import { resolveLang, badgeEmbedPath, buildScorecard } from './lib/scorecard.mjs';
 const PKG_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
-const VERSION = '0.5.6';
+const VERSION = '0.5.7';
 
 // ---------- argümanlar ----------
 const ROOT = path.resolve(parseArgs(process.argv.slice(2)).root || process.cwd());
