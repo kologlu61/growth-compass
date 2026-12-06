@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { parseRelatedArg, normPath, collectFacts } from '../scripts/lib/family.mjs';
+import { parseRelatedArg, normPath, collectFacts, primaryHost, bridgeCheck, contractCheck, parseYamlKeys, THIRD_PARTY_BASE, isIgnoredHost } from '../scripts/lib/family.mjs';
 import { fixtureCtx } from './helpers/family-ctx.mjs';
 
 const proj = (map) => ({ files: Object.keys(map).sort(), rd: (f) => map[f] ?? null });
@@ -234,4 +234,220 @@ test('fix3: devre dışı bayrağı yalnız sabit adlarında', () => {
   assert.deepEqual(dis('const prefs = { trackingConsent: false };\nanalyticsOptIn: false,\nconst o = { analyticsEnabled: false };'), []);
   assert.deepEqual(dis('const X = process.env.TELEMETRY ?? false'), []);
   assert.deepEqual(dis('const TRACKING = false || process.env.T'), []);
+});
+
+// ---------- Task 2: host, köprü, sözleşme ----------
+const R = (routes) => routes.map(([method, path]) => ({ method, path, file: 'src/server.js' }));
+const CORE_FULL = R([['GET', '/v2/boards'], ['POST', '/v2/boards/:id/exports'], ['POST', '/oauth/token'], ['POST', '/register'], ['GET', '/health']]);
+const CORE_SCAN = R([['GET', '/boards'], ['POST', '/boards/:id/exports'], ['POST', '/oauth/token'], ['POST', '/register'], ['GET', '/health']]);
+const EXPRESS = { frameworks: ['Express'] };
+const coreCtx = (routes, stack = EXPRESS) => fixtureCtx('family-core', routes, { stack });
+const toolCtx = () => fixtureCtx('family-tool');
+const bridge = (pRoutes, host = 'app.famweb.dev', pStack) => {
+  const p = coreCtx(pRoutes, pStack); const r = toolCtx();
+  return bridgeCheck(p, collectFacts(p.files, p.rd, p), r, collectFacts(r.files, r.rd, r), host);
+};
+const mem = (map, routes = [], stack) => { const p = proj(map); const c = { ...p, routes, stack: { frameworks: [], ...(stack || {}) }, schema: [] }; return { c, f: collectFacts(c.files, c.rd, c) }; };
+
+test('sabitler: üçüncü taraf adı ve yok sayılan host', () => {
+  assert.ok(THIRD_PARTY_BASE.test('STRIPE_API') && THIRD_PARTY_BASE.test('OPENAI_BASE_URL') && !THIRD_PARTY_BASE.test('CORE_API_URL'));
+  for (const h of ['localhost', '127.0.0.1', '0.0.0.0', 'app.test', 'x.local', 'example.com', 'example.org', 'foo.example']) assert.ok(isIgnoredHost(h), h);
+  assert.ok(!isIgnoredHost('app.famweb.dev'));
+});
+
+test('primaryHost: --url, .env.example, ilişkili taban; yok sayılanlar', () => {
+  const noEnv = { files: [], rd: () => null, routes: [] };
+  assert.equal(primaryHost({ url: 'https://app.famweb.dev/x', primary: noEnv, relatedFacts: [] }), 'app.famweb.dev');
+  assert.equal(primaryHost({ url: 'http://localhost:3000', primary: noEnv, relatedFacts: [] }), null);
+  assert.equal(primaryHost({ url: 'https://app.test', primary: noEnv, relatedFacts: [] }), null);
+  assert.equal(primaryHost({ url: 'https://example.com', primary: noEnv, relatedFacts: [] }), null);
+  const web = fixtureCtx('family-web');
+  assert.equal(primaryHost({ url: null, primary: web, relatedFacts: [] }), 'app.famweb.dev');
+  assert.equal(primaryHost({ url: 'https://other.famweb.dev', primary: web, relatedFacts: [] }), 'other.famweb.dev');
+  const sub = proj({ 'web/.env.example': 'SITE_URL="https://site.famweb.dev"\n' });
+  assert.equal(primaryHost({ url: null, primary: sub, relatedFacts: [] }), 'site.famweb.dev');
+  const ign = proj({ '.env.example': 'APP_URL=http://localhost:8000\nPUBLIC_URL=https://example.com\n' });
+  assert.equal(primaryHost({ url: null, primary: ign, relatedFacts: [] }), null);
+});
+
+test('primaryHost: ilişkili taban yalnız eşleşen çağrıyla', () => {
+  const src = (call) => `const api = axios.create({ baseURL: 'https://core.famcore.dev' });\napi.get('${call}');`;
+  const hit = mem({ 'src/a.js': src('/v2/boards') }).f;
+  const miss = mem({ 'src/a.js': src('/nothing/here') }).f;
+  const primary = { ...coreCtx(CORE_FULL) };
+  assert.equal(primaryHost({ url: null, primary, relatedFacts: [hit] }), 'core.famcore.dev');
+  assert.equal(primaryHost({ url: null, primary, relatedFacts: hit }), 'core.famcore.dev');
+  assert.equal(primaryHost({ url: null, primary, relatedFacts: [miss] }), null);
+});
+
+test('bridge: family-tool <-> family-core var; unmatched yalnız /v2/teams; montajlı router adapter_complete false', () => {
+  const b = bridge(CORE_FULL);
+  assert.equal(b.check, 'bridge'); assert.equal(b.status, 'var');
+  assert.deepEqual(b.detail.matched.map((m) => m.path).sort(), ['/oauth/token', '/v2/boards', '/v2/boards/:p/exports']);
+  assert.deepEqual(b.detail.unmatched.map((u) => u.path), ['/v2/teams']);
+  assert.equal(b.detail.adapter_complete, false);
+  assert.equal(b.detail.writes, true);
+  assert.ok(b.evidence.every((e) => /^r1:/.test(e)) && b.evidence.some((e) => e.startsWith('r1:src/api.js:')));
+  assert.ok(!JSON.stringify(b).includes('stripe'));
+  // scanner-style: /v2 öneki sonek eşlemesiyle düşer
+  const s = bridge(CORE_SCAN);
+  assert.equal(s.status, 'var'); assert.equal(s.detail.matched.length, 3); assert.equal(s.detail.prefix, '/v2');
+  assert.deepEqual(s.detail.unmatched.map((u) => u.path), ['/v2/teams']);
+});
+
+test('bridge: label parametresi p:', () => {
+  const p = coreCtx(CORE_FULL); const r = toolCtx();
+  const b = bridgeCheck(p, collectFacts(p.files, p.rd, p), r, collectFacts(r.files, r.rd, r), 'x.famweb.dev', { label: 'p' });
+  assert.ok(b.evidence.every((e) => e.startsWith('p:')));
+});
+
+test('bridge: taban öneki eşlenir (baseURL .../api/v1 + /boards <-> /api/v1/boards)', () => {
+  const rel = mem({ 'src/a.js': "const api = axios.create({ baseURL: 'https://core.famcore.dev/api/v1' });\napi.get('/boards');\napi.get('/nope');" });
+  const prim = mem({ 'a.js': '' }, R([['GET', '/api/v1/boards']]), EXPRESS);
+  const b = bridgeCheck(prim.c, prim.f, rel.c, rel.f, 'core.famcore.dev');
+  assert.equal(b.status, 'var');
+  assert.equal(b.detail.matched.length, 1);
+  assert.equal(b.detail.prefix, '/api/v1');
+  assert.deepEqual(b.detail.unmatched.map((u) => u.path), ['/nope']);
+  // aynı çağrı ama taban ana host'a bağlı değil ve tek eşleşme -> var değil
+  const other = bridgeCheck(prim.c, prim.f, rel.c, rel.f, 'else.famweb.dev');
+  assert.equal(other.status, 'kontrol edilmedi');
+});
+
+test('bridge: kendi rotası köprü değil; tabansız göreli çağrı sunucusu olan repoda aday değil', () => {
+  const prim = mem({ 'a.js': '' }, R([['GET', '/login'], ['GET', '/items']]), EXPRESS);
+  const own = mem({ 'src/a.js': "fetch('/login');\nfetch('/items');" }, R([['GET', '/login']]));
+  const b = bridgeCheck(prim.c, prim.f, own.c, own.f, 'app.famweb.dev');
+  assert.equal(b.status, 'kontrol edilmedi');
+  assert.deepEqual(b.detail.matched, []);
+  const own2 = mem({ 'src/a.js': "fetch('/login');\nfetch('/items');" }, R([['GET', '/health']]));
+  assert.equal(bridgeCheck(prim.c, prim.f, own2.c, own2.f, 'app.famweb.dev').status, 'kontrol edilmedi');
+  // sunucu rotası olmayan çağırıcıda göreli çağrılar aday (tarayıcı istemcisi)
+  const spa = mem({ 'src/a.js': "fetch('/login');\nfetch('/items');" });
+  const ok = bridgeCheck(prim.c, prim.f, spa.c, spa.f, 'app.famweb.dev');
+  assert.equal(ok.status, 'var'); assert.equal(ok.detail.matched.length, 2);
+});
+
+test('bridge: üçüncü taraf çağrı listelere girmez', () => {
+  const rel = mem({ 'src/a.js': [
+    "const STRIPE_API = 'https://api.stripe.com';",
+    "const api = axios.create({ baseURL: process.env.OPENAI_BASE_URL });",
+    "axios.post('https://api.stripe.com/v1/charges', {});",
+    'axios.post(`${STRIPE_API}/v1/customers`, {});',
+    "api.get('/v1/models');",
+    "axios.get('https://app.famweb.dev/v2/boards');",
+    "axios.get('https://app.famweb.dev/v2/boards/1/exports');",
+    "axios.get('https://app.famweb.dev/v2/zzz');",
+  ].join('\n') });
+  const prim = mem({ 'a.js': '' }, CORE_FULL, EXPRESS);
+  const b = bridgeCheck(prim.c, prim.f, rel.c, rel.f, 'app.famweb.dev');
+  assert.equal(b.status, 'var');
+  const all = JSON.stringify([b.detail.matched, b.detail.unmatched]);
+  assert.doesNotMatch(all, /v1\/(charges|customers|models)/);
+  assert.deepEqual(b.detail.unmatched.map((u) => u.path), ['/v2/zzz']);
+});
+
+test('bridge: eşleşme yoksa kontrol edilmedi, asla yok', () => {
+  const rel = mem({ 'src/a.js': "axios.get('https://app.famweb.dev/zzz');" });
+  const prim = mem({ 'a.js': '' }, CORE_FULL, EXPRESS);
+  const b = bridgeCheck(prim.c, prim.f, rel.c, rel.f, 'app.famweb.dev');
+  assert.equal(b.status, 'kontrol edilmedi'); assert.match(b.reason, /eşleşen çağrı yok/);
+  assert.deepEqual(b.evidence, []);
+  const none = bridgeCheck(prim.c, prim.f, rel.c, rel.f, null);
+  assert.equal(none.status, 'kontrol edilmedi'); assert.notEqual(none.status, 'yok');
+});
+
+test('bridge: ters yön yalnız reverse_matched', () => {
+  const prim = mem({ 'src/c.js': "const core = axios.create({ baseURL: 'https://core.famcore.dev' });\ncore.get('/inbox');\ncore.get('/missing');" }, R([['GET', '/x']]), EXPRESS);
+  const rel = mem({ 'src/s.js': '' }, R([['GET', '/inbox']]));
+  const b = bridgeCheck(prim.c, prim.f, rel.c, rel.f, 'app.famweb.dev');
+  assert.equal(b.status, 'kontrol edilmedi');
+  assert.deepEqual(b.detail.reverse_matched.map((m) => m.path), ['/inbox']);
+  assert.deepEqual(b.detail.unmatched, []);
+});
+
+test('bridge: adapter_complete', () => {
+  const rel = mem({ 'src/a.js': "axios.get('https://app.famweb.dev/a');\naxios.get('https://app.famweb.dev/b');" });
+  const ac = (map, stack) => { const prim = mem(map, R([['GET', '/a'], ['GET', '/b']]), stack); return bridgeCheck(prim.c, prim.f, rel.c, rel.f, 'app.famweb.dev').detail.adapter_complete; };
+  assert.equal(ac({ 'server.js': "app.get('/a', h);" }, EXPRESS), true);
+  assert.equal(ac({ 'server.js': "app.use('/v2', router);" }, EXPRESS), false);
+  assert.equal(ac({ 'routes/api.php': "Route::apiResource('boards', BoardController::class);" }, { frameworks: ['Laravel'] }), false);
+  assert.equal(ac({ 'routes/api.php': "Route::resource('boards', BoardController::class);" }, { frameworks: ['Laravel'] }), false);
+  assert.equal(ac({ 'routes/api.php': "Route::get('/a', fn() => 1);" }, { frameworks: ['Laravel'] }), true);
+  assert.equal(ac({ 'config/routes.rb': '  resources :boards\n' }, { frameworks: ['Rails'] }), false);
+  assert.equal(ac({ 'api/urls.py': "router.register('boards', BoardViewSet)" }, { frameworks: ['Django'] }), false);
+  assert.equal(ac({ 'main.go': 'http.HandleFunc("/a", h)' }, { frameworks: [] }), false);
+  assert.equal(ac({ 'A.java': '@GetMapping("/a")' }, { frameworks: ['Spring'] }), false);
+});
+
+test('bridge: writes yalnız yazan yöntem eşleşirse', () => {
+  const prim = mem({ 'a.js': '' }, R([['GET', '/a'], ['GET', '/b']]), EXPRESS);
+  const rel = mem({ 'src/a.js': "axios.get('https://app.famweb.dev/a');\naxios.get('https://app.famweb.dev/b');" });
+  assert.equal(bridgeCheck(prim.c, prim.f, rel.c, rel.f, 'app.famweb.dev').detail.writes, false);
+});
+
+// --- contract ---
+const ctxOf = (map) => ({ ...proj(map), routes: [], stack: { frameworks: [] }, schema: [] });
+const OAS = (title, paths, props = ['id', 'name']) => JSON.stringify({ openapi: '3.0.0', info: { title, version: '1' }, paths: Object.fromEntries(paths.map((p) => [p, { get: {} }])), components: { schemas: { Board: { type: 'object', properties: Object.fromEntries(props.map((k) => [k, { type: 'string' }])) } } } });
+
+test('parseYamlKeys: girinti, liste, yorum, akış stili', () => {
+  const y = [
+    '# başlık', 'openapi: 3.0.0', 'info:', '  title: X # yorum', 'paths:', '  /a/{id}:', '    get:', '      summary: |',
+    '        not: a key', '        more: text', '      tags: [a, b]', '      params: { x: 1 }', '  /b:', '    post:', '      parameters:',
+    '        - name: id', '          in: path', '        - name: q', 'required:', '  - one', '  - two', 'empty:', '',
+  ].join('\n');
+  const k = parseYamlKeys(y);
+  assert.ok(k.includes('openapi') && k.includes('info.title') && k.includes('paths./a/{id}.get.summary'));
+  assert.ok(k.includes('paths./a/{id}.get.tags') && k.includes('paths./b.post.parameters[].name') && k.includes('paths./b.post.parameters[].in'));
+  assert.ok(k.includes('required[one]') && k.includes('required[two]') && k.includes('empty'));
+  assert.ok(!k.some((x) => /not|more|\.x$|# /.test(x.split('.').pop())));
+  assert.ok(!k.some((x) => x.includes('params.x')));
+});
+
+test('contract: family çifti yok; only_related boş, only_primary dolu', () => {
+  const p = coreCtx([]); const r = toolCtx();
+  const c = contractCheck(p, r);
+  assert.equal(c.check, 'contract'); assert.equal(c.status, 'yok');
+  assert.deepEqual(c.detail.only_related, []);
+  assert.ok(c.detail.only_primary.some((k) => /owner_id/.test(k)));
+  assert.ok(c.evidence.includes('p:openapi.yaml:1') && c.evidence.includes('r1:openapi.yaml:1'));
+  assert.equal(contractCheck(p, r, { label: 'r2' }).evidence[1].startsWith('r2:'), true);
+});
+
+test('contract: fark yoksa var; info.version farkı fark değil', () => {
+  const a = ctxOf({ 'openapi.json': OAS('Svc', ['/x', '/y']) });
+  const bj = JSON.parse(OAS('Svc', ['/x', '/y'])); bj.info.version = '9';
+  const b = ctxOf({ 'openapi.json': JSON.stringify(bj) });
+  assert.equal(contractCheck(a, b).status, 'var');
+});
+
+test('contract: ilgisiz aynı adlı openapi kontrol edilmedi', () => {
+  const a = ctxOf({ 'openapi.json': OAS('Alpha', ['/a1', '/a2', '/a3'], ['p', 'q']) });
+  const b = ctxOf({ 'openapi.json': OAS('Beta', ['/b1', '/b2', '/b3'], ['r', 's']) });
+  const c = contractCheck(a, b);
+  assert.equal(c.status, 'kontrol edilmedi'); assert.match(c.reason, /ilgisiz/);
+  const same = ctxOf({ 'openapi.json': OAS('Alpha', ['/b1', '/b2', '/b3'], ['r', 's']) });
+  assert.notEqual(contractCheck(a, same).status, 'kontrol edilmedi');
+});
+
+test('contract: ayrıştırılamayan, okunamayan ve ortak dosyasız', () => {
+  const good = ctxOf({ 'openapi.json': OAS('S', ['/x']) });
+  const bad = ctxOf({ 'openapi.json': '{ not json' });
+  const c = contractCheck(good, bad);
+  assert.equal(c.status, 'kontrol edilmedi'); assert.match(c.reason, /ayrıştır/);
+  const big = { files: ['openapi.json'], rd: () => null, routes: [] };
+  const c2 = contractCheck(good, big);
+  assert.equal(c2.status, 'kontrol edilmedi'); assert.match(c2.reason, /okunamadı/);
+  const c3 = contractCheck(good, ctxOf({ 'README.md': 'x' }));
+  assert.equal(c3.status, 'kontrol edilmedi');
+  assert.match(contractCheck(ctxOf({ 'openapi.yaml': '' }), ctxOf({ 'openapi.yaml': '' })).reason, /ayrıştır/);
+});
+
+test('contract: tests/ altındaki sözleşme sayılır; node_modules sayılmaz', () => {
+  const a = ctxOf({ 'tests/contract/user.schema.json': JSON.stringify({ properties: { id: {}, email: {} }, required: ['id'] }) });
+  const b = ctxOf({ 'fixtures/user.schema.json': JSON.stringify({ properties: { id: {}, email: {} }, required: ['id', 'email'] }) });
+  const c = contractCheck(a, b);
+  assert.equal(c.status, 'yok'); assert.ok(c.detail.only_related.some((k) => k.includes('email')));
+  const nm = ctxOf({ 'node_modules/x/user.schema.json': '{}' });
+  assert.match(contractCheck(a, nm).reason, /ortak|dosya/);
 });
