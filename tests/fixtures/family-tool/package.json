@@ -1,0 +1,1 @@
+{ "name": "family-tool", "version": "1.0.0", "bin": { "famtool": "src/cli.js" }, "dependencies": { "axios": "1.7.0", "posthog-node": "4.0.0" } }

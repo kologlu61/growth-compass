@@ -143,7 +143,7 @@ const REJECT = {
 };
 const rejectKind = (lang, line) => Object.keys(REJECT).find((k) => REJECT[k][lang]?.test(line)) || null;
 const GEN_LIMIT = /quota|exceeded|over_limit|PlanLimit|\bmax_\w+|\b\w+_limit\b/i;
-const NOT_LIMIT = /->limit\(|\.limit\(|memory_limit|max_length|max_execution|\brate\b|rate_?limit|throttle|upload|per_page/i;
+export const NOT_LIMIT = /->limit\(|\.limit\(|memory_limit|max_length|max_execution|\brate\b|rate_?limit|throttle|upload|per_page/i;
 const GENERIC_CLASS = /^(Exception|Error|ValidationError|ValidationException|RuntimeException|HttpException|LogicException|PermissionDenied|HttpResponseForbidden)$/;
 const UPGRADE = /pricing|billing|upgrade|plans|abonelik|yukselt/i;
 const LINKISH = /href|route\(|\bto=|link_to|\{%\s*url|goto\(|navigateTo\(|router\.(push|visit)/;
