@@ -29,7 +29,7 @@ import { parseGitLog, existingContent, contentSeeds } from './lib/content.mjs';
 import { resolveLang, badgeEmbedPath, buildScorecard } from './lib/scorecard.mjs';
 const PKG_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
-const VERSION = '0.5.0';
+const VERSION = '0.5.1';
 
 // ---------- argümanlar ----------
 const args = parseArgs(process.argv.slice(2));

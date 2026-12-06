@@ -6,7 +6,7 @@
 
 Bir **ajan skill** paketidir (Claude Code, Cursor, Codex ve `SKILL.md` okuyan her ajan) ve **sıfır bağımlılıklı bir Node.js tarayıcısı** içerir. Düşünme işini mevcut yapay zekâ aboneliğin yapar; ek API anahtarı gerekmez.
 
-> Durum: **v0.5.0, erken sürüm.** npm'de henüz yayımlanmadı; o zamana kadar repoyu klonlayıp `npx growth-compass` yerine `node <klon>/bin/cli.js` kullan. Geriye dönük uyumsuz değişiklikler olabilir.
+> Durum: **v0.5.1, erken sürüm.** npm'de henüz yayımlanmadı; o zamana kadar repoyu klonlayıp `npx growth-compass` yerine `node <klon>/bin/cli.js` kullan. Geriye dönük uyumsuz değişiklikler olabilir.
 
 ## Ne yapar
 
@@ -89,6 +89,13 @@ Her tarama `code-map.json`'ın yanına `scorecard.svg`, `badge.svg` ve `scorecar
 
 ![growth-compass skor kartı örneği](docs/assets/scorecard-example.tr.svg)
 
+### Ürün odaklı içerik (0.5.1)
+
+- **`workspace.content`:** kodun gerçekten sunduğu şeylerden çıkarılan içerik tohumları: `undersold` (onaylı ama vitrinin az kullandığı iddialar), `shipped` (yeni çıkan özellikler), `calculator` (lead magnet adayları), `pseo_hub` (merkez konular) ve `stuck_screen` (kullanıcının takıldığı panel ekranları). Bakılamayan her şey `coverage.skipped` içinde listelenir, "tohum yok" sayılmaz.
+- **`skills/08-product-led-content`:** seçilen tohumları kanıtlı brief'e çevirir. Yazımdan önce tek bir numaralı kanıt turu (`«DOĞRULA: …»` maddeleri), ardından yayın öncesi liste gelir; yazım uzman skill'e devredilir. Yalnız kayıtta izin verilen iddiaları kullanır, nihai metni yazmaz.
+- **Skor kartı:** yalnız tohum **sayısını** gösterir; başlık, rota ya da ürün adı yok.
+- **Rakipler:** `docs/rakip-repolar.md` altı reponun doğrulanmış karşılaştırmasını içerir (2026-12-06 itibarıyla).
+
 ### Kancalar ne zaman yeter, ne zaman yetmez
 
 Kancalar kod yazan ajanın elini yönlendirir: oturum başında en zayıf halkayı hatırlatır, tur sonunda yazılan vitrin cümlesini iddia kaydına karşı denetler. Ama en zayıf halka çoğu zaman kodda değildir (muhasebeci, ödeme sağlayıcısı, bekleyen bir karar). Onu tarayıcının kapı modeli ve Pusula'nın **Dış bağımlılık** sütunu gösterir; kanca yalnız hatırlatır.
@@ -125,6 +132,7 @@ skills/04-cro-and-growth-lab    karar kurallı büyüme laboratuvarı
 skills/05-acquisition-and-drift
 skills/06-measurement-plan edinme kanalları ve drift
 skills/07-panel-growth-surfaces panel büyüme yüzeyleri: boş durumlar, limit anları, ilk ekran, terimler, güven girişleri
+skills/08-product-led-content   içerik tohumları → kanıtlı brief, kanıt turu, yayın öncesi liste
 connectors/                     trusted-skills.json (sinyal → uzman skill) · mcp-telemetry.md
 templates/                      TASKS · truth-overrides · plan biçimleri (Superpowers/OpenSpec/düz) · team çıktıları · iddia → kabul testi
 action.yml                      GitHub Action (PR drift notu)

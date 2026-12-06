@@ -6,7 +6,7 @@
 
 It's a set of **agent skills** (Claude Code, Cursor, Codex, any agent that reads `SKILL.md`) plus a **zero-dependency Node.js scanner**. Your existing AI subscription does the thinking; no extra API key.
 
-> Status: **v0.5.0 — early.** Not on npm yet; until then clone the repo and use `node <clone>/bin/cli.js` instead of `npx growth-compass`. Expect breaking changes.
+> Status: **v0.5.1 — early.** Not on npm yet; until then clone the repo and use `node <clone>/bin/cli.js` instead of `npx growth-compass`. Expect breaking changes.
 
 ## What it does
 
@@ -89,6 +89,13 @@ Every scan also writes `scorecard.svg`, `badge.svg` and `scorecard.md` next to `
 
 ![growth-compass scorecard example](docs/assets/scorecard-example.svg)
 
+### Product-led content (0.5.1)
+
+- **`workspace.content`:** content seeds taken from what the code really ships: `undersold` (approved claims the storefront barely uses), `shipped` (newly shipped features), `calculator` (lead-magnet candidates), `pseo_hub` (hub topics) and `stuck_screen` (panel screens where users get stuck). Whatever cannot be checked is listed in `coverage.skipped`, never counted as "no seed".
+- **`skills/08-product-led-content`:** turns the chosen seeds into evidence-backed briefs. One numbered fact-check round (`«DOĞRULA: …»` items) comes before any writing, a pre-publish checklist follows, and the writing is handed to a specialist skill. It uses only claims the registry allows and does not write the final copy.
+- **Scorecard:** shows only a seed **count**, never a title, route or product name.
+- **Competitors:** `docs/rakip-repolar.md` holds the verified comparison of six repos (as of 2026-12-06).
+
 ### When hooks are enough, and when they are not
 
 Hooks steer the coding agent: a compass reminder at session start, a registry check on storefront copy at the end of each turn. But the weakest link is often not in code (an accountant, a payment provider, a pending decision). The gate model and the compass's **external dependency** column show that; hooks only remind.
@@ -125,6 +132,7 @@ skills/04-cro-and-growth-lab
 skills/05-acquisition-and-drift
 skills/06-measurement-plan
 skills/07-panel-growth-surfaces panel growth surfaces: empty states, limit moments, first screen, terms, trust entries
+skills/08-product-led-content   content seeds → evidence-backed briefs, fact-check round, pre-publish list
 connectors/                     trusted-skills.json (signal → specialist skill) · mcp-telemetry.md · search-console · product-analytics · payments · ads
 templates/                      TASKS · truth-overrides · plan formats (Superpowers/OpenSpec/plain) · team outputs · claim → acceptance test
 action.yml                      GitHub Action (PR drift note)

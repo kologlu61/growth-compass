@@ -17,11 +17,11 @@ Hedef sürüm, ilk saha testinin geri bildirimine göre değişebilir.
 | 5 | Adım 0: iş modeli keşfi + "bunu eklersen katkısı" döngüsü | ✅ | orkestratör + `business-archetypes.md` (yüzde yerine ICE) | v0.1 |
 | 6 | Hibrit npx + SKILL.md | 🟡 | CLI var; **npm'de yayımlanmadı** | v0.2 |
 | 7 | 3 evre otomatik tespiti (fikir / panel / panel + vitrin) | ✅ | tarayıcı evreyi buluyor; fikir aşaması akışı `skills/00…/references/idea-stage.md` (sorular, varsayım haritası, en küçük doğrulama, MVP) | v0.2.1 |
-| 8 | Piyasadaki repoların artısını al, açığını kapat | 🟡 | yalnız analiz dokümanında; `docs/rakip-repolar.md` yok | v0.2 |
+| 8 | Piyasadaki repoların artısını al, açığını kapat | ✅ | v0.5.1: `docs/rakip-repolar.md` altı repoyu (2026-12-06 itibarıyla doğrulanmış) ve dalgalara bağlı "Alınacaklar" tablosunu içerir | v0.5.1 |
 | 9 | Programatik SEO, dinamik JSON-LD, iddia ↔ SEO uyumu | ✅ | v0.5: tarayıcı `seo.pseo` aday varlıklarını (kanıtlı/belirsiz), JSON-LD toplamayı ve 4 sinyali verir; `skills/05` B adayları okur, parçacığı `«DOĞRULA: …»` kuralıyla yazar | v0.5 |
 | 10 | Reklam mesaj eşleşmesi, kitle başına reklam açılış sayfası | ✅ | `skills/05` C: sorgu/başlık ↔ iniş sayfası ↔ kayıt satırı tablosu, `EŞLEŞİYOR/KISMİ/KOPUK` | v0.3 |
 | 11 | Dönüşüm olayı denetimi (kod ↔ pixel ↔ reklam paneli) | ✅ | `tracking_plan` (8 olay, aday dosya, eş anlamlı eşleşme), rıza denetimi, `skills/06`, `connectors/ads.md` olay adı eşlemesi | v0.3 |
-| 12 | Ürün odaklı içerik (blog / sosyal medyaya panel kanıtı, lead magnet) | ❌ | — | v0.3 |
+| 12 | Ürün odaklı içerik (blog / sosyal medyaya panel kanıtı, lead magnet) | ✅ | v0.5.1: `workspace.content` tohumları (`undersold`, `shipped`, `calculator`, `pseo_hub`, `stuck_screen`), `skills/08-product-led-content` (kanıt turu, brief, yayın öncesi liste, uzman skill'e devir) | v0.5.1 |
 | 13 | Onboarding / "aha" anı / boş durum ekranları | ✅ | `skills/02` D; panel içeriği (boş durum, ilk ekran): `skills/07` + `panel_surfaces` | v0.1 |
 | 14 | Fiyat katmanı ↔ limit kodu (feature gating), yükseltme tetikleyicisi | ✅ | tarayıcı plan tablosu sütunlarını migration/prisma'dan çıkarır, her limit sütununun kodda kaç dosyada geçtiğini sayar; 0 ise `plan-limit-unreferenced` sinyali. Yükseltme tetikleyicisi önerisi hâlâ `skills/01` D metninde; panel içeriği (limit anı → yükseltme yolu): `skills/07` + `limit_moments` | v0.2 |
 | 15 | Drift Guard: git hook / GitHub Action / PR yorumu | ✅ | `hooks` komutu (engellemeyen pre-push), `action.yml` (base ↔ head taraması, PR yorumu, `strict`), örnek iş akışı `examples/github/` | v0.2 |
@@ -57,7 +57,8 @@ Hedef sürüm, ilk saha testinin geri bildirimine göre değişebilir.
 
 ## Özet
 
-- **Toplam 44 madde (v0.5 sonrası):** ✅ 40 · 🟡 2 · ❌ 2 (v0.5: 9 ve 36 tamamlandı)
+- **Toplam 44 madde (v0.5.1 sonrası):** ✅ 42 · 🟡 1 · ❌ 1 (v0.5.1: 8 ve 12 tamamlandı)
+- v0.5 sonrası: ✅ 40 · 🟡 2 · ❌ 2 (9 ve 36 tamamlandı)
 - v0.4.2 sonrası: ✅ 38 · 🟡 4 · ❌ 2 (44 eklendi, 40 tamamlandı)
 - v0.4.1 sonrası: ✅ 37 · 🟡 4 · ❌ 3
 - v0.3.1 sonrası: **43 madde:** ✅ 35 · 🟡 5 · ❌ 3 (43 eklendi)

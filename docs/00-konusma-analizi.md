@@ -91,6 +91,8 @@ Son durumda listede şunlar var: 6 skill, CLI, Drift Guard, CI/GitHub Action, MC
 ### 3.7 Doğrulanmamış rakip iddiaları
 `coreyhaines31/marketingskills` gerçek ve bu makinede kurulu (`marketingskills` marketplace). Diğer repoların (rdoser13, ekinciio, shalintripathi, borghei) içeriği ve kalitesi Google AI'ın özetinden ibaret, henüz doğrulanmadı. Rakip analizi yeniden ve elle yapılmalı.
 
+**Doğrulandı (2026-12-06):** bkz. `docs/rakip-repolar.md`.
+
 ---
 
 ## 4. Senin brief'inden kaybolan ya da sulanan noktalar

@@ -38,10 +38,10 @@ test('05-C mesaj eşleşmesi canlı telemetriye bağlı', () => {
 
 test('sürüm her yerde aynı', () => {
   const v = JSON.parse(fs.readFileSync('package.json', 'utf8')).version;
-  assert.equal(v, '0.5.0');
+  assert.equal(v, '0.5.1');
   assert.equal(JSON.parse(fs.readFileSync('.claude-plugin/plugin.json', 'utf8')).version, v);
   assert.equal(JSON.parse(fs.readFileSync('.claude-plugin/marketplace.json', 'utf8')).metadata.version, v);
-  assert.match(fs.readFileSync('scripts/scan-workspace.mjs', 'utf8'), /const VERSION = '0\.5\.0'/);
+  assert.match(fs.readFileSync('scripts/scan-workspace.mjs', 'utf8'), /const VERSION = '0\.5\.1'/);
 });
 
 test('README yeni komutları anlatır', () => {
@@ -211,7 +211,7 @@ test('README kart', () => {
     assert.match(t, /--lang/, f);
     assert.ok(t.includes(`](${img})`), f);
     assert.ok(fs.existsSync(img), img);
-    assert.match(t, /v0\.5\.0/, f);
+    assert.match(t, /v0\.5\.1/, f);
   }
 });
 
@@ -257,4 +257,14 @@ test('skill\'lerde tek eksik bilgi işareti', () => {
     assert.ok(!t.includes('[DOĞRULA'), `${f} [DOĞRULA`);
     assert.ok(!/(^|[^«])DOĞRULA:/.test(t), `${f} guillemetsiz DOĞRULA:`);
   }
+});
+
+test('rakip belgesi altı repo ve alınacaklar tablosu', () => {
+  const t = fs.readFileSync('docs/rakip-repolar.md', 'utf8');
+  for (const r of ['coreyhaines31/marketingskills', 'rdoser13/free-claude-skills', 'ekinciio/saas-growth-marketing-skills', 'shalintripathi/saas-marketing-agents', 'borghei/Claude-Skills', 'cagatayuncu/marketing-machine']) assert.ok(t.includes(r), r);
+  assert.match(t, /## Alınacaklar/); assert.match(t, /v0\.5\.1/); assert.match(t, /2026-12-06/);
+});
+
+test('README skill listesi 08 i içerir', () => {
+  for (const f of ['README.md', 'README.tr.md']) assert.match(fs.readFileSync(f, 'utf8'), /08-product-led-content/, f);
 });
