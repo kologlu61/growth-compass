@@ -21,6 +21,23 @@ It's a set of **agent skills** (Claude Code, Cursor, Codex, any agent that reads
 
 Every finding carries evidence, every estimate is **ICE-scored, never an invented percentage**, and every irreversible choice is a **decision gate** you answer.
 
+## Who it's for, and when
+
+**Best fit:** solo founders and small teams who have both product code (panel/app) and a marketing site, especially when AI agents write much of the code and the storefront, launch work and measurement fall behind. Pre-launch or early production.
+
+**Partial fit:** idea stage with no code yet (you get questions, an assumption map and the smallest test, but the scanner's strength is reading code); content-only sites; API-only products.
+
+**Not a fit:** companies with their own growth and data team (they have better data); non-software businesses; anyone looking for a replacement for user interviews or market research. growth-compass doesn't know your market; it knows your code.
+
+**When to run it:**
+1. **Before launch:** does the site match the code, what is blocking the launch, is measurement in place?
+2. **When deciding what to build next:** is the effort going to the weakest link?
+3. **Before rewriting the storefront or pricing page:** which claims are backed, which are missing or risky?
+4. **After a big feature wave:** did the new capabilities reach the site and the content?
+5. **Continuously:** with hooks installed, a short compass brief at the start of each agent session and a non-blocking drift check on changes.
+
+**What's field-tested and what isn't (v0.5.5):** the code ↔ storefront audit, panel surfaces, plan limits, launch gates, effort map, pSEO candidates and content seeds were run on 12 real repos (Laravel, Next.js, Django, Astro and others; Laravel most). Live-data connectors, the impact ledger, the GitHub Action and long-term hook use are implemented and tested but have little real-world mileage yet. Candidates are candidates: expect to discard some by hand.
+
 ## Quick start
 
 ```bash

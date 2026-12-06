@@ -21,6 +21,23 @@ Bir **ajan skill** paketidir (Claude Code, Cursor, Codex ve `SKILL.md` okuyan he
 
 Her bulgu kanıt taşır, her tahmin **uydurma yüzde değil ICE skoru** ile verilir ve geri alınamaz her seçim senin cevapladığın bir **karar kapısından** geçer.
 
+## Kimin için, ne zaman
+
+**En iyi uyum:** Hem ürün kodu (panel/uygulama) hem tanıtım sitesi olan solo kurucular ve küçük ekipler; özellikle kodun çoğunu yapay zekâ ajanları yazıyorsa ve vitrin, lansman ve ölçüm geride kalıyorsa. Lansman öncesi ya da yeni canlıya çıkmış ürünler.
+
+**Kısmen uygun:** Henüz kod yoksa fikir aşaması (soru listesi, varsayım haritası, en küçük doğrulama verir; ama tarayıcının gücü kodu okumaktır); yalnız içerik siteleri; yalnız API ürünleri.
+
+**Uygun değil:** Kendi büyüme ve veri ekibi olan şirketler (daha iyi verileri var); yazılım dışı işler; kullanıcı görüşmesi ya da pazar araştırmasının yerine geçecek bir araç arayanlar. growth-compass pazarını bilmez, kodunu bilir.
+
+**Ne zaman çalıştırılır:**
+1. **Lansmandan önce:** Vitrin kodla uyuşuyor mu, açılışı ne bekletiyor, ölçüm kurulu mu?
+2. **"Sıradaki işi ne yapayım" kararında:** Emek en zayıf halkaya mı gidiyor?
+3. **Vitrin ya da fiyat sayfası yeniden yazılmadan önce:** Hangi iddia kanıtlı, hangisi eksik ya da riskli?
+4. **Büyük bir özellik dalgasından sonra:** Yeni yetenekler vitrine ve içeriğe yansıdı mı?
+5. **Sürekli:** Kancalar kuruluysa her ajan oturumu başında kısa pusula özeti, değişikliklerde engellemeyen ayrışma kontrolü.
+
+**Sahada denenen ve denenmeyen (v0.5.5):** Kod ↔ vitrin denetimi, panel yüzeyleri, plan limitleri, açılış kapıları, emek haritası, pSEO adayları ve içerik tohumları 12 gerçek repoda çalıştırıldı (Laravel, Next.js, Django, Astro ve diğerleri; en çok Laravel). Canlı veri bağlayıcıları, etki defteri, GitHub Action ve kancaların uzun süreli kullanımı uygulandı ve test edildi ama gerçek kullanımda henüz az yol aldı. Aday adaydır: bir kısmını elle elemeyi bekle.
+
 ## Hızlı başlangıç
 
 ```bash
