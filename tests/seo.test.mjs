@@ -603,3 +603,26 @@ test('action adı tek başına eler (statik segment masum)', () => {
   const r = run(memCtx({ 'routes/web.php': '<?php' }, [lr('/pages/{id}', 'downloadFile'), lr('/notes/{id}', 'show')], LARAVEL));
   assert.equal(by(r, 'page'), undefined); assert.ok(by(r, 'note'));
 });
+
+test('docs yakalayıcı rotası alt klasör koleksiyonlarını sahiplenir; meta.json koleksiyon değil', () => {
+  const md = (dir, n) => Object.fromEntries(Array.from({ length: n }, (_, i) => [`${dir}/p${i}.mdx`, '# x']));
+  const meta = JSON.stringify({ pages: ['a', 'b', 'c', 'd', 'e', 'f'] });
+  const map = {
+    'apps/docs/src/app/docs/[[...slug]]/page.tsx': 'export default function P() { return null; }',
+    ...md('apps/docs/content/docs/policies', 6), ...md('apps/docs/content/docs/api', 6),
+    'apps/docs/content/docs/policies/meta.json': meta, 'apps/docs/content/docs/api/meta.json': meta, 'apps/docs/content/docs/meta.json': meta,
+    ...md('apps/web/content/blog', 6),
+  };
+  const f = 'apps/docs/src/app/docs/[[...slug]]/page.tsx';
+  const routes = [pageRoute('/docs/[[...slug]]', f)];
+  const r = run(memCtx(map, routes, NEXT));
+  const doc = by(r, 'doc');
+  assert.ok(doc); assert.ok(doc.sources.includes('route') && doc.sources.includes('collection'));
+  assert.equal(doc.count, 6);
+  for (const e of ['policy', 'policie', 'api', 'meta']) assert.equal(by(r, e), undefined, e);
+  // farklı paketteki koleksiyon bağlanmaz
+  assert.ok(by(r, 'blog'));
+  assert.ok(!by(r, 'blog').sources.includes('route'));
+  assert.equal(by(r, 'doc').published, true);
+  assert.ok(!r.items.some((c) => c.published === false && /docs/.test(c.collection || '')));
+});

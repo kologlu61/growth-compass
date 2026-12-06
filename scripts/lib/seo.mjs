@@ -34,6 +34,8 @@ const STATIC_GEN = /\b(?:generateStaticParams|getStaticPaths|prerender)\b|export
 const SSG_STACKS = ['Next.js', 'SvelteKit', 'Nuxt', 'Astro'];
 const MD_EXT = /\.(md|mdx|mdoc)$/;
 const COLLECTION_DIR = /(^|\/)(content|posts|blog|docs|guides|data)(\/|$)/;
+const NAV_FILE = /^_?meta\.(json|js|ts|ya?ml)$|^_category_\.(json|ya?ml)$/; // gezinme/yapılandırma dosyası, veri koleksiyonu değil
+const PKG_ROOT = /^((?:apps|packages|sites)\/[^/]+)\//;
 const DATA_FILE = /(^|\/)(data|content)\/.*\.(json|ya?ml)$/;
 const HAND_SITEMAP = /(^|\/)sitemap\.(ts|js|mjs|xml|php|rb|py)$/;
 const SITEMAP_DEPS = [
@@ -133,7 +135,7 @@ export function pseoCandidates({ ctx, landingCtx = null, classifySurface, liveSi
       if (MD_EXT.test(f) && !/(^|\/)(readme|changelog|license|contributing)[^/]*$/i.test(f)) {
         const dir = f.includes('/') ? f.slice(0, f.lastIndexOf('/')) : '';
         dirs.set(dir, (dirs.get(dir) || 0) + 1);
-      } else if (DATA_FILE.test(f)) {
+      } else if (DATA_FILE.test(f) && !NAV_FILE.test(f.replace(/^.*\//, ''))) {
         const t = src.c.rd(f);
         if (typeof t !== 'string') { skip('seo:pseo', `okunamadı: ${src.pre}${f} (veri dosyası)`); continue; }
         const n = itemCount(f, t);
@@ -157,6 +159,27 @@ export function pseoCandidates({ ctx, landingCtx = null, classifySurface, liveSi
     if (col) claimed.set(e, col);
   }
 
+  // Yakalayıcı rota (/docs/[[...slug]]): statik önek segmentleri koleksiyon dizininde ardışık geçiyor ve aynı paket kökündeyse
+  // sahiplenilmemiş koleksiyon o rotaya aittir; ayrı aday olmaz.
+  const colOwner = new Map();
+  const pkgOf = (f) => f.match(PKG_ROOT)?.[1] || '';
+  const claimedCols = new Set(claimed.values());
+  for (const e of eligible) {
+    const segs = e.np.split('/').filter(Boolean);
+    const catchAll = segs.includes('*') || (segs[segs.length - 1].includes(':p') && /\.\.\./.test(e.page || ''));
+    if (!catchAll) continue;
+    const S = []; for (const sg of segs) { if (sg.includes(':p') || sg === '*') break; S.push(sg); }
+    if (!S.length) continue;
+    for (const col of collections) {
+      if (claimedCols.has(col) || colOwner.has(col) || col.src !== e.src) continue;
+      if (pkgOf(col.path) !== pkgOf(fileOf(e.r.file))) continue;
+      const dsegs = col.path.split('/');
+      let hit = false;
+      for (let i = 0; i + S.length <= dsegs.length; i++) if (S.every((x, k) => dsegs[i + k] === x)) { hit = true; break; }
+      if (hit) colOwner.set(col, claimed.get(e)?.entity || e.entity);
+    }
+  }
+
   // ---------- Adayları birleştir ----------
   const map = new Map();
   const get = (entity) => {
@@ -171,7 +194,7 @@ export function pseoCandidates({ ctx, landingCtx = null, classifySurface, liveSi
     addSource(c, 'route'); c.names.add(e.first); c.routes.push(e);
   }
   for (const col of collections) {
-    const c = get(col.entity);
+    const c = get(colOwner.get(col) || col.entity);
     addSource(c, 'collection'); c.collection = c.collection || col.src.pre + col.path; c.count = Math.max(c.count || 0, col.count);
     c.names.add(col.name.toLowerCase());
     c.evidence.push(`collection:${col.src.pre}${col.path} (${col.count})`);
