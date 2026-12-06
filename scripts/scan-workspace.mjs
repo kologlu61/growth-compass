@@ -23,6 +23,7 @@ import { parseLangPhp, termDrift, readGlossary, glossaryBroken, textLang, normLa
 import { buildPanelSurfaces, collectTexts, planLimitColumn } from './lib/panel.mjs';
 import { djangoRoutes, railsRoutes, sveltekitRoutes, nuxtRoutes } from './lib/routes-extra.mjs';
 import { extractRoles, detectModes, modeChecks, finalizeModeChecks } from './lib/modes.mjs';
+import { parseRelatedArg, collectFacts, analyzeFamily, familySignals } from './lib/family.mjs';
 const PKG_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 const VERSION = '0.4.1';
@@ -41,6 +42,7 @@ function parseArgs(argv) {
     if (!a.startsWith('--')) continue;
     const k = a.slice(2);
     const v = argv[i + 1] && !argv[i + 1].startsWith('--') ? argv[++i] : true;
+    if (k === 'related') { (o.related ||= []).push(v); continue; }
     o[k] = v;
   }
   return o;
@@ -696,7 +698,7 @@ function modeSignals(w, add) {
   if (status('marketplace', 'two_sided_onboarding')?.status === 'yok') { const [sv, t] = grade('marketplace', 'Pazaryeri var ama satıcı tarafı kayıt/başvuru yolu bulunamadı; yalnız alıcı tarafı karşılanıyor olabilir'); add('marketplace-one-sided-onboarding', sv, t, 'two_sided_onboarding: yok'); }
   if (status('i18n', 'hreflang')?.status === 'yok') add('i18n-no-hreflang', 1, 'Çok dilli vitrin var ama hreflang (dil alternatifi) bulunamadı; arama motoru diller arası eşleştiremez.', 'hreflang: yok');
 }
-function quickSignals(w) {
+function quickSignals(w, family = []) {
   const sig = [];
   const add = (id, severity, text, evidence) => sig.push({ id, severity, text, evidence });
   const tr = w.state_traces || {};
@@ -748,6 +750,7 @@ function quickSignals(w) {
   if (cov?.on_site_not_approved?.length) add('on-site-not-approved', 3, `Koşullu/yasak ${cov.on_site_not_approved.length} kayıt satırının cümlesi vitrinde geçiyor gibi.`, cov.on_site_not_approved.slice(0, 3).map((x) => `${x.id} @ ${x.where}`).join(', '));
   if (!w.context.context_docs.some((d) => /product-marketing|PRODUCT/i.test(d))) add('no-product-context', 1, 'Ürün/konumlandırma bağlam dosyası yok; pazarlama skilleri her seferinde baştan sorar.', 'context_docs');
   for (const r of (w.tool_recommendations?.recommendations || []).filter((x) => ['analytics', 'live_chat'].includes(x.need) && !sig.some((s) => s.id === 'no-conversion-events' && x.need === 'analytics'))) add(`missing-${r.need}`, 1, r.signal, r.options.join(' / '));
+  if (family.length) familySignals(family, add, { primarySignals: sig });
   return sig.sort((a, b) => b.severity - a.severity);
 }
 
@@ -764,7 +767,7 @@ function matchSkills(signals) {
 }
 
 // ---------- çalıştır ----------
-function scan(base, role) {
+function scan(base, role, opts = {}) {
   const t0 = Date.now();
   const files = walk(base);
   const stack = detectStack(base, files);
@@ -792,7 +795,7 @@ function scan(base, role) {
   const detected = detectModes({ files, rd: rdB, routes, stack, schema, roles, i18n, panelCoverage: panelSurfaces?.coverage || null });
   // Landing taramasında yalnız i18n türü çalışır; sonucu ana taramayla birleşir.
   const productModes = role === 'landing' ? { modes: detected.modes.filter((m) => m.mode === 'i18n'), unchecked: detected.unchecked.filter((u) => u.mode === 'i18n') } : detected;
-  const hasStorefront = surfaces.marketing.length > 0 || role === 'landing' || Boolean(LANDING);
+  const hasStorefront = surfaces.marketing.length > 0 || role === 'landing' || Boolean(opts.hasLanding);
   const mc = modeChecks({ modes: productModes.modes, files, rd: rdB, routes, stack, marketingFiles: surfaces.marketing, hasStorefront, i18n });
   const trackingPlan = buildTrackingPlan({ files, routes, events, stack, planTables: pricing.plan_tables, stateTraces, marketingFiles: surfaces.marketing, rd: rdB, modes: productModes.modes });
   const coverage = context._registry_rows.length ? registryCoverage({
@@ -824,46 +827,93 @@ function scan(base, role) {
     panel_surfaces: panelSurfaces,
     product_modes: productModes, mode_checks: mc.checks,
     _mode_hints: mc.hints, _evidence_tests: evidence.tests, _storefront_texts: texts.storefront, _panel_texts: texts.panel,
+    _files: files, _routes: routes,
   };
 }
 
-const primary = scan(ROOT, LANDING ? 'panel' : 'workspace');
-const landing = LANDING ? scan(LANDING, 'landing') : null;
-const liveSite = args.url ? await scanLiveSite(String(args.url), CLAIM_PATTERNS, { allowPrivate: Boolean(args['allow-private']) }) : null;
-// Terimler: vitrin metni repodan, --landing'den ve --url'den; panel tarandıktan sonra.
-{
-  const ps = primary.panel_surfaces;
-  if (!ps.coverage.skipped.some((s) => s.part === 'all')) {
-    const live = (liveSite?.pages || []).flatMap((p) => [p.title, ...(p.headings || []).map((h) => String(h).replace(/^h\d:\s*/, '')), ...(p.claim_candidates || []).map((c) => c.text || c)]).filter(Boolean).map((text) => ({ text, lang: textLang(text) }));
-    ps.terms = termDrift({ storefrontTexts: [...primary._storefront_texts, ...(landing?._storefront_texts || []), ...live], panelTexts: primary._panel_texts, glossary: readGlossary(OUT) });
-    if (ps.terms.skipped) ps.coverage.skipped.push({ part: 'terms', reason: ps.terms.skipped });
-    if (primary.i18n.unparsed.length) ps.coverage.skipped.push({ part: 'terms', reason: `dil dosyası okunamadı: ${primary.i18n.unparsed.slice(0, 5).join(', ')}` });
-    if (glossaryBroken(OUT)) ps.coverage.skipped.push({ part: 'terms', reason: 'glossary.yaml biçimi okunamadı (beklenen: - storefront: X / panel: Y)' });
+// Son işlemler: terimler, tür kontrollerini sonuçlandırma, kapsam birleştirme, ipucu temizliği.
+// Metinler (_storefront_texts/_panel_texts) burada SİLİNMEZ: aile analizi onlara ihtiyaç duyar.
+function finalizeWorkspace(w, { landing = null, liveSite = null, glossaryDirs = [OUT] } = {}) {
+  {
+    const ps = w.panel_surfaces;
+    if (!ps.coverage.skipped.some((s) => s.part === 'all')) {
+      const live = (liveSite?.pages || []).flatMap((p) => [p.title, ...(p.headings || []).map((h) => String(h).replace(/^h\d:\s*/, '')), ...(p.claim_candidates || []).map((c) => c.text || c)]).filter(Boolean).map((text) => ({ text, lang: textLang(text) }));
+      ps.terms = termDrift({ storefrontTexts: [...w._storefront_texts, ...(landing?._storefront_texts || []), ...live], panelTexts: w._panel_texts, glossary: glossaryDirs.flatMap((d) => readGlossary(d)) });
+      if (ps.terms.skipped) ps.coverage.skipped.push({ part: 'terms', reason: ps.terms.skipped });
+      if (w.i18n.unparsed.length) ps.coverage.skipped.push({ part: 'terms', reason: `dil dosyası okunamadı: ${w.i18n.unparsed.slice(0, 5).join(', ')}` });
+      if (glossaryDirs.some((d) => glossaryBroken(d))) ps.coverage.skipped.push({ part: 'terms', reason: 'glossary.yaml biçimi okunamadı (beklenen: - storefront: X / panel: Y)' });
+    }
   }
-  for (const w of [primary, landing]) if (w) { delete w._storefront_texts; delete w._panel_texts; }
-}
-// Tür kontrolleri: landing + canlı site ipuçlarıyla sonuçlanır; landing'in i18n türü ana taramaya katılır.
-{
-  const pm = primary.product_modes;
+  // Tür kontrolleri: landing + canlı site ipuçlarıyla sonuçlanır; landing'in i18n türü ana taramaya katılır.
+  const pm = w.product_modes;
   if (landing?.product_modes.modes.length) {
-    for (const m of landing.product_modes.modes) if (!pm.modes.some((x) => x.mode === m.mode)) { pm.modes.push(m); primary.mode_checks[m.mode] = landing.mode_checks[m.mode] || []; }
+    for (const m of landing.product_modes.modes) if (!pm.modes.some((x) => x.mode === m.mode)) { pm.modes.push(m); w.mode_checks[m.mode] = landing.mode_checks[m.mode] || []; }
     for (const u of landing.product_modes.unchecked) if (!pm.unchecked.some((x) => x.mode === u.mode && x.reason === u.reason)) pm.unchecked.push(u);
   }
-  const hasStorefront = primary.surfaces.marketing.count > 0 || Boolean(LANDING);
-  primary.mode_checks = finalizeModeChecks(primary.mode_checks, { hints: [primary._mode_hints, landing?._mode_hints], liveSite, hasStorefront });
-  delete primary._mode_hints; if (landing) delete landing._mode_hints;
+  const hasStorefront = w.surfaces.marketing.count > 0 || Boolean(landing);
+  w.mode_checks = finalizeModeChecks(w.mode_checks, { hints: [w._mode_hints, landing?._mode_hints], liveSite, hasStorefront });
+  delete w._mode_hints;
   // Kontrol edilmedi olan her şey kapsama yazılır (sessiz sıfır yok); panel-coverage-gap bu kayıtları saymaz.
-  const sk = primary.panel_surfaces.coverage.skipped;
+  const sk = w.panel_surfaces.coverage.skipped;
   for (const u of pm.unchecked) sk.push({ part: `mode:${u.mode}`, reason: u.reason });
-  for (const [mode, list] of Object.entries(primary.mode_checks)) for (const c of list) if (c.status === 'kontrol edilmedi') sk.push({ part: `mode:${mode}`, reason: `${c.check}: ${c.reason || 'kontrol edilmedi'}` });
+  for (const [mode, list] of Object.entries(w.mode_checks)) for (const c of list) if (c.status === 'kontrol edilmedi') sk.push({ part: `mode:${mode}`, reason: `${c.check}: ${c.reason || 'kontrol edilmedi'}` });
 }
-primary.quick_signals = quickSignals(primary);
+
+const primary = scan(ROOT, LANDING ? 'panel' : 'workspace', { hasLanding: Boolean(LANDING) });
+const landing = LANDING ? scan(LANDING, 'landing', { hasLanding: false }) : null;
+const liveSite = args.url ? await scanLiveSite(String(args.url), CLAIM_PATTERNS, { allowPrivate: Boolean(args['allow-private']) }) : null;
+finalizeWorkspace(primary, { landing, liveSite, glossaryDirs: [OUT] });
+if (landing) delete landing._mode_hints;
+
+// ---------- ürün ailesi ----------
+const FAMILY_ROOT_LABEL = (i, dir) => `r${i + 1} (${path.basename(dir)})`;
+const toCtxRoutes = (w) => (w._routes || []).map((r) => {
+  const m = String(r.file || '').match(/^(.*):(\d+)$/);
+  return { method: String(r.method).toUpperCase(), path: r.path, file: m ? m[1] : r.file, line: m ? Number(m[2]) || 1 : 1 };
+});
+const mkCtx = (w, dir) => ({ files: w._files, rd: (f) => read(dir, f), routes: toCtxRoutes(w), stack: w.stack, schema: w.schema?.tables || [] });
+const family = []; const related = [];
+{
+  const parsed = parseRelatedArg(args.related || [], ROOT);
+  const entries = [];
+  parsed.forEach((e, i) => {
+    if (e.error) { process.stderr.write(`⚠ --related r${i + 1} (${path.basename(e.dir)}): ${e.error}; atlandı\n`); return; }
+    entries.push({ ...e, i });
+  });
+  if (entries.length) {
+    const pctx = mkCtx(primary, ROOT);
+    const pfacts = collectFacts(pctx.files, pctx.rd, { routes: pctx.routes });
+    const ptexts = [...primary._storefront_texts, ...primary._panel_texts];
+    for (const e of entries) {
+      const rw = scan(e.dir, 'related', { hasLanding: false });
+      const gdir = path.join(e.dir, '.growth-context');
+      finalizeWorkspace(rw, { landing: null, liveSite: null, glossaryDirs: [gdir] });
+      const ctx = mkCtx(rw, e.dir);
+      const facts = collectFacts(ctx.files, ctx.rd, { routes: ctx.routes });
+      const glossary = [OUT, path.join(ROOT, '.growth-context'), gdir].flatMap((d) => readGlossary(d));
+      const fam = analyzeFamily({
+        index: e.i + 1,
+        primary: { ws: primary, ctx: pctx, facts: pfacts, texts: ptexts },
+        related: { ws: rw, ctx, facts, texts: [...rw._storefront_texts, ...rw._panel_texts], role: e.role, role_source: e.role_source },
+        url: args.url && args.url !== true ? String(args.url) : null,
+        glossary,
+      });
+      fam.name = path.basename(e.dir);
+      family.push(fam);
+      rw.root = FAMILY_ROOT_LABEL(e.i, e.dir);
+      rw.quick_signals = quickSignals(rw);
+      related.push(rw);
+    }
+  }
+}
+primary.quick_signals = quickSignals(primary, family);
 primary.skill_handoffs = matchSkills(primary.quick_signals);
 const overrides = readOverrides(OUT);
 
 ensureSafeDir(OUT);
 const evidenceIndex = { generated_by: `growth-compass scan ${VERSION}`, tests: primary._evidence_tests, landing_tests: landing?._evidence_tests || [] };
 delete primary._evidence_tests; if (landing) delete landing._evidence_tests;
+for (const w of [primary, landing, ...related]) if (w) { delete w._files; delete w._routes; delete w._storefront_texts; delete w._panel_texts; delete w._evidence_tests; }
 const codeMap = {
   generated_by: `growth-compass scan-workspace ${VERSION}`,
   generated_at: new Date().toISOString(),
@@ -873,6 +923,8 @@ const codeMap = {
   live_site: liveSite,
   workspace: primary,
   landing,
+  family,
+  related,
 };
 safeWrite(OUT, 'code-map.json', JSON.stringify(codeMap, null, 2));
 safeWrite(OUT, 'evidence-index.json', JSON.stringify(evidenceIndex, null, 2));
@@ -996,6 +1048,14 @@ function summaryMd(w, title) {
   for (const c of w.lifecycle.recent_commit_subjects.slice(0, 25)) L(`- ${c}`);
   return out.join('\n');
 }
+function familyMd() {
+  const out = ['## Ürün ailesi'];
+  family.forEach((f, i) => {
+    out.push(`- ${related[i].root} — rol: ${f.role || 'bilinmiyor'} (${f.role_source})`);
+    for (const c of f.checks) out.push(`  - ${c.check}: ${c.status}${c.reason ? ` — ${c.reason}` : ''}`);
+  });
+  return out.join('\n');
+}
 safeWrite(OUT, 'code-map.summary.md', [
   `# code-map özeti (growth-compass ${VERSION}, ${codeMap.generated_at})`,
   '',
@@ -1003,6 +1063,7 @@ safeWrite(OUT, 'code-map.summary.md', [
   '',
   summaryMd(primary, 'Çalışma alanı'),
   landing ? '\n' + summaryMd(landing, 'Ayrı vitrin') : '',
+  family.length ? '\n' + familyMd() : '',
   liveSite ? `\n## Canlı vitrin: ${liveSite.start_url || args.url}\n${liveSite.error ? `- HATA: ${liveSite.error}` : `- ${liveSite.page_count} sayfa (sitemap: ${liveSite.sitemap_found ? 'var' : 'yok'})\n` + liveSite.pages.map((pg) => `- ${pg.url} — ${pg.status}${pg.title ? ` · "${pg.title}"` : ''}${pg.claim_candidates ? ` · iddia adayı ${pg.claim_candidates.length}` : ''}`).join('\n')}` : '',
   overrides.file ? `\n## truth-overrides.yaml\n- ${overrides.items.length} istisna${overrides.errors.length ? `\n- ⚠ biçim hataları: ${overrides.errors.join('; ')}` : ''}${overrides.expired.length ? `\n- ⚠ süresi geçen: ${overrides.expired.join(', ')}` : ''}` : '',
 ].join('\n'));
@@ -1020,6 +1081,13 @@ if (!QUIET) {
   if (w.quick_signals?.length) {
     L(`\nİlk bakış — en önemli ${Math.min(3, w.quick_signals.length)} sinyal:`);
     for (const q of w.quick_signals.slice(0, 3)) L(`  ${'!'.repeat(q.severity).padEnd(3)} ${q.text}`);
+  }
+  if (family.length) {
+    const fsig = (id) => w.quick_signals.filter((q) => q.id.startsWith('family-'));
+    for (const f of family) {
+      const br = f.checks.find((c) => c.check === 'bridge');
+      L(`aile: ${f.label} ${f.role || 'rol bilinmiyor'} — köprü ${br?.status || '-'}, ${fsig().length} sinyal`);
+    }
   }
   if (liveSite && !liveSite.error) L(`Canlı vitrin: ${liveSite.page_count} sayfa okundu (${liveSite.host})`);
   if (overrides.errors.length) L(`⚠ truth-overrides.yaml: ${overrides.errors.join('; ')}`);
