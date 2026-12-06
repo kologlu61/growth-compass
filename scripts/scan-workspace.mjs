@@ -531,17 +531,48 @@ function detectPricing(base, files, schema) {
       const block = txt.match(new RegExp(`model\\s+${t.name}\\s*\\{([\\s\\S]*?)\\}`, 'i'));
       if (block) for (const m of block[1].matchAll(/^\s*(\w+)\s+(\w+)/gm)) planColumns.push({ table: t.name, column: m[1], type: m[2], file: f });
     }
+    const push = (column, type, f, txt, idx) => { if (!planColumns.some((c) => c.table === t.name && c.column === column)) planColumns.push({ table: t.name, column, type, file: `${f}:${lineOf(txt, idx)}` }); };
+    const tn = t.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    // Drizzle: pgTable('plans', { maxSeats: integer('max_seats'), ... }) — veritabanı sütun adı alınır.
+    for (const f of files.filter((x) => /\.(ts|js|mjs)$/.test(x))) {
+      const txt = read(base, f); if (!txt || !/(pg|sqlite|mysql)Table\(/.test(txt)) continue;
+      for (const b of txt.matchAll(new RegExp(`(?:pg|sqlite|mysql)Table\\(\\s*['"]${tn}['"]\\s*,\\s*\\{`, 'g'))) {
+        const start = b.index + b[0].length; let depth = 1, i = start;
+        for (; i < txt.length && depth; i++) { if (txt[i] === '{') depth++; else if (txt[i] === '}') depth--; }
+        for (const m of txt.slice(start, i).matchAll(/(\w+)\s*:\s*(\w+)\(\s*['"](\w+)['"]/g)) push(m[3], m[2], f, txt, start + m.index);
+      }
+    }
+    // SQL: CREATE TABLE plans ( ... );
+    for (const f of files.filter((x) => x.endsWith('.sql'))) {
+      const txt = read(base, f) || '';
+      for (const b of txt.matchAll(new RegExp(`CREATE TABLE(?: IF NOT EXISTS)?\\s+["\`]?${tn}["\`]?\\s*\\(([\\s\\S]*?)\\)\\s*;`, 'gi'))) {
+        for (const m of b[1].matchAll(/(?:^|,)\s*["`]?(\w+)["`]?\s+(\w+)/g)) {
+          if (/^(primary|foreign|unique|constraint|check|key|index)$/i.test(m[1])) continue;
+          push(m[1], m[2], f, txt, b.index);
+        }
+      }
+    }
+    // Django: class Plan(models.Model): alan = models.IntegerField(...)
+    for (const f of files.filter((x) => /models\.py$/.test(x))) {
+      const txt = read(base, f) || '';
+      const b = txt.match(new RegExp(`^class\\s+${tn}\\(.*models\\.Model\\):([\\s\\S]*?)(?=^class\\s|(?![\\s\\S]))`, 'm'));
+      if (b) for (const m of b[1].matchAll(/^\s+(\w+)\s*=\s*models\.(\w+)/gm)) push(m[1], m[2], f, txt, b.index);
+    }
   }
+  // Plan tablosu bulundu ama sütunları okunamadıysa limit zorlaması "yok" değil, kontrol edilmedi.
+  const pricingSkipped = planTableObjs.filter((t) => !planColumns.some((c) => c.table === t.name))
+    .map((t) => ({ part: 'pricing:limit_columns', reason: `${t.name} tablosunun sütunları okunamadı (desteklenen: Laravel migration, Prisma, Drizzle, SQL, Django); limit zorlaması kontrol edilmedi` }));
   // Limit sütunu süzgeci panel.mjs ile ortak (account_id, discount_percent, country limit değildir).
   const limitCols = planColumns.filter((c) => planLimitColumn(c.column));
   const codeFiles = files.filter((x) => /\.(php|ts|tsx|js|py)$/.test(x) && !/migrations|\/tests?\/|\.test\.|\.spec\.|locales|seeders?|factories/.test(x));
   const enforcement = limitCols.map((c) => {
     const re = new RegExp(`\\b${c.column}\\b`);
     const refs = [];
-    for (const f of codeFiles) { const txt = read(base, f); if (txt && re.test(txt)) { refs.push(f); if (refs.length >= 20) break; } }
+    const defFile = String(c.file).replace(/:\d+$/, ''); // sütunun tanımlandığı şema dosyası kullanım sayılmaz
+    for (const f of codeFiles) { if (f === defFile) continue; const txt = read(base, f); if (txt && re.test(txt)) { refs.push(f); if (refs.length >= 20) break; } }
     return { ...c, code_refs: refs.length, sample: refs.slice(0, 4) };
   });
-  return { plan_tables: planTables, plan_config_files: configPlans, plan_columns: planColumns.length, limit_enforcement: enforcement, limit_symbols: Object.entries(byName).sort((a, b) => b[1].length - a[1].length).slice(0, 60).map(([name, fs_]) => ({ name, count: fs_.length, sample: fs_.slice(0, 3) })) };
+  return { plan_tables: planTables, plan_config_files: configPlans, plan_columns: planColumns.length, coverage: { skipped: pricingSkipped }, limit_enforcement: enforcement, limit_symbols: Object.entries(byName).sort((a, b) => b[1].length - a[1].length).slice(0, 60).map(([name, fs_]) => ({ name, count: fs_.length, sample: fs_.slice(0, 3) })) };
 }
 
 // ---------- 9. Analitik / dönüşüm olayları ----------
@@ -1025,6 +1056,7 @@ function summaryMd(w, title) {
   L(`- **Vitrin iddia adayı:** ${w.marketing_copy.claim_candidates.length} (etiket dağılımı: ${Object.entries(w.marketing_copy.claim_candidates.flatMap((c) => c.tags).reduce((a, t) => ((a[t] = (a[t] || 0) + 1), a), {})).map(([k, v]) => `${k} ${v}`).join(', ') || '-'}) · vitrin sayfasına gömülü metin: ${w.marketing_copy.hardcoded_text_count}`);
   L(`- **Bayrak/kapı:** ${w.flags.count} · **analitik/dönüşüm olayı:** ${w.analytics_events.count}${w.analytics_events.count === 0 ? ' ⚠ kodda ürün içi dönüşüm olayı bulunamadı' : ''}`);
   L(`- **Fiyat/plan:** tablolar ${w.pricing.plan_tables.join(', ') || 'yok'} · config ${w.pricing.plan_config_files.join(', ') || 'yok'}`);
+  for (const k of w.pricing.coverage?.skipped || []) L(`  - kapsam: ${k.part} — ${k.reason}`);
   L(`- **Mevcut büyüme bağlamı:** ${w.context.context_docs.join(', ') || 'yok'} · pazarlama dokümanı ${w.context.marketing_docs.length}`);
   L(`- **İddia kayıtları:** ${w.context.claim_registries.map((r) => `${r.file} (${r.row_ids} satır)`).join(', ') || 'yok → truth-audit sıfırdan kayıt önerir'}`);
   L(`- **Ajan ortamı:** ${Object.entries(w.context.agent_tooling).filter(([, v]) => v && (!Array.isArray(v) || v.length)).map(([k, v]) => (Array.isArray(v) ? `${k}[${v.length}]` : typeof v === 'number' ? `${k}:${v}` : k)).join(', ')}`);

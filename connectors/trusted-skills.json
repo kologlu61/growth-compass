@@ -130,7 +130,9 @@
         "pseo-unpublished-entity",
         "pseo-template-no-jsonld",
         "pseo-not-in-sitemap",
-        "jsonld-claim-mismatch"
+        "jsonld-claim-mismatch",
+        "geo-ai-crawlers-blocked",
+        "geo-all-crawlers-blocked"
       ]
     },
     {

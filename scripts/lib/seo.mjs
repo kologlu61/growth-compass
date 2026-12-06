@@ -571,18 +571,75 @@ export function analyzeSeo({ primary, landing = null, liveSite = null, classifyS
     if (c.status !== 'kontrol edilmedi' || c.applicable === false) continue;
     if (!skipped.some((s) => s.part === `seo:${c.check}` && s.reason === c.reason)) skipped.push({ part: `seo:${c.check}`, reason: c.reason });
   }
+  const geo = geoCheck({ ctx, landingCtx, hasStorefront: mk(primary.ws, '').length > 0 || Boolean(landingCtx) });
   return {
     pseo: { items: pc.items, truncated: pc.truncated },
+    geo,
     jsonld: { code: codeLd, live_pages: livePages.filter((p) => p.jsonld && (p.jsonld.types || []).length).length },
     checks,
     coverage: { skipped },
   };
 }
 
+// ---------- GEO: yapay zekâ arama botları ----------
+// llms.txt ve robots.txt (statik dosya ya da dinamik rota); robots'taki AI botu kuralları. Hüküm yok: engel bilinçli olabilir.
+export const AI_CRAWLERS = ['GPTBot', 'ChatGPT-User', 'OAI-SearchBot', 'ClaudeBot', 'Claude-Web', 'anthropic-ai', 'PerplexityBot', 'Google-Extended', 'CCBot', 'Applebot-Extended', 'Bytespider', 'Amazonbot'];
+const STATIC_DIRS = ['', 'public/', 'static/', 'web/', 'www/', 'dist/', 'site/'];
+export function geoCheck({ ctx, landingCtx = null, hasStorefront }) {
+  const skipped = [];
+  const out = { llms_txt: null, robots_txt: null, ai_crawlers_blocked: [], ai_crawlers_allowed_explicitly: [], all_crawlers_blocked: false, coverage: { skipped } };
+  if (!hasStorefront) { skipped.push({ part: 'seo:geo', reason: 'vitrin bu repoda değil; llms.txt/robots.txt kontrol edilmedi (--landing ya da --url ile verilebilir)' }); return out; }
+  const srcs = [[ctx, ''], ...(landingCtx ? [[landingCtx, 'l:']] : [])];
+  const find = (name) => {
+    for (const [c, pre] of srcs) {
+      const files = new Set(c.files || []);
+      for (const d of STATIC_DIRS) if (files.has(d + name)) return { path: pre + d + name, text: c.rd(d + name), dynamic: false };
+      const base = name.replace(/\.txt$/, '');
+      const gen = (c.files || []).find((f) => new RegExp(`(^|/)app/(?:\\([^/]+\\)/)?${base}(?:\\.txt)?(?:/route)?\\.(ts|js|tsx|jsx)$`).test(f));
+      if (gen) return { path: pre + gen, text: null, dynamic: true };
+      const r = (c.routes || []).find((x) => String(x.path || '') === `/${name}`);
+      if (r) return { path: pre + String(r.file || r.path), text: null, dynamic: true };
+    }
+    return null;
+  };
+  const llms = find('llms.txt');
+  if (llms) out.llms_txt = llms.path;
+  const robots = find('robots.txt');
+  if (robots) {
+    out.robots_txt = robots.path;
+    if (robots.dynamic || typeof robots.text !== 'string') skipped.push({ part: 'seo:geo_robots', reason: `robots.txt dinamik üretiliyor (${robots.path}); AI botu kuralları kontrol edilmedi` });
+    else {
+      const groups = []; let cur = null, lastWasAgent = false;
+      for (const raw of robots.text.split(/\r?\n/)) {
+        const line = raw.replace(/#.*/, '').trim(); if (!line) continue;
+        const m = line.match(/^([\w-]+)\s*:\s*(.*)$/); if (!m) continue;
+        const k = m[1].toLowerCase(), v = m[2].trim();
+        if (k === 'user-agent') { if (!lastWasAgent || !cur) { cur = { agents: [], rules: [] }; groups.push(cur); } cur.agents.push(v.toLowerCase()); lastWasAgent = true; continue; }
+        lastWasAgent = false;
+        if (cur && (k === 'disallow' || k === 'allow')) cur.rules.push({ k, v });
+      }
+      const blocksAll = (g) => g.rules.some((r) => r.k === 'disallow' && r.v === '/') && !g.rules.some((r) => r.k === 'allow' && r.v === '/');
+      const star = groups.find((g) => g.agents.includes('*'));
+      out.all_crawlers_blocked = Boolean(star && blocksAll(star));
+      for (const bot of AI_CRAWLERS) {
+        const g = groups.find((x) => x.agents.includes(bot.toLowerCase()));
+        if (!g) continue;
+        if (blocksAll(g)) out.ai_crawlers_blocked.push(bot);
+        else if (g.rules.some((r) => (r.k === 'allow' && r.v === '/') || (r.k === 'disallow' && r.v === ''))) out.ai_crawlers_allowed_explicitly.push(bot);
+      }
+    }
+  }
+  if (llms?.dynamic) skipped.push({ part: 'seo:geo_llms', reason: `llms.txt dinamik üretiliyor (${llms.path}); içeriği kontrol edilmedi` });
+  return out;
+}
+
 // ---------- Sinyaller ----------
 // add(id, severity, text, evidence: string). seo tanımsızsa (ilişkili repolar) hiçbir şey yapmaz.
 export function seoSignals(seo, add) {
   if (!seo) return;
+  const geo = seo.geo;
+  if (geo?.all_crawlers_blocked) add('geo-all-crawlers-blocked', 2, 'robots.txt tüm botlara siteyi kapatıyor (User-agent: * / Disallow: /); arama motorları ve AI asistanları vitrini göremez. Bilinçli değilse açılış öncesi düzeltilmeli.', geo.robots_txt || '');
+  else if (geo?.ai_crawlers_blocked?.length) add('geo-ai-crawlers-blocked', 1, `robots.txt ${geo.ai_crawlers_blocked.length} AI botunu engelliyor; AI asistanları (ChatGPT, Claude, Perplexity…) vitrini alıntılayamaz. Bilinçli bir karar olabilir: sahibine sor.`, `${geo.robots_txt}: ${geo.ai_crawlers_blocked.join(', ')}`);
   const status = (name) => (seo.checks || []).find((c) => c.check === name);
   const unpublished = (seo.pseo?.items || []).filter((c) => c.published === false && (c.sources || []).some((s) => s === 'table' || s === 'collection'));
   if (unpublished.length) add('pseo-unpublished-entity', 1, `${unpublished.length} varlık programatik sayfa adayı, vitrinde yüzeyi yok (tablo/koleksiyon var, herkese açık sayfa rotası bulunamadı).`, unpublished.slice(0, 5).map((c) => `${c.entity} (${c.table || c.collection})`).join(', '));
