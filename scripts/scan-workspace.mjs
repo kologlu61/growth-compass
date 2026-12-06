@@ -24,9 +24,11 @@ import { buildPanelSurfaces, collectTexts, planLimitColumn } from './lib/panel.m
 import { djangoRoutes, railsRoutes, sveltekitRoutes, nuxtRoutes } from './lib/routes-extra.mjs';
 import { extractRoles, detectModes, modeChecks, finalizeModeChecks } from './lib/modes.mjs';
 import { parseRelatedArg, collectFacts, analyzeFamily, familySignals } from './lib/family.mjs';
+import { analyzeSeo, seoSignals } from './lib/seo.mjs';
+import { resolveLang, badgeEmbedPath, buildScorecard } from './lib/scorecard.mjs';
 const PKG_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
-const VERSION = '0.4.2';
+const VERSION = '0.5.0';
 
 // ---------- argümanlar ----------
 const args = parseArgs(process.argv.slice(2));
@@ -683,7 +685,7 @@ function panelSignals(ps, add) {
   if (strong.length) add('term-drift', 1, `Vitrinin öne çıkardığı terimler panelde geçmiyor: ${strong.slice(0, 5).join(', ')} (eşanlam varsa .growth-context/glossary.yaml).`, `vitrin ilk terimler: ${ps.terms.storefront_top.slice(0, 5).map((x) => `${x.term}×${x.count}`).join(', ')}`);
   const t = ps.trust_entries;
   if (t && t.checked_files > 0 && !t.help && !t.support && !t.status && !t.security_2fa) add('panel-no-help', 1, 'Panel düzeninde/menüsünde yardım, destek, durum ya da 2FA girişi bulunamadı.', `${t.checked_files} düzen/menü dosyası tarandı`);
-  const gaps = ps.coverage.skipped.filter((s) => s.part !== 'all' && !/^mode/.test(s.part));
+  const gaps = ps.coverage.skipped.filter((s) => s.part !== 'all' && !/^(mode|seo):/.test(s.part));
   if (gaps.length) add('panel-coverage-gap', 1, `Panel taramasında kontrol edilmeyen bölümler var (bu bölümler 0 değil, kontrol edilmedi: ajan elle doğrulasın): ${gaps.map((g) => `${g.part}: ${g.reason}`).join('; ')}.`, `yığın: ${ps.coverage.stack.join(', ')}`);
 }
 // Tür sinyalleri: önem 2 yalnız tür güveni yüksekse; orta güvende önem 1 ve metin "doğrula" ile biter.
@@ -705,6 +707,7 @@ function quickSignals(w, family = []) {
   const mgates = tr.measurement_gates || [];
   panelSignals(w.panel_surfaces, add);
   modeSignals(w, add);
+  seoSignals(w.seo, add);
   const measurementGated = mgates.length && (tr.funnel_or_metrics || []).length;
   if (measurementGated) add('measurement-gated', 3, `Toplu huni ölçümü kodda var ama kapalı (${mgates.map((g) => `${g.key}: ${g.waits_for}`).join(', ')}); açılmadan aktivasyon/gelir ölçülemez${w.analytics_events.count ? '' : '; olay gönderimi de yok'}. Eksik huni olayları: ${(w.tracking_plan?.events || []).filter((e) => e.applies && !e.exists).map((e) => e.event).join(', ') || '-'}.`, `ölçüm kapısı: ${mgates.map((g) => `${g.key} (${g.file})`).join(', ')}; huni kodu: ${tr.funnel_or_metrics.slice(0, 3).join(', ')}`);
   // Ölçüm kapısı sinyali olay yokluğunu da söylüyor: aynı şeyi ikinci sinyalle tekrarlama (brief'te 3 yer var).
@@ -865,6 +868,19 @@ const liveSite = args.url ? await scanLiveSite(String(args.url), CLAIM_PATTERNS,
 finalizeWorkspace(primary, { landing, liveSite, glossaryDirs: [OUT] });
 if (landing) delete landing._mode_hints;
 
+// ---------- SEO / pSEO (ham rotalar; landing bağlamı yazmadan önce silinir) ----------
+{
+  const seoCtx = (w, dir) => ({ files: w._files, rd: (f) => read(dir, f), routes: w._routes || [], stack: w.stack, schema: w.schema?.tables || [] });
+  primary.seo = analyzeSeo({
+    primary: { ws: primary, ctx: seoCtx(primary, ROOT) },
+    landing: landing ? { ws: landing, ctx: seoCtx(landing, LANDING) } : null,
+    liveSite,
+    classifySurface,
+  });
+  const sk = primary.panel_surfaces?.coverage?.skipped;
+  if (sk) for (const e of primary.seo.coverage.skipped) if (!sk.some((x) => x.part === e.part && x.reason === e.reason)) sk.push({ part: e.part, reason: e.reason });
+}
+
 // ---------- ürün ailesi ----------
 const FAMILY_ROOT_LABEL = (i, dir) => `r${i + 1} (${path.basename(dir)})`;
 const toCtxRoutes = (w) => (w._routes || []).map((r) => {
@@ -928,6 +944,15 @@ const codeMap = {
 };
 safeWrite(OUT, 'code-map.json', JSON.stringify(codeMap, null, 2));
 safeWrite(OUT, 'evidence-index.json', JSON.stringify(evidenceIndex, null, 2));
+
+// ---------- skor kartı (yalnız sayım; ad/yol/rota yok) ----------
+{
+  const { lang, fallback } = resolveLang(args.lang, process.env);
+  const card = buildScorecard(codeMap, { lang, fallback, date: String(codeMap.generated_at).slice(0, 10), embedPath: badgeEmbedPath(ROOT, OUT) });
+  safeWrite(OUT, 'scorecard.svg', card.svg);
+  safeWrite(OUT, 'badge.svg', card.badge);
+  safeWrite(OUT, 'scorecard.md', card.md);
+}
 
 // ---------- kompakt özet (ajan ÖNCE bunu okur; büyük JSON'a yalnız hedefli bakar) ----------
 function summaryMd(w, title) {
@@ -1048,6 +1073,14 @@ function summaryMd(w, title) {
   for (const c of w.lifecycle.recent_commit_subjects.slice(0, 25)) L(`- ${c}`);
   return out.join('\n');
 }
+function seoMd(seo) {
+  const out = ['## SEO ve pSEO'];
+  const items = seo.pseo.items;
+  const ok = items.filter((c) => c.public === 'kanıtlı');
+  out.push(`- pSEO adayı: ${items.length} (kanıtlı ${ok.length}, yayında ${items.filter((c) => c.published === true).length}, JSON-LD'li ${items.filter((c) => (c.jsonld_types || []).length).length})${seo.pseo.truncated ? ' · liste kısaltıldı' : ''}`);
+  for (const c of seo.checks) out.push(`- ${c.check}: ${c.status}${c.reason ? ` — ${c.reason}` : ''}`);
+  return out.join('\n');
+}
 function familyMd() {
   const out = ['## Ürün ailesi'];
   family.forEach((f, i) => {
@@ -1062,6 +1095,7 @@ safeWrite(OUT, 'code-map.summary.md', [
   '> KANIT ADAYIDIR, hüküm değildir. Ayrıntı: `code-map.json` (hedefli oku), test listesi: `evidence-index.json`.',
   '',
   summaryMd(primary, 'Çalışma alanı'),
+  '\n' + seoMd(primary.seo),
   landing ? '\n' + summaryMd(landing, 'Ayrı vitrin') : '',
   family.length ? '\n' + familyMd() : '',
   liveSite ? `\n## Canlı vitrin: ${liveSite.start_url || args.url}\n${liveSite.error ? `- HATA: ${liveSite.error}` : `- ${liveSite.page_count} sayfa (sitemap: ${liveSite.sitemap_found ? 'var' : 'yok'})\n` + liveSite.pages.map((pg) => `- ${pg.url} — ${pg.status}${pg.title ? ` · "${pg.title}"` : ''}${pg.claim_candidates ? ` · iddia adayı ${pg.claim_candidates.length}` : ''}`).join('\n')}` : '',
@@ -1091,5 +1125,6 @@ if (!QUIET) {
   }
   if (liveSite && !liveSite.error) L(`Canlı vitrin: ${liveSite.page_count} sayfa okundu (${liveSite.host})`);
   if (overrides.errors.length) L(`⚠ truth-overrides.yaml: ${overrides.errors.join('; ')}`);
+  L(`kart: ${path.join(OUT, 'scorecard.svg')}`);
   L(`→ ${path.join(OUT, 'code-map.json')}`);
 }

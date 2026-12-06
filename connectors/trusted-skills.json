@@ -126,7 +126,11 @@
       ],
       "source": "ortam",
       "signals": [
-        "no-storefront"
+        "no-storefront",
+        "pseo-unpublished-entity",
+        "pseo-template-no-jsonld",
+        "pseo-not-in-sitemap",
+        "jsonld-claim-mismatch"
       ]
     },
     {

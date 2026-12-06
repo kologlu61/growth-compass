@@ -38,10 +38,10 @@ test('05-C mesaj eşleşmesi canlı telemetriye bağlı', () => {
 
 test('sürüm her yerde aynı', () => {
   const v = JSON.parse(fs.readFileSync('package.json', 'utf8')).version;
-  assert.equal(v, '0.4.2');
+  assert.equal(v, '0.5.0');
   assert.equal(JSON.parse(fs.readFileSync('.claude-plugin/plugin.json', 'utf8')).version, v);
   assert.equal(JSON.parse(fs.readFileSync('.claude-plugin/marketplace.json', 'utf8')).metadata.version, v);
-  assert.match(fs.readFileSync('scripts/scan-workspace.mjs', 'utf8'), /const VERSION = '0\.4\.2'/);
+  assert.match(fs.readFileSync('scripts/scan-workspace.mjs', 'utf8'), /const VERSION = '0\.5\.0'/);
 });
 
 test('README yeni komutları anlatır', () => {
