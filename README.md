@@ -6,7 +6,7 @@
 
 It's a set of **agent skills** (Claude Code, Cursor, Codex, any agent that reads `SKILL.md`) plus a **zero-dependency Node.js scanner**. Your existing AI subscription does the thinking; no extra API key.
 
-> Status: **v0.4.2 — early.** Not on npm yet; until then clone the repo and use `node <clone>/bin/cli.js` instead of `npx growth-compass`. Expect breaking changes.
+> Status: **v0.5.0 — early.** Not on npm yet; until then clone the repo and use `node <clone>/bin/cli.js` instead of `npx growth-compass`. Expect breaking changes.
 
 ## What it does
 
@@ -76,13 +76,26 @@ Even without an agent, `scan` prints the **top 3 signals** (e.g. no conversion e
 - **Not checked:** live calls, whether a handoff works in production, funnel numbers. The scanner gives evidence pointers; the agent and the owner judge.
 - **Skills:** `skills/00-compass-orchestrator/references/product-family.md` defines roles, check reading, founder questions and the 02 / 06 / 07 steps.
 
+### pSEO + JSON-LD (0.5)
+
+- **`seo.pseo`:** programmatic-page candidates from the data model (entity, table or collection, row `count`, field count). `public` is `kanıtlı` (proven) or `belirsiz` (unclear: the agent asks the owner, never counts it as proven); `published`, `sitemap` and `jsonld_types` show whether it already reaches the storefront.
+- **JSON-LD:** extracted from templates and compared with the code and the storefront; unknown values stay `«DOĞRULA: …»` in suggested snippets, and `aggregateRating` is suggested only with a real review source.
+- **New signals:** `pseo-unpublished-entity`, `pseo-template-no-jsonld`, `pseo-not-in-sitemap`, `jsonld-claim-mismatch` (handed to the claim audit in skill 01). Search-intent guesses are `[HİPOTEZ]` without keyword data.
+- **Skills:** `skills/05-acquisition-and-drift` section B.
+
+### Scorecard (0.5)
+
+Every scan also writes `scorecard.svg`, `badge.svg` and `scorecard.md` next to `code-map.json`. The card holds **counts only** (signal severities, checks, pSEO totals, claim candidates): no product name, path or route. Sharing it is your call; nothing is published automatically. `--lang <code>` picks the card language (`en`, `tr`; falls back to `en`).
+
+![growth-compass scorecard example](docs/assets/scorecard-example.svg)
+
 ### When hooks are enough, and when they are not
 
 Hooks steer the coding agent: a compass reminder at session start, a registry check on storefront copy at the end of each turn. But the weakest link is often not in code (an accountant, a payment provider, a pending decision). The gate model and the compass's **external dependency** column show that; hooks only remind.
 
 Drift notes on pull requests: [`examples/github/growth-compass.yml`](examples/github/growth-compass.yml).
 
-Options: `--landing ../marketing-site` (separate repo), `--url https://yoursite.com` (reads the live storefront: same host, up to 25 pages from the sitemap), `--related ../other-repo[:feeder|companion|admin|sdk]` (another product repo, read by role; repeatable, up to 3), `--out <dir>`.
+Options: `--landing ../marketing-site` (separate repo), `--url https://yoursite.com` (reads the live storefront: same host, up to 25 pages from the sitemap), `--related ../other-repo[:feeder|companion|admin|sdk]` (another product repo, read by role; repeatable, up to 3), `--lang <code>` (scorecard language: `en` | `tr`; defaults to your locale), `--out <dir>`.
 
 ## Principles
 

@@ -6,7 +6,7 @@
 
 Bir **ajan skill** paketidir (Claude Code, Cursor, Codex ve `SKILL.md` okuyan her ajan) ve **sıfır bağımlılıklı bir Node.js tarayıcısı** içerir. Düşünme işini mevcut yapay zekâ aboneliğin yapar; ek API anahtarı gerekmez.
 
-> Durum: **v0.4.2, erken sürüm.** npm'de henüz yayımlanmadı; o zamana kadar repoyu klonlayıp `npx growth-compass` yerine `node <klon>/bin/cli.js` kullan. Geriye dönük uyumsuz değişiklikler olabilir.
+> Durum: **v0.5.0, erken sürüm.** npm'de henüz yayımlanmadı; o zamana kadar repoyu klonlayıp `npx growth-compass` yerine `node <klon>/bin/cli.js` kullan. Geriye dönük uyumsuz değişiklikler olabilir.
 
 ## Ne yapar
 
@@ -76,13 +76,26 @@ npx growth-compass ledger add --task T-3 --hypothesis "..." --metric signed_up -
 - **Bakılmayanlar:** canlı çağrı, yayın akışının canlıda çalışıp çalışmadığı, huni sayıları. Tarayıcı kanıt işaretçisi verir; yargı ajanın ve sahibindir.
 - **Skill'ler:** `skills/00-compass-orchestrator/references/product-family.md` roller, kontrol okunuşu, kurucu soruları ve 02 / 06 / 07 adımlarını tanımlar.
 
+### pSEO + JSON-LD (0.5)
+
+- **`seo.pseo`:** veri modelinden programatik sayfa adayları (varlık, tablo ya da koleksiyon, satır `count`, alan sayısı). `public` değeri `kanıtlı` ya da `belirsiz`; `belirsiz` adayı ajan sahibine sorar, kanıtlı saymaz. `published`, `sitemap` ve `jsonld_types` adayın vitrine ulaşıp ulaşmadığını gösterir.
+- **JSON-LD:** şablonlardan çıkarılır, kod ve vitrinle karşılaştırılır; önerilen parçacıklarda bilinmeyen değer `«DOĞRULA: …»` kalır, `aggregateRating` yalnız gerçek bir yorum kaynağı varsa önerilir.
+- **Yeni sinyaller:** `pseo-unpublished-entity`, `pseo-template-no-jsonld`, `pseo-not-in-sitemap`, `jsonld-claim-mismatch` (skill 01'in iddia denetimine devredilir). Anahtar kelime verisi yoksa arama niyeti `[HİPOTEZ]` olur.
+- **Skill'ler:** `skills/05-acquisition-and-drift` B bölümü.
+
+### Skor kartı (0.5)
+
+Her tarama `code-map.json`'ın yanına `scorecard.svg`, `badge.svg` ve `scorecard.md` da yazar. Kart **yalnız sayım** içerir (sinyal ağırlıkları, kontroller, pSEO toplamları, iddia adayı); ürün adı, yol ya da rota yoktur. Paylaşmak sizin kararınız; hiçbir şey otomatik yayımlanmaz. `--lang <kod>` kart dilini seçer (`en`, `tr`; yoksa `en`).
+
+![growth-compass skor kartı örneği](docs/assets/scorecard-example.tr.svg)
+
 ### Kancalar ne zaman yeter, ne zaman yetmez
 
 Kancalar kod yazan ajanın elini yönlendirir: oturum başında en zayıf halkayı hatırlatır, tur sonunda yazılan vitrin cümlesini iddia kaydına karşı denetler. Ama en zayıf halka çoğu zaman kodda değildir (muhasebeci, ödeme sağlayıcısı, bekleyen bir karar). Onu tarayıcının kapı modeli ve Pusula'nın **Dış bağımlılık** sütunu gösterir; kanca yalnız hatırlatır.
 
 PR'larda drift notu için: [`examples/github/growth-compass.yml`](examples/github/growth-compass.yml).
 
-Seçenekler: `--landing ../marketing-site` (ayrı repodaki vitrin), `--url https://siten.com` (canlı vitrini okur: aynı hostta, sitemap'ten en fazla 25 sayfa), `--related ../diger-repo[:feeder|companion|admin|sdk]` (başka bir ürün reposu, rolüyle okunur; tekrar edilebilir, en çok 3), `--out <klasör>`.
+Seçenekler: `--landing ../marketing-site` (ayrı repodaki vitrin), `--url https://siten.com` (canlı vitrini okur: aynı hostta, sitemap'ten en fazla 25 sayfa), `--related ../diger-repo[:feeder|companion|admin|sdk]` (başka bir ürün reposu, rolüyle okunur; tekrar edilebilir, en çok 3), `--lang <kod>` (skor kartı dili: `en` | `tr`; yoksa sistem dili), `--out <klasör>`.
 
 ## İlkeler
 

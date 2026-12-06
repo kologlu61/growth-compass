@@ -30,8 +30,8 @@ Sürdürme döngüsü insansız da işler: `npx growth-compass hooks` (git), `in
 ## Akış (Planlama döngüsü)
 
 ```
-Adım 0  Tarama (0 token)      npx growth-compass scan [--landing ../site] [--url https://...] [--related ../other-repo[:feeder|companion|admin|sdk]]
-                              (npx yoksa: depo kökünden node scripts/scan-workspace.mjs --root <proje>; kurulu skill klasöründe scripts/ yoktur)
+Adım 0  Tarama (0 token)      npx growth-compass scan --lang <sohbet dili, ör. tr|en> [--landing ../site] [--url https://...] [--related ../other-repo[:feeder|companion|admin|sdk]]
+                              (npx yoksa: depo kökünden node scripts/scan-workspace.mjs --root <proje> --lang <sohbet dili>; kurulu skill klasöründe scripts/ yoktur)
 Adım 1  Bağlam ve teşhis      → state.json             (evre, yaşam döngüsü, arketip(ler), vitrin hedefi, mod)  [KAPI 1]
 Adım 2  Gerçeklik denetimi    → 01-truth-audit.md      (kayıt varsa KAYIT MODU)                                 [KAPI 2]
 Adım 3  Kitle ve acılar       → 02-audience-pains.md   (rol matrisi, kitle×özellik×fayda, 4-5 baş ağrısı, ilk 5 dk)
@@ -43,6 +43,8 @@ Adım 6  Büyüme laboratuvarı   → 04-growth-lab.md       (rakip tablosu / si
 Adım 7  Edinme ve drift       → 05-acquisition-drift.md (mesaj eşleşmesi, ölçüm olayları, drift)
 Çıkış   decisions.md + TASKS.md + devir listesi + (team) rol paketleri
 ```
+
+**Skor kartı.** Taramayı her çalıştırışta sohbet dilini `--lang` ile geç (her komut örneğinde). Tarama `scorecard.svg`, `badge.svg` ve `scorecard.md` yazar; rapor sonunda kartın yolunu ver ve kartın **yalnız sayım** içerdiğini (ad, yol, rota yok) söyle. Kartı paylaşıp paylaşmamak kullanıcının kararıdır; otomatik paylaşım yok. pSEO adayları ve `seo` verisi `code-map.json` → `workspace.seo` altındadır (skill 05 B).
 
 **Evre özel akışları:** `phase=idea` (kod yok) → `references/idea-stage.md`. `lifecycle=production` → her öneri `references/production-safety.md` süzgecinden geçer.
 

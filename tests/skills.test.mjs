@@ -178,3 +178,39 @@ test('kapsam matrisi 44 tamam', () => {
   assert.match(t, /^\| 44 \|[^\n]*✅/m);
   assert.match(t, /v0\.4\.2 sonrası/);
 });
+
+// v0.5 pSEO + skor kartı akışı
+test('05 pSEO adımı', () => {
+  const s = rd('skills/05-acquisition-and-drift/SKILL.md');
+  assert.match(s, /seo\.pseo/);
+  assert.match(s, /belirsiz/);
+  assert.match(s, /«DOĞRULA:/);
+  assert.match(s, /aggregateRating/);
+  assert.match(s, /\[HİPOTEZ\]/);
+  assert.match(s, /jsonld-claim-mismatch[^\n]*skill 01/);
+});
+test('SEO sinyalleri gerçek', () => {
+  const s = rd('skills/05-acquisition-and-drift/SKILL.md');
+  const src = rd('scripts/lib/seo.mjs');
+  const names = [...s.matchAll(/`((?:pseo|jsonld)-[a-z-]+)`/g)].map((m) => m[1]);
+  assert.ok(new Set(names).size >= 4);
+  for (const n of names) assert.ok(src.includes(`'${n}'`), n);
+});
+test('orkestratör kartı anar', () => {
+  const s = rd('skills/00-compass-orchestrator/SKILL.md');
+  assert.match(s, /--lang/);
+  assert.match(s, /scorecard\.svg/);
+  assert.match(s, /yalnız sayım/);
+  assert.match(s, /otomatik paylaş/);
+  assert.match(rd('skills/00-compass-orchestrator/references/output-contract.md'), /`seo`/);
+  assert.match(rd('skills/00-compass-orchestrator/references/output-contract.md'), /`scorecard`/);
+});
+test('README kart', () => {
+  for (const [f, img] of [['README.md', 'docs/assets/scorecard-example.svg'], ['README.tr.md', 'docs/assets/scorecard-example.tr.svg']]) {
+    const t = rd(f);
+    assert.match(t, /--lang/, f);
+    assert.ok(t.includes(`](${img})`), f);
+    assert.ok(fs.existsSync(img), img);
+    assert.match(t, /v0\.5\.0/, f);
+  }
+});
