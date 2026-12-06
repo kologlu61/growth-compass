@@ -74,3 +74,11 @@ Toplam 50 × 8 = 400. Her sürümde skorlar `test-runs/benchmark-history.md`'ye 
 ## Örnek projelerle (deterministik) karşılık
 
 `tests/fixtures/` altında 4 örnek proje var ve `tests/scanner.test.mjs` bunları her `npm test`'te tarar: **1** (`nextjs-saas`), **5** (`laravel-mini`), **9** (`api-only`), **13** (`mobile-expo`). Yeni bir arketipte tarayıcı yanılırsa önce buraya bir örnek proje eklenir, sonra tarayıcı düzeltilir.
+
+## Koşu geçmişi
+
+| Tarih | Sürüm | Arketipler | Puan (T/K/Ö/A, /8) | Toplam | Not |
+|---|---|---|---|---|---|
+| 2026-12-06 | 0.5.6 öncesi tarayıcı | 3, 8, 22, 38, 46 | 6 · 7 · 7 · 5 · 6 | 31/40 | Tuzağa düşülen arketip yok. Ortak hata: Next kök sayfası, Inertia `Pages/`, Django şablonları vitrin sayılmıyordu (vitrin 0, iddia ve SEO kontrolleri sessiz sıfır). 0.5.6'da düzeltildi; aynı 5 proje yeniden taranınca beşinde de evre `panel+storefront` ve iddia adayı 4–8. |
+
+Yöntem: her arketip için ayrı bir ajan küçük bir örnek repo kurdu (tuzak bilerek konuldu), tarayıcıyı koştu, orkestratörü quick modda izledi ve puanladı. Projeyi kuran ve puanlayan aynı ajan olduğu için puanlar iyimser olabilir; asıl çıktı doğrulanmış araç hatalarıdır.
