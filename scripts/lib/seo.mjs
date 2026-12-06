@@ -25,6 +25,7 @@ const FRAMEWORK_TABLE = /^(jobs|failed_jobs|job_batches|features|migrations|cach
 const OWNER_COL = /^(user|team|tenant|workspace|org|account)_id$/;
 
 const STATIC_GEN = /\b(?:generateStaticParams|getStaticPaths|prerender)\b|export\s+(?:async\s+)?(?:const|function)\s+entries\b/;
+const SSG_STACKS = ['Next.js', 'SvelteKit', 'Nuxt', 'Astro'];
 const MD_EXT = /\.(md|mdx|mdoc)$/;
 const COLLECTION_DIR = /(^|\/)(content|posts|blog|docs|guides|data)(\/|$)/;
 const DATA_FILE = /(^|\/)(data|content)\/.*\.(json|ya?ml)$/;
@@ -195,7 +196,11 @@ export function pseoCandidates({ ctx, landingCtx = null, classifySurface, liveSi
       template = template || tplPath || undefined;
       const text = readIn(e.src, e.page);
       let thisSg = 'bilinmiyor';
-      if (typeof text === 'string') { thisSg = STATIC_GEN.test(text) ? 'var' : 'yok'; }
+      if (typeof text === 'string') {
+        // `yok` yalnız statik üretime yetenekli yığında; diğerlerinde (Laravel, Rails, Express...) işaret yoksa bilinmiyor.
+        const ssg = fw(e.si === 0 ? mainStack : e.src.c.stack).some((f) => SSG_STACKS.includes(f));
+        thisSg = STATIC_GEN.test(text) ? 'var' : (ssg ? 'yok' : 'bilinmiyor');
+      }
       if (thisSg === 'var') sg = 'var'; else if (thisSg === 'yok' && sg !== 'var') sg = 'yok';
       routeEv.push(`route:${e.np} (${e.src.pre}${fileOf(e.r.file)})`);
       let why = null;
@@ -231,9 +236,9 @@ export function pseoCandidates({ ctx, landingCtx = null, classifySurface, liveSi
     if (c.table) cand.table = c.table;
     if (c.collection) cand.collection = c.collection;
     if (c.count != null) cand.count = c.count;
-    // Rotası olmayan adayın kamuya açıklığı varlık tablosu/koleksiyon adından gelir (kanıtlı).
+    // Herkese açıklık kanıtı rotanın özelliğidir; rotası olmayan adayda kanıt yok (null).
     Object.assign(cand, {
-      public: c.routes.length && !pub ? 'belirsiz' : 'kanıtlı',
+      public: !c.routes.length ? null : (pub ? 'kanıtlı' : 'belirsiz'),
       published,
       static_generation: c.routes.length ? sg : 'bilinmiyor',
       sitemap,
