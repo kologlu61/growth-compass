@@ -21,7 +21,7 @@ const evidenceFile = (f) => isEvidencePath(f) && !TEST_CODE.test(f) && !COMPILED
 
 const EXCLUDED_FIRST = /^(admin|dashboard|panel|app|account|settings|billing|auth|login|register|signup|api|user|users|me|team|teams|org|orgs|workspace|workspaces|checkout|cart|invoice|invoices|internal|preview|draft)$/;
 // Statik segmentin herhangi birinde (tire parçaları dahil) geçerse içerik sayfası sayılmaz: eylem, belirteç, kimlik, webhook.
-const NON_CONTENT_WORD = /^(?:webhooks?|callbacks?|oauth|invitations?|invites?|unsubscribe|password|reset|verify|verification|two-factor|2fa|confirm|tokens?|magic-link|email-change|preferences|sso|saml|impersonate|signed|auth|assets?|downloads?|export|redirect|track|click|vcard|qr|opt|optout|login|logout|signin|signup|register|cart|checkout|payments?|orders?|refunds?|invoices?|address(?:es)?|api|keys?|drafts?|share|settings|account|dashboard|giris|cikis|cik|kayit|sifre|parola|sifirla|dogrula|dogrulama|onay|onayla|davet|abonelik|abonelikten|indir|yukle|odeme|sepet|siparis|siparisler|iade|fatura|adres|adresler|takip|kargo|profil|hesap|hesabim|ayarlar|paylas|taslak)$/;
+const NON_CONTENT_WORD = /^(?:webhooks?|callbacks?|oauth|invitations?|invites?|unsubscribe|password|reset|verify|verification|two-factor|2fa|confirm|tokens?|magic-link|email-change|preferences|sso|saml|impersonate|signed|auth|assets?|downloads?|export|redirect|track|click|vcard|qr|opt|optout|login|logout|signin|signup|register|cart|checkout|payments?|orders?|refunds?|invoices?|address(?:es)?|api|keys?|drafts?|share|settings|account|dashboard|giris|cikis|cik|kayit|sifre|parola|sifirla|dogrula|dogrulama|onay|onayla|davet|abonelik|abonelikten|indir|yukle|odeme|sepet|siparis|siparisler|iade|fatura|adres|adresler|takip|kargo|profil|hesap|hesabim|ayarlar|paylas|taslak|sitemap|feed|rss|atom|panel|access|imza|itiraz)$/;
 // Controller metodu yönlendirme/indirme/OAuth/varlık sunumu gibi içerik olmayan bir eylemi gösteriyorsa rota aday değil.
 const NON_CONTENT_ACTION = /^(redirect|download|click|track|callback|provider|asset|stream|proxy|export|vcard)|Redirect|Download|Callback|Asset|Provider|Click|Track/;
 const nonContentSeg = (s) => NON_CONTENT_WORD.test(s) || s.split(/[-_]/).some((x) => NON_CONTENT_WORD.test(x));
@@ -149,7 +149,9 @@ export function pseoCandidates({ ctx, landingCtx = null, classifySurface, liveSi
     for (const [dir, n] of dirs) {
       // Repo kökündeki docs/ ve .github/ sayılmaz; yol content|posts|blog|docs|guides|data içermeli.
       if (n < 5 || !dir || dir.split('/').some((x) => x.startsWith('_')) || !COLLECTION_DIR.test(dir) || /^(docs|\.github)(\/|$)/.test(dir)) continue;
-      const base = dir.replace(/^.*\//, '');
+      // Dil klasörü (tr, en, pt-br) koleksiyon adı olmaz: üst klasörün adı kullanılır.
+      const parts = dir.split('/'); const loc = /^[a-z]{2}(?:[-_][a-z]{2})?$/i;
+      const base = loc.test(parts[parts.length - 1]) && parts.length > 1 ? parts[parts.length - 2] : parts[parts.length - 1];
       collections.push({ entity: entityName(base), path: dir, name: base, count: n, src });
     }
   });

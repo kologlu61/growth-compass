@@ -674,3 +674,14 @@ test('rotası olmayan veri dosyası koleksiyonu aday değil; Markdown koleksiyon
   assert.equal(by(r, 'welcome_en'), undefined); assert.equal(by(r, 'region'), undefined);
   assert.ok(by(r, 'note'));
 });
+
+test('sitemap/feed, panel/erişim ve imza/itiraz rotaları aday değil', () => {
+  const lr = (p) => ({ method: 'get', path: p, file: 'routes/web.php:1', kind: 'web', auth: null });
+  const r = run(memCtx({ 'routes/web.php': '<?php' }, ['/sitemap/{part}', '/feed/{t}', '/rss/{t}', '/panel-access/{t}', '/imza/{t}', '/itiraz/{t}', '/rehber/{slug}'].map(lr), LARAVEL));
+  assert.equal(r.items.length, 1); assert.ok(by(r, 'rehber'));
+});
+test('dil klasörü koleksiyon adı olmaz; üst klasörün adı kullanılır', () => {
+  const md = Object.fromEntries([1, 2, 3, 4, 5].map((i) => [`content/guides/tr/g${i}.md`, '# g']));
+  const r = run(memCtx(md, [], LARAVEL));
+  assert.equal(by(r, 'tr'), undefined); assert.ok(by(r, 'guide'));
+});
