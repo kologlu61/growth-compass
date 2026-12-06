@@ -21,3 +21,13 @@ Olayın `cell` alanı (ör. `activation × panel`); metrik adı olay adıdır (`
 
 ## Yasak
 Kişi/oturum/kayıt düzeyinde veri (distinct_id, e-posta, IP), oturum kaydı izleme, bayrak/deney/pano oluşturma veya değiştirme.
+
+## Kohort tarifi: özellik kullanımı ↔ ücretliye geçiş / elde tutma
+Soru: hangi özelliği kullanan hesaplar, kullanmayanlara göre ücretliye daha çok geçiyor ya da daha uzun kalıyor? Tek deneme, salt okunur, toplu:
+- Özellik başına iki kohort: pencerede (ör. son 90 gün) o özelliğin olayını en az bir kez tetikleyenler ve tetiklemeyenler. Her kohort için **toplu** sayı: kohort boyutu, `subscription_started` sayısı (dönüşüm oranı), N günde geri dönenlerin sayısı (elde tutma). Kişi listesi çekilmez.
+- Özellik olayları `tracking-plan.json`'daki ya da olay tanımı listesindeki adlardır; adı bilinmeyen özellik sorgulanmaz.
+- Kohort boyutu küçükse (ör. <30) oran yazılmaz: "veri yetersiz".
+
+**Uyarı: korelasyon nedensellik değildir.** Özelliği kullananlar zaten daha istekli olabilir. Sonuç her zaman `[HİPOTEZ]` olarak yazılır ("X'i kullananlarda Y gözlendi (kaynak, pencere, kohort boyutu)"); "X dönüşümü artırır" yazılmaz.
+
+Kullanım: (1) hero'da hangi özelliğin öne çıkacağı adayı (`skills/03` hero, yalnız iddia kaydı izin veriyorsa); (2) `impact-ledger` hipotezi: "ilk oturumda X'e yönlendirmek Y'yi artırır" kartı `growth-compass ledger add` ile açılır ve gözlemle sınanır. Rakam uydurulmaz; sorgu yapılamadıysa bu bölüm ⚪ kalır.

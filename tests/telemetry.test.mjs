@@ -69,7 +69,7 @@ test('cli telemetry check exit 1 / 0', () => {
 test('her servis bağlayıcısı 6 başlığı içerir', () => {
   const H = ['Tanıma', 'Canlılık sorgusu', 'Salt okunur sorgular', 'Pusula hücresi', 'Yazılan alanlar', 'Yasak'];
   const files = fs.readdirSync('connectors').filter((f) => f.endsWith('.md') && f !== 'mcp-telemetry.md');
-  assert.deepEqual(files.sort(), ['ads.md', 'payments.md', 'product-analytics.md', 'search-console.md']);
+  assert.deepEqual(files.sort(), ['ads.md', 'database.md', 'keyword-research.md', 'payments.md', 'product-analytics.md', 'search-console.md', 'support.md']);
   for (const f of files) { const t = fs.readFileSync(path.join('connectors', f), 'utf8'); for (const h of H) assert.match(t, new RegExp(`^## ${h}`, 'm'), `${f}: ${h}`); }
 });
 
