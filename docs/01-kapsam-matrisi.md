@@ -6,7 +6,7 @@ Kaynak: `docs/00-konusma-analizi.md`'deki 28 tur. Durum anahtarı:
 - 🟡 **Metinde:** skill dosyasında talimat olarak var, ama aracı, şablonu ya da şeması yok
 - ❌ **Yok**
 
-Hedef sürüm, ozel-proje testinin geri bildirimine göre değişebilir.
+Hedef sürüm, ilk saha testinin geri bildirimine göre değişebilir.
 
 | # | Konuşmadaki madde | Durum | Repoda nerede / eksik olan | Hedef |
 |---|---|---|---|---|
@@ -69,7 +69,7 @@ Hedef sürüm, ozel-proje testinin geri bildirimine göre değişebilir.
 
 | Dalga | İçerik (madde no) | Neden bu sırada |
 |---|---|---|
-| **v0.2: "Analizden işe"** | 6, 7, 14, 15, 17, 18, 20, 21, 22, 26, 28, 29, 33, 34, 37, 38, 41, 36 (plugin manifesti) | Analiz bugün çalışıyor ama kullanıcının eline iş olarak geçmiyor; ozel-proje testi bunu doğrudan ölçer |
+| **v0.2: "Analizden işe"** | 6, 7, 14, 15, 17, 18, 20, 21, 22, 26, 28, 29, 33, 34, 37, 38, 41, 36 (plugin manifesti) | Analiz bugün çalışıyor ama kullanıcının eline iş olarak geçmiyor; ilk saha testi bunu doğrudan ölçer |
 | **v0.3: "Canlı veri"** | 9, 10, 11, 12, 23, 24, 27, 39, 36 (skor kartı) | Ölçüm olmadan ledger ve optimizasyon boş; önce bağlayıcı protokolleri |
 | **v0.4: "Ekosistem"** | 35 ve topluluk katkı süreci | Kullanıcı tabanı oluşunca |
 
@@ -87,7 +87,7 @@ Konuşmadan kalan hiçbir madde düşmez; her biri bir dalgaya bağlı:
 | — | ayrı belge | 35 gelir modeli | Ürün dışı strateji |
 | — | kullanıcı | 6 npm yayını | `npm login` kullanıcıda; hazır olunca |
 
-## v0.2.1 — ilk saha testinden (ozel-proje) gelenler
+## v0.2.1 — ilk saha testinden gelenler
 
 Konuşmada olmayan ama ilk gerçek koşunun gösterdiği eksikler:
 
