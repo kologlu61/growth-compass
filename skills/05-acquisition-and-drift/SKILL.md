@@ -22,6 +22,11 @@ Girdi: `state.json`, `01`, `02`, `strategy-map.md`, `code-map.json` (analytics_e
 - **JSON-LD parçacığı:** yalnız kanıtlı değerlerle yaz; bilinmeyen değer `«DOĞRULA: …»` olur (uydurma yok). `aggregateRating` yalnız gerçek bir yorum kaynağı varsa önerilir.
 - `jsonld-claim-mismatch` bulgusunu skill 01'in iddia denetimine kaynak olarak devret.
 - Mevcut SEO sözleşmesi (başlık, açıklama, canonical, hreflang, şema, sitemap, llms.txt) — testle korunuyor mu?
+- **GEO (yapay zekâ arama görünürlüğü):** tarayıcı `code-map.json` → `workspace.seo.geo` alanını verir: `{ llms_txt: <dosya yolu|null>, robots_txt: <dosya yolu|null>, ai_crawlers_blocked: ['GPTBot', …], ai_crawlers_allowed_explicitly: […], coverage: { skipped: [{part, reason}] } }`. Değerlendirme:
+  - `llms_txt: null` → öneri olarak sun ve **karar kapısına** koy (içeriği sahibin onayıyla, yalnız kanıtlı sayfa/özetlerle yazılır). Dürüst çerçeve: **Google Search `llms.txt`'i kullanmaz**; bu, yapay zekâ ajanlarına yönelik opsiyonel bir kanaldır, sıralama vaadi yoktur.
+  - `ai_crawlers_blocked` boş değilse: engel **bilinçli mi?** Sahibe sor (içerik eğitimde/aramada kullanılmasın isteği meşrudur; kazara engel görünürlüğü kapatır). Cevap gelmeden "düzelt" denmez.
+  - Sayfa yapısal verisiyle (`jsonld_types`, pSEO adaylarının JSON-LD durumu) **birlikte** değerlendir: erişim izni olup yapısal veri/net yapı yoksa asıl açık odur.
+  - `coverage.skipped` doluysa o parçalar elle tamamlanır; sessiz sıfır yok.
 - Gerçek anahtar kelime verisi yalnız MCP/servis bağlıysa (GSC, DataForSEO…); yoksa niyet hipotezi `[HİPOTEZ]`.
 
 ## C. Reklam mesaj eşleşmesi
