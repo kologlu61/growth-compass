@@ -1,5 +1,5 @@
 import { normName, columnsOf, isEvidencePath } from './modes.mjs';
-import { normPath, TEST_CODE, COMPILED } from './family.mjs';
+import { normPath as normPathRaw, TEST_CODE, COMPILED } from './family.mjs';
 import { ROUTE_ADAPTED } from './panel.mjs';
 
 // pSEO adayları (v0.5): herkese açık dinamik rota, varlık tablosu ve içerik/veri koleksiyonu.
@@ -12,6 +12,8 @@ export const MAX_CANDIDATES = 25;
 // Varlık adı: tablo, rota segmenti ve koleksiyon adı aynı normalleştirmeden geçer.
 export const entityName = (s) => normName(s);
 
+// Yakalayıcı `*` segmenti (Astro/SvelteKit/Nuxt) `:param` gibi dinamik sayılır.
+const normPath = (p) => normPathRaw(p).replace(/(^|\/)\*(?=\/|$)/g, '$1:p');
 const fileOf = (ref) => String(ref || '').replace(/:\d+$/, '');
 const esc = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const snake = (s) => String(s).replace(/([a-z0-9])([A-Z])/g, '$1_$2').replace(/[-\s]+/g, '_').toLowerCase();
@@ -166,7 +168,7 @@ export function pseoCandidates({ ctx, landingCtx = null, classifySurface, liveSi
   const claimedCols = new Set(claimed.values());
   for (const e of eligible) {
     const segs = e.np.split('/').filter(Boolean);
-    const catchAll = segs.includes('*') || (segs[segs.length - 1].includes(':p') && /\.\.\./.test(e.page || ''));
+    const catchAll = /\*/.test(e.r.path) || (segs[segs.length - 1].includes(':p') && /\.\.\./.test(e.page || ''));
     if (!catchAll) continue;
     const S = []; for (const sg of segs) { if (sg.includes(':p') || sg === '*') break; S.push(sg); }
     if (!S.length) continue;

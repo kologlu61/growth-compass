@@ -626,3 +626,15 @@ test('docs yakalayıcı rotası alt klasör koleksiyonlarını sahiplenir; meta.
   assert.equal(by(r, 'doc').published, true);
   assert.ok(!r.items.some((c) => c.published === false && /docs/.test(c.collection || '')));
 });
+
+const ASTRO = { frameworks: ['Astro'] };
+const mdN = (dir, n) => Object.fromEntries(Array.from({ length: n }, (_, i) => [`${dir}/p${i}.md`, '# x']));
+test('yakalayıcı * segmenti ayrıntı sayfası sayılır (Astro)', () => {
+  const f = 'src/pages/posts/[...slug]/index.astro';
+  const map = { [f]: 'const p = await getCollection("posts");\nexport async function getStaticPaths() {}', ...mdN('src/content/posts', 5) };
+  const r = run(memCtx(map, [pageRoute('/posts/*', f)], ASTRO));
+  assert.equal(r.items.length, 1);
+  const c = by(r, 'post');
+  assert.deepEqual(c.sources, ['route', 'collection']);
+  assert.equal(c.public, 'kanıtlı'); assert.equal(c.published, true);
+});
