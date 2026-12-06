@@ -93,10 +93,12 @@ test('seo-next: city yalnız tablo kaynaklı, yayında değil; guide koleksiyonu
   const city = by(r, 'city');
   assert.deepEqual(city.sources, ['table']);
   assert.equal(city.published, false);
+  assert.equal(city.public, null);
   const guide = by(r, 'guide');
   assert.deepEqual(guide.sources, ['collection']);
   assert.equal(guide.count, 6);
   assert.equal(guide.published, false);
+  assert.equal(guide.public, null);
   assert.equal(guide.collection, 'content/guides');
 });
 
@@ -149,7 +151,7 @@ test('seo-laravel: city kanıtlı (grup dışı + auth middleware aynı dosyada)
   const r = run(fixtureCtx('seo-laravel', routes, { stack: LARAVEL, schema }));
   const c = by(r, 'city');
   assert.equal(c.public, 'kanıtlı');
-  assert.equal(c.static_generation, 'yok');
+  assert.equal(c.static_generation, 'bilinmiyor'); // Laravel: SSG yığını değil, blade okunsa da yok verilmez
   assert.equal(c.sitemap, 'bilinmiyor');
   assert.deepEqual(c.sources, ['route', 'table']);
   assert.ok(c.evidence.some((e) => /bağımlılık üreticisi bilinmiyor/.test(e)));
@@ -217,6 +219,14 @@ test('landing kanıtı l: önekini alır', () => {
   const c = by(r, 'template');
   assert.equal(c.template, 'l:app/(marketing)/templates/[id]/page.tsx');
   assert.ok(c.evidence.every((e) => /l:/.test(e) || !/app\//.test(e)));
+});
+
+test('SSG-yetenekli olmayan yığında işaret varsa var, yoksa bilinmiyor', () => {
+  const m = { 'views/a.php': 'x', 'views/b.php': 'export const prerender = true' };
+  const mk = (page, stack) => run(memCtx(m, [{ method: 'get', path: '/tools/:slug', file: 'server.js:2', kind: 'web', auth: false, page }], stack));
+  assert.equal(by(mk('views/a.php', { frameworks: ['Express'] }), 'tool').static_generation, 'bilinmiyor');
+  assert.equal(by(mk('views/b.php', { frameworks: ['Express'] }), 'tool').static_generation, 'var');
+  assert.equal(by(mk('views/a.php', { frameworks: ['SvelteKit'] }), 'tool').static_generation, 'yok');
 });
 
 test('canlı sitemap var üretir, hiçbir zaman yok üretmez', () => {
