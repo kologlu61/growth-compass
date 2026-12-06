@@ -61,3 +61,18 @@ test('vitrin sayfasına gömülü mutlak iddialar iddia adayı olur; vitrin yoks
   const mc2 = scanFull(e).map.workspace.marketing_copy;
   assert.ok(mc2.coverage.skipped.some((s) => s.part === 'claims:storefront'));
 });
+
+test('Inertia Pages/ (büyük harf) sayfa sayılır; hiç yüzey yoksa uyarı', () => {
+  const d = mk({
+    'composer.json': JSON.stringify({ require: { 'laravel/framework': '^11', 'inertiajs/inertia-laravel': '^1' } }),
+    'resources/js/Pages/Welcome.jsx': 'export default function W(){return <h1>Portföy</h1>}\n',
+    'resources/js/Pages/Portfoy/Show.jsx': 'export default function S(){return <h1>x</h1>}\n',
+    'resources/js/Pages/Dashboard/Listings.jsx': 'export default function L(){return <h1>x</h1>}\n',
+  });
+  const s = scanFull(d).map.workspace.surfaces;
+  assert.ok(s.marketing.files.includes('resources/js/Pages/Welcome.jsx'), JSON.stringify(s));
+  assert.ok(s.panel.files.includes('resources/js/Pages/Dashboard/Listings.jsx'));
+  const e = mk({ 'composer.json': JSON.stringify({ require: { 'laravel/framework': '^11' } }), 'routes/web.php': "<?php Route::get('/', fn() => 'x');\n" });
+  const sig = scanFull(e).map.workspace.quick_signals.map((q) => q.id);
+  assert.ok(sig.includes('no-surfaces'), JSON.stringify(sig));
+});

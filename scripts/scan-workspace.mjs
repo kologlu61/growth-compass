@@ -399,7 +399,7 @@ function classifySurface(f) {
 }
 function detectSurfaces(base, files) {
   const pageFiles = files.filter((f) =>
-    (/(^|\/)(pages|views|screens|app)\/.*\.(tsx|jsx|vue|svelte|astro|blade\.php)$/.test(f)
+    (/(^|\/)(pages|views|screens|app)\/.*\.(tsx|jsx|vue|svelte|astro|blade\.php)$/i.test(f)
       // Django/Jinja şablonları: e-posta, parça ve iskelet şablonları sayfa değildir
       || (/(^|\/)templates\/.*\.html$/.test(f) && !/(^|\/)(emails?|mail|partials?|includes?|components?|layouts?|snippets)\//.test(f) && !/(^|\/)(base|layout|_[^/]*)\.html$/.test(f)))
     && !/\.(test|spec|stories)\./.test(f) && !/components\//.test(f));
@@ -793,6 +793,7 @@ function quickSignals(w, family = []) {
     const text = funnelCode && mg.length ? `Toplu huni ölçümü kodda var ama kapalı (${mg.map((g) => `${g.key}: ${g.waits_for}`).join(', ')}); olay gönderimi de yok.` : hasTrace ? 'Kodda ürün içi dönüşüm olayı yok; aktivasyon/gelir DURUMU tutuluyor ama toplu huni metriği yok.' : 'Kodda ürün içi dönüşüm olayı yok: kayıt → ilk değer → ödeme hunisi ölçülemiyor.';
     add('no-conversion-events', 3, text, `analitik: ${w.stack.analytics.join(', ') || 'yok'}${mg.length ? `; ölçüm kapısı: ${mg.map((g) => `${g.key} (${g.file})`).join(', ')}; huni kodu: ${tr.funnel_or_metrics.slice(0, 3).join(', ')}` : ''}${hasTrace ? `; durum izi: ${[...(tr.activation || []), ...(tr.revenue || [])].slice(0, 3).join(', ')}` : ''}${missing.length ? `; eksik huni olayları: ${missing.join(', ')}` : ''}`);
   }
+  if (Object.values(w.surfaces).every((x) => !x.count) && !w.topology.separate_landing) add('no-surfaces', 2, 'Hiç sayfa dosyası tanınmadı; vitrin, panel ve iddia kontrolleri yapılmadı (sessiz sıfır). Sayfa dizini alışılmışın dışındaysa bildirin; vitrin ayrı repo ise --landing, canlı site ise --url verin.', `taranan dosya: ${w.file_count}`);
   if (w.surfaces.panel.count > 0 && w.surfaces.marketing.count === 0 && !w.topology.separate_landing) add('no-storefront', 3, 'Panel var, vitrin bulunamadı (ayrı repo ise --landing, canlı site ise --url verin).', `panel sayfası: ${w.surfaces.panel.count}`);
   const unenforced = (w.pricing.limit_enforcement || []).filter((c) => c.code_refs === 0);
   if (unenforced.length) add('plan-limit-unreferenced', 3, `${unenforced.length} plan limiti sütunu migration dışında kodda hiç geçmiyor; vitrinde/katalogda vaat ediliyorsa zorlanmıyor olabilir.`, unenforced.slice(0, 5).map((c) => `${c.table}.${c.column} (${c.file})`).join(', '));
