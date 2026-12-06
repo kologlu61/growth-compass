@@ -15,7 +15,7 @@ Girdi: `state.json`, `01`, `02`, `strategy-map.md`, `code-map.json` (analytics_e
 
 ## B. SEO
 
-- **Programatik SEO fırsatı:** adayları `code-map.json` → `workspace.seo.pseo` alanından oku (varlık, tablo/koleksiyon, `count`, alan sayısı, `public`, `published`, `sitemap`, `jsonld_types`). Her aday için: kanıt, arama niyeti hipotezi `[HİPOTEZ]`, kalite riski (ince içerik: `count` ve alan sayısı bağlamında).
+- **Programatik SEO fırsatı:** adayları `code-map.json` → `workspace.seo.pseo` alanından oku (varlık, rota, tablo/koleksiyon, `count` (koleksiyondaki dosya/öğe sayısı), `public`, `published`, `sitemap`, `jsonld_types`). Her aday için: kanıt, arama niyeti hipotezi `[HİPOTEZ]`, kalite riski (ince içerik: `count` ve tablonun alanları bağlamında; alanları şemadan oku).
   - `public: belirsiz` adayı **"doğrula"** olarak sun ve **sahibine sor** (herkese açık mı?); kanıtlı sayma.
   - Sinyaller: `pseo-unpublished-entity` (varlık var, herkese açık sayfa yok), `pseo-template-no-jsonld` (şablonda JSON-LD yok), `pseo-not-in-sitemap` (sitemap'te yok), `jsonld-claim-mismatch` (JSON-LD ↔ kod/vitrin uyumsuz).
 - **JSON-LD parçacığı:** yalnız kanıtlı değerlerle yaz; bilinmeyen değer `«DOĞRULA: …»` olur (uydurma yok). `aggregateRating` yalnız gerçek bir yorum kaynağı varsa önerilir.

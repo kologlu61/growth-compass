@@ -78,7 +78,7 @@ Even without an agent, `scan` prints the **top 3 signals** (e.g. no conversion e
 
 ### pSEO + JSON-LD (0.5)
 
-- **`seo.pseo`:** programmatic-page candidates from the data model (entity, table or collection, row `count`, field count). `public` is `kanıtlı` (proven) or `belirsiz` (unclear: the agent asks the owner, never counts it as proven); `published`, `sitemap` and `jsonld_types` show whether it already reaches the storefront.
+- **`seo.pseo`:** programmatic-page candidates from the data model (entity, route, table or collection; `count` = files or items in a collection). `public` is `kanıtlı` (proven) or `belirsiz` (unclear: the agent asks the owner, never counts it as proven); `published`, `sitemap` and `jsonld_types` show whether it already reaches the storefront.
 - **JSON-LD:** extracted from templates and compared with the code and the storefront; unknown values stay `«DOĞRULA: …»` in suggested snippets, and `aggregateRating` is suggested only with a real review source.
 - **New signals:** `pseo-unpublished-entity`, `pseo-template-no-jsonld`, `pseo-not-in-sitemap`, `jsonld-claim-mismatch` (handed to the claim audit in skill 01). Search-intent guesses are `[HİPOTEZ]` without keyword data.
 - **Skills:** `skills/05-acquisition-and-drift` section B.
