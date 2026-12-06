@@ -209,3 +209,14 @@ test('scanLiveSite: sayfa nesnesinde jsonld döner', async () => {
   assert.equal(live.pages[0].jsonld.offers[0].visible, true);
   assert.ok(!JSON.stringify(live.pages[0].jsonld).includes('Hello world'));
 });
+
+test('laravel rotası action alanı (controller metodu)', async () => {
+  const fs = await import('node:fs'); const path = await import('node:path');
+  const { scanDir, copyFixture } = await import('./helpers.mjs');
+  const dir = copyFixture('laravel-mini');
+  fs.appendFileSync(path.join(dir, 'routes/web.php'), "\nRoute::get('/go/{id}', [LinkController::class, 'clickNumber']);\nRoute::get('/old/{id}', 'LegacyController@redirectInfo');\nRoute::get('/plain', fn () => 1);\n");
+  const web = scanDir(dir).routes.web; const at = (p) => web.find((x) => x.path === p);
+  assert.equal(at('/go/{id}').action, 'clickNumber');
+  assert.equal(at('/old/{id}').action, 'redirectInfo');
+  assert.equal('action' in at('/plain'), false);
+});

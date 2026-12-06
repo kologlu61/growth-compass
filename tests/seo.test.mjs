@@ -586,3 +586,20 @@ test('önekli tablo rota varlığıyla birleşir (önek ve kök)', () => {
   seoSignals({ pseo: { items: a.items }, checks: [] }, (id) => sig.push(id));
   assert.ok(!sig.includes('pseo-unpublished-entity'));
 });
+
+test('yönlendirme, indirme, varlık ve OAuth rotaları aday değil; içerik rotası kalır', () => {
+  const lr = (p, action) => ({ method: 'get', path: p, file: 'routes/web.php:1', kind: 'web', auth: null, ...(action ? { action } : {}) });
+  const routes = [
+    lr('/going/{id}', 'clickNumber'), lr('/info/{id}', 'redirectInfo'), lr('/vcard/{id}', 'vcard'),
+    lr('/block-asset/{type}', 'blockAsset'), lr('/social-auth/{provider}', 'redirectToProvider'), lr('/u/{id}', 'show'),
+  ];
+  const r = run(memCtx({ 'routes/web.php': '<?php' }, routes, LARAVEL));
+  for (const e of ['going', 'info', 'vcard', 'block_asset', 'block-asset', 'social_auth', 'social-auth']) assert.equal(by(r, e), undefined, e);
+  assert.ok(by(r, 'u'));
+  assert.equal(r.items.length, 1);
+});
+test('action adı tek başına eler (statik segment masum)', () => {
+  const lr = (p, action) => ({ method: 'get', path: p, file: 'routes/web.php:1', kind: 'web', auth: null, action });
+  const r = run(memCtx({ 'routes/web.php': '<?php' }, [lr('/pages/{id}', 'downloadFile'), lr('/notes/{id}', 'show')], LARAVEL));
+  assert.equal(by(r, 'page'), undefined); assert.ok(by(r, 'note'));
+});

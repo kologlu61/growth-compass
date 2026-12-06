@@ -204,7 +204,8 @@ function detectRoutes(base, files, stack) {
       const grp = mwGroups.filter((g) => m.index > g.start && m.index < g.end).sort((a, b) => b.start - a.start)[0];
       const auth = inline ?? grp?.auth ?? null;
       const page = laravelPage(base, files, stmt);
-      routes.push({ method: m[1], path: full, file: `${f}:${lineOf(t, m.index)}`, kind: /api\.php$/.test(f) || full.startsWith('/api') ? 'api' : 'web', ...(pre.length || filePrefix ? { declared: m[2] || '/' } : {}), ...(name ? { name } : {}), auth, ...(page ? { page } : {}) });
+      const action = stmt.match(/\[\s*\\?[\w\\]+::class\s*,\s*['"](\w+)['"]\s*\]/)?.[1] || stmt.match(/,\s*['"][\w\\]+@(\w+)['"]/)?.[1];
+      routes.push({ method: m[1], path: full, file: `${f}:${lineOf(t, m.index)}`, kind: /api\.php$/.test(f) || full.startsWith('/api') ? 'api' : 'web', ...(pre.length || filePrefix ? { declared: m[2] || '/' } : {}), ...(name ? { name } : {}), ...(action ? { action } : {}), auth, ...(page ? { page } : {}) });
     }
   }
   // Next.js app/pages

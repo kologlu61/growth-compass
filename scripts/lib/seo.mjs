@@ -19,8 +19,10 @@ const evidenceFile = (f) => isEvidencePath(f) && !TEST_CODE.test(f) && !COMPILED
 
 const EXCLUDED_FIRST = /^(admin|dashboard|panel|app|account|settings|billing|auth|login|register|signup|api|user|users|me|team|teams|org|orgs|workspace|workspaces|checkout|cart|invoice|invoices|internal|preview|draft)$/;
 // Statik segmentin herhangi birinde (tire parçaları dahil) geçerse içerik sayfası sayılmaz: eylem, belirteç, kimlik, webhook.
-const NON_CONTENT_WORD = /^(?:webhooks?|callbacks?|oauth|invitations?|invites?|unsubscribe|password|reset|verify|verification|two-factor|2fa|confirm|tokens?|magic-link|email-change|preferences|sso|saml|impersonate|signed)$/;
-const nonContentSeg = (s) => NON_CONTENT_WORD.test(s) || s.split('-').some((x) => NON_CONTENT_WORD.test(x));
+const NON_CONTENT_WORD = /^(?:webhooks?|callbacks?|oauth|invitations?|invites?|unsubscribe|password|reset|verify|verification|two-factor|2fa|confirm|tokens?|magic-link|email-change|preferences|sso|saml|impersonate|signed|auth|assets?|downloads?|export|redirect|track|click|vcard|qr)$/;
+// Controller metodu yönlendirme/indirme/OAuth/varlık sunumu gibi içerik olmayan bir eylemi gösteriyorsa rota aday değil.
+const NON_CONTENT_ACTION = /^(redirect|download|click|track|callback|provider|asset|stream|proxy|export|vcard)|Redirect|Download|Callback|Asset|Provider|Click|Track/;
+const nonContentSeg = (s) => NON_CONTENT_WORD.test(s) || s.split(/[-_]/).some((x) => NON_CONTENT_WORD.test(x));
 const NON_PUBLIC_SURFACE = new Set(['panel', 'admin', 'auth']);
 
 const TABLE_ROOTS = new Set(['integration', 'template', 'category', 'tag', 'city', 'location', 'country', 'region', 'product', 'app', 'plugin', 'extension', 'theme', 'post', 'article', 'guide', 'doc', 'glossary', 'term', 'comparison', 'alternative', 'tool', 'recipe', 'listing', 'job', 'course', 'lesson', 'author', 'brand', 'provider', 'service', 'feature', 'use_case', 'industry']);
@@ -82,6 +84,7 @@ export function pseoCandidates({ ctx, landingCtx = null, classifySurface, liveSi
       if (r.kind !== 'web' || !evidenceFile(fileOf(r.file))) continue;
       allWeb.push({ r, src });
       if (r.auth === true) continue;
+      if (r.action && NON_CONTENT_ACTION.test(r.action)) continue;
       const segs = normPath(r.path).split('/').filter(Boolean);
       const first = segs.find((s) => !s.includes(':p'));
       if (!first || EXCLUDED_FIRST.test(first)) continue;
