@@ -4,7 +4,8 @@ import { ROUTE_ADAPTED } from './panel.mjs';
 
 // pSEO adayları (v0.5): herkese açık dinamik rota, varlık tablosu ve içerik/veri koleksiyonu.
 // Saf mantık; scan-workspace.mjs'e bağımlı değil (classifySurface parametre olarak gelir).
-// JSON-LD ve kontroller bu modülde yoktur: jsonld_types burada her zaman [] kalır.
+// JSON-LD toplama, dört kontrol, analyzeSeo ve sinyaller dosyanın ikinci yarısındadır;
+// pseoCandidates jsonld_types'ı [] bırakır, analyzeSeo (reachJsonLd) doldurur.
 
 export const MAX_CANDIDATES = 25;
 
@@ -255,4 +256,303 @@ export function pseoCandidates({ ctx, landingCtx = null, classifySurface, liveSi
     || a.entity.localeCompare(b.entity));
   const kept = items.slice(0, MAX_CANDIDATES);
   return { items: kept, truncated: items.length - kept.length, skipped };
+}
+
+
+// =====================================================================================
+// JSON-LD toplama (kod), kontroller, analyzeSeo, sinyaller (v0.5 Görev 2)
+// =====================================================================================
+
+const CODE_EXT = /\.(tsx?|jsx?|mjs|cjs|vue|svelte|astro|php|html?|erb|twig|njk|liquid|hbs|py|rb)$/;
+const LD_MARK = /application\/ld\+json/;
+const LD_SCHEMA_DTS = /from\s*['"]schema-dts['"]|require\(\s*['"]schema-dts['"]\s*\)/;
+const LD_CONTEXT = /['"]@{1,2}context['"]\s*(?:=>|:)\s*['"`][^'"`]*schema\.org/;
+const TYPE_KEY = /['"]@{1,2}type['"]\s*(?:=>|:)\s*(\[[^\]]*\]|['"`][^'"`]*['"`])/g;
+const TEMPLATE_EXPR = /\$\{|\{\{|\{!!|<\?=|<%=/;
+const NOT_DYNAMIC_WORD = new Set(['true', 'false', 'null', 'undefined']);
+
+// Bir @type anahtarını saran en dıştaki nesne gövdesi (nesne bağlamındaki `{`: önünde : = , [ ( olan).
+function enclosingObject(t, idx) {
+  let start = -1; let end = -1; let at = idx;
+  for (let guard = 0; guard < 12; guard++) {
+    let depth = 0; let open = -1;
+    for (let i = at - 1; i >= 0; i--) {
+      const ch = t[i];
+      if (ch === '}') depth++;
+      else if (ch === '{') { if (depth === 0) { open = i; break; } depth--; }
+    }
+    if (open < 0) break;
+    const prev = t.slice(0, open).trimEnd().slice(-1);
+    // Blade/HTML içi çıplak JSON (önünde `>` ya da satır başı) ve nesne bağlamları; fonksiyon gövdesi (`)`/`=>`) değil.
+    if (start >= 0 && !/[:=,\[(]/.test(prev)) break;
+    if (start < 0 && /[)]/.test(prev)) break;
+    start = open; at = open;
+  }
+  if (start < 0) return null;
+  let depth = 0;
+  for (let i = start; i < t.length && i < start + 20000; i++) {
+    if (t[i] === '{') depth++;
+    else if (t[i] === '}') { depth--; if (depth === 0) { end = i; break; } }
+  }
+  return end < 0 ? null : [start, end + 1];
+}
+
+const unquote = (v) => { const m = /^(['"`])([\s\S]*)\1$/.exec(v.trim()); return m ? m[2] : null; };
+const isNumeric = (v) => /^-?\d+(?:\.\d+)?$/.test(String(v).trim());
+
+function fieldValue(region, key) {
+  const m = new RegExp(`(?<![\\w@])['"]?${key}['"]?\\s*(?::|=>)\\s*([^,}\\n\\r]+)`).exec(region);
+  if (!m) return undefined;
+  const raw = m[1].trim();
+  const lit = unquote(raw);
+  if (lit !== null) return TEMPLATE_EXPR.test(lit) || /^\$/.test(lit) ? 'dinamik' : lit;
+  return isNumeric(raw) ? raw : 'dinamik';
+}
+
+function isDynamic(region) {
+  if (TEMPLATE_EXPR.test(region)) return true;
+  const bare = region.replace(/(['"`])(?:\\.|(?!\1)[^\\])*\1/g, '""');
+  if (/=>\s*\$\w+/.test(bare)) return true;
+  for (const m of bare.matchAll(/:\s*([A-Za-z_$][\w$.]*)/g)) if (!NOT_DYNAMIC_WORD.has(m[1])) return true;
+  return false;
+}
+
+// Kodda JSON-LD: [{ file, surface, types, dynamic, fields }]. Okunamayan dosya atlanır (kapsama yazmaz: aday dosya dışı).
+export function codeJsonLd(ctx, classifySurface, pre = '') {
+  const out = [];
+  for (const f of ctx.files) {
+    if (!evidenceFile(f) || !CODE_EXT.test(f)) continue;
+    const t = ctx.rd(f);
+    if (typeof t !== 'string') continue;
+    if (!(LD_MARK.test(t) || LD_SCHEMA_DTS.test(t) || LD_CONTEXT.test(t))) continue;
+    const types = [];
+    const regions = [];
+    for (const m of t.matchAll(TYPE_KEY)) {
+      for (const s of m[1].matchAll(/['"`]([^'"`]+)['"`]/g)) if (!TEMPLATE_EXPR.test(s[1]) && !types.includes(s[1])) types.push(s[1]);
+      const r = enclosingObject(t, m.index);
+      if (r && !regions.some(([a, b]) => a === r[0] && b === r[1])) regions.push(r);
+    }
+    const region = regions.map(([a, b]) => t.slice(a, b)).join('\n');
+    const fields = {};
+    const put = (name, key) => {
+      const v = fieldValue(region, key);
+      if (v === undefined || name in fields) return;
+      fields[name] = v === 'dinamik' ? v : (name === 'currency' ? v : (isNumeric(v) ? Number(v) : v));
+    };
+    put('price', 'price'); put('currency', 'priceCurrency'); put('rating_value', 'ratingValue'); put('review_count', 'reviewCount'); put('review_count', 'ratingCount');
+    out.push({ file: pre + f, surface: classifySurface(f), types, dynamic: regions.length ? isDynamic(region) : true, fields });
+  }
+  return out;
+}
+
+// ---------- Ulaşan JSON-LD ----------
+const ROOT_LAYOUT = /^(?:src\/)?app\/layout\.\w+$|^(?:src\/)?pages\/_(?:app|document)\.\w+$|^resources\/views\/layouts\/|^src\/layouts\//;
+const LAYOUT_NAME = /^[+_]?layout\.\w+$/;
+const EXTS = ['', '.tsx', '.ts', '.jsx', '.js', '.mjs', '.vue', '.svelte', '.astro', '/index.tsx', '/index.ts', '/index.jsx', '/index.js'];
+const posix = (a) => { const out = []; for (const p of a.split('/')) { if (p === '..') out.pop(); else if (p && p !== '.') out.push(p); } return out.join('/'); };
+const dirOf = (f) => (f.includes('/') ? f.slice(0, f.lastIndexOf('/')) : '');
+
+// Bir dosyanın tek adımda içe aktardığı/dahil ettiği dosyalar (ctx içinde bulunanlar).
+function importsOf(ctx, file, fileSet) {
+  const t = ctx.rd(file);
+  if (typeof t !== 'string') return [];
+  const found = new Set();
+  const tryPaths = (cands) => { for (const c of cands) if (fileSet.has(c)) { found.add(c); return; } };
+  const specs = [...t.matchAll(/(?:\bfrom\s*|\bimport\s*\(?\s*|\brequire\(\s*)['"]([^'"]+)['"]/g)].map((m) => m[1]);
+  for (const sp of specs) {
+    if (sp.startsWith('.')) tryPaths(EXTS.map((e) => posix(`${dirOf(file)}/${sp}`) + e));
+    else if (/^[@~]\//.test(sp)) { const rest = sp.slice(2); tryPaths(EXTS.flatMap((e) => [rest + e, `src/${rest}${e}`])); }
+  }
+  for (const m of t.matchAll(/@(?:include|extends|component|includeIf|includeWhen|each)\(\s*(?:[^'"()]*,\s*)?['"]([\w.\-/]+)['"]/g)) tryPaths([`resources/views/${m[1].replace(/\./g, '/')}.blade.php`]);
+  for (const m of t.matchAll(/<x-([\w.\-]+)/g)) tryPaths([`resources/views/components/${m[1].replace(/\./g, '/')}.blade.php`]);
+  for (const m of t.matchAll(/\{%-?\s*(?:include|extends|import|from)\s+['"]([^'"]+)['"]/g)) { const n = m[1]; for (const f of fileSet) if (f === n || f.endsWith(`/${n}`)) { found.add(f); break; } }
+  return [...found];
+}
+
+const layoutsOf = (file, fileSet) => {
+  const out = [];
+  const parts = dirOf(file).split('/').filter(Boolean);
+  for (let i = parts.length; i >= 0; i--) {
+    const d = parts.slice(0, i).join('/');
+    for (const f of fileSet) if (dirOf(f) === d && LAYOUT_NAME.test(f.slice(d ? d.length + 1 : 0))) out.push(f);
+  }
+  return out;
+};
+const rootLayouts = (fileSet) => [...fileSet].filter((f) => ROOT_LAYOUT.test(f));
+
+const splitRef = (ref, ctx, landingCtx) => (ref.startsWith('l:') && landingCtx ? { c: landingCtx, pre: 'l:', f: ref.slice(2) } : { c: ctx, pre: '', f: ref });
+
+// Adayların şablonuna ulaşan JSON-LD'yi bulur: jsonld_types'ı doldurur ve entity -> 'var' | 'yok' | 'bilinmiyor' döndürür.
+export function reachJsonLd({ candidates, ctx, landingCtx = null, codeLd, classifySurface }) {
+  const sets = new Map([['', new Set(ctx.files)]]);
+  if (landingCtx) sets.set('l:', new Set(landingCtx.files));
+  const ldFiles = new Map(codeLd.map((e) => [e.file, e]));
+  const pageFiles = new Set();
+  for (const [pre, c] of [['', ctx], ['l:', landingCtx]]) for (const r of c?.routes || []) if (r.page) pageFiles.add(pre + r.page);
+  for (const c of candidates) if (c.template) pageFiles.add(c.template);
+  const reach = new Map();
+  for (const c of candidates) {
+    if (!c.template) continue;
+    const { c: cx, pre, f } = splitRef(c.template, ctx, landingCtx);
+    const fs = sets.get(pre);
+    const set = new Set([f, ...importsOf(cx, f, fs), ...layoutsOf(f, fs), ...rootLayouts(fs)].map((x) => pre + x));
+    const hit = [...set].filter((x) => ldFiles.has(x));
+    c.jsonld_types = [...new Set(hit.flatMap((x) => ldFiles.get(x).types))];
+    if (hit.length) { reach.set(c.entity, 'var'); continue; }
+    const stray = codeLd.some((e) => !pageFiles.has(e.file) && !set.has(e.file) && !['panel', 'admin', 'auth'].includes(e.surface));
+    reach.set(c.entity, stray ? 'bilinmiyor' : 'yok');
+  }
+  return reach;
+}
+
+// ---------- Kontroller ----------
+const NA = (check, what) => ({ check, status: 'kontrol edilmedi', evidence: [], applicable: false, reason: `uygulanamaz: ${what}` });
+const liveOk = (liveSite) => (liveSite && Array.isArray(liveSite.pages) ? liveSite.pages : []);
+const livePagesWithLd = (liveSite) => liveOk(liveSite).filter((p) => p.jsonld);
+const eligible = (cands) => cands.filter((c) => c.published === true && c.public === 'kanıtlı');
+
+export function jsonldPresenceCheck({ codeLd, liveSite, storefrontFiles }) {
+  const set = new Set(storefrontFiles || []);
+  const code = (codeLd || []).filter((e) => set.has(e.file));
+  const live = livePagesWithLd(liveSite);
+  const withLd = live.filter((p) => (p.jsonld.types || []).length || (p.jsonld.offers || []).length || p.jsonld.rating);
+  if (code.length || withLd.length) {
+    const ev = [...code.slice(0, 5).map((e) => `kod: ${e.file}`), ...withLd.slice(0, 5).map((p) => `canlı: ${p.url} (${(p.jsonld.types || []).join(', ') || 'tür yok'})`)];
+    return { check: 'jsonld_presence', status: 'var', evidence: ev };
+  }
+  if (set.size > 0 || live.length > 0) return { check: 'jsonld_presence', status: 'yok', evidence: [set.size ? `vitrin dosyası: ${set.size}` : null, live.length ? `canlı sayfa: ${live.length}` : null].filter(Boolean) };
+  return { check: 'jsonld_presence', status: 'kontrol edilmedi', evidence: [], reason: 'vitrin okunamadı: ne vitrin dosyası ne canlı site (--landing ya da --url verin)' };
+}
+
+export function pseoJsonLdCheck(candidates, reach = new Map()) {
+  const el = eligible(candidates).filter((c) => c.template);
+  if (!el.length) return NA('pseo_jsonld', 'yayında, kanıtlı ve şablon dosyası olan pSEO adayı yok');
+  const st = (c) => reach.get(c.entity) || (c.jsonld_types?.length ? 'var' : 'yok');
+  const missing = el.filter((c) => st(c) === 'yok').map((c) => c.entity);
+  const unknown = el.filter((c) => st(c) === 'bilinmiyor').map((c) => c.entity);
+  const detail = { missing: missing.slice(0, 10), unknown: unknown.slice(0, 10) };
+  const evidence = el.slice(0, 10).map((c) => `${c.entity}: ${st(c)} (${c.template})`);
+  if (unknown.length) return { check: 'pseo_jsonld', status: 'kontrol edilmedi', evidence, detail, reason: `paylaşılan JSON-LD bileşeni var, şablonla bağlantısı izlenemedi: ${unknown.slice(0, 5).join(', ')}` };
+  if (missing.length) return { check: 'pseo_jsonld', status: 'yok', evidence, detail };
+  return { check: 'pseo_jsonld', status: 'var', evidence, detail };
+}
+
+export function pseoSitemapCheck(candidates) {
+  const el = eligible(candidates);
+  if (!el.length) return NA('pseo_sitemap', 'yayında, kanıtlı pSEO adayı yok');
+  const missing = el.filter((c) => c.sitemap === 'yok').map((c) => c.entity);
+  const unknown = el.filter((c) => c.sitemap === 'bilinmiyor').map((c) => c.entity);
+  const detail = { missing: missing.slice(0, 10), unknown: unknown.slice(0, 10) };
+  const evidence = el.slice(0, 10).map((c) => `${c.entity}: sitemap ${c.sitemap}`);
+  if (missing.length) return { check: 'pseo_sitemap', status: 'yok', evidence, detail };
+  if (unknown.length) return { check: 'pseo_sitemap', status: 'kontrol edilmedi', evidence, detail, reason: `sitemap kapsamı doğrulanamadı (üretici bağımlılık/okunamayan dosya/yok): ${unknown.slice(0, 5).join(', ')}` };
+  return { check: 'pseo_sitemap', status: 'var', evidence, detail };
+}
+
+export function jsonldConsistencyCheck({ codeLd, liveSite, reviewSource }) {
+  const code = codeLd || [];
+  const live = livePagesWithLd(liveSite).filter((p) => (p.jsonld.types || []).length || (p.jsonld.offers || []).length || p.jsonld.rating);
+  if (!code.length && !live.length) return NA('jsonld_consistency', 'JSON-LD bulunamadı');
+  const issues = [];
+  const anyLiveReviewText = live.some((p) => p.jsonld.has_review_text);
+  for (const e of code) {
+    const f = e.fields || {};
+    if (typeof f.rating_value === 'number') issues.push({ kind: 'rating_hardcoded', where: e.file, value: f.rating_value });
+    if ((f.rating_value !== undefined || f.review_count !== undefined) && !reviewSource && !anyLiveReviewText) issues.push({ kind: 'rating_without_reviews', where: e.file, value: f.rating_value ?? f.review_count });
+  }
+  for (const p of live) {
+    for (const o of p.jsonld.offers || []) if (o.visible === false) issues.push({ kind: 'price_not_visible', where: p.url, value: o.price });
+    if (p.jsonld.rating && !p.jsonld.has_review_text && !reviewSource) issues.push({ kind: 'rating_without_reviews', where: p.url, value: p.jsonld.rating.value });
+  }
+  const evidence = issues.slice(0, 10).map((i) => `${i.kind}: ${i.where}`);
+  if (issues.length) return { check: 'jsonld_consistency', status: 'yok', evidence, detail: { issues: issues.slice(0, 20) } };
+  const codeVerified = code.some((e) => !e.dynamic || Object.values(e.fields || {}).some((v) => v !== 'dinamik'));
+  const liveVerified = live.some((p) => (p.jsonld.offers || []).some((o) => o.visible !== null) || p.jsonld.rating || !(p.jsonld.offers || []).length);
+  if (!codeVerified && !liveVerified) return { check: 'jsonld_consistency', status: 'kontrol edilmedi', evidence: [], reason: 'JSON-LD değerleri çalışma zamanında üretiliyor ya da sayfada fiyat belirteci yok; kodda ya da canlı sayfada doğrulanabilir değer bulunamadı' };
+  return { check: 'jsonld_consistency', status: 'var', evidence: [`kod: ${code.length} dosya`, `canlı: ${live.length} sayfa`].filter((x) => !/: 0 /.test(x)), detail: { issues: [] } };
+}
+
+// Yorum kaynağı: yorum tablosu ya da bilinen yorum servisi bağımlılığı. Bulunan kanıt metni ya da null.
+const REVIEW_TABLE = new Set(['review', 'rating', 'testimonial']);
+const REVIEW_SERVICE = /(?<![A-Za-z0-9])(trustpilot|g2|capterra|yotpo|judge\.me|reviews\.io)(?![A-Za-z0-9])/i;
+const MANIFEST = /(^|\/)(package\.json|composer\.json|Gemfile|requirements\.txt|pyproject\.toml)$/;
+export function reviewSourceOf(ctxs) {
+  for (const { c, pre } of ctxs) {
+    for (const t of c.schema || []) if (REVIEW_TABLE.has(entityName(t.name))) return `tablo: ${t.name}`;
+    for (const f of c.files) {
+      if (!MANIFEST.test(f) || !evidenceFile(f)) continue;
+      const m = REVIEW_SERVICE.exec(c.rd(f) || '');
+      if (m) return `bağımlılık: ${m[1]} (${pre}${f})`;
+    }
+  }
+  return null;
+}
+
+// ---------- analyzeSeo ----------
+export function analyzeSeo({ primary, landing = null, liveSite = null, classifySurface }) {
+  const ctx = primary.ctx;
+  const landingCtx = landing?.ctx || null;
+  const livePages = liveOk(liveSite);
+  const pc = pseoCandidates({ ctx, landingCtx, classifySurface, liveSitemapUrls: livePages.length ? livePages.map((p) => p.url) : null, stack: ctx.stack });
+  const codeLd = [...codeJsonLd(ctx, classifySurface), ...(landingCtx ? codeJsonLd(landingCtx, classifySurface, 'l:') : [])];
+  const reach = reachJsonLd({ candidates: pc.items, ctx, landingCtx, codeLd, classifySurface });
+
+  // Vitrin dosyaları: marketing yüzeyi + kanıtlı adayların şablonları; yoksa vitrin yok sayılır. Varsa tek adım içe aktarılanlar, ata ve kök düzenler eklenir.
+  const mk = (w, pre) => (w?.surfaces?.marketing?.files || []).map((f) => pre + f);
+  const base = [...new Set([...mk(primary.ws, ''), ...mk(landing?.ws, 'l:'), ...pc.items.filter((c) => c.public === 'kanıtlı' && c.template).map((c) => c.template)])];
+  let storefront = [];
+  if (base.length) {
+    const sets = new Map([['', new Set(ctx.files)]]);
+    if (landingCtx) sets.set('l:', new Set(landingCtx.files));
+    const all = new Set(base);
+    for (const ref of base) {
+      const { c, pre, f } = splitRef(ref, ctx, landingCtx);
+      const fs = sets.get(pre);
+      for (const x of [...importsOf(c, f, fs), ...layoutsOf(f, fs)]) all.add(pre + x);
+    }
+    for (const [pre, fs] of sets) for (const x of rootLayouts(fs)) all.add(pre + x);
+    storefront = [...all];
+  }
+
+  const reviewSource = reviewSourceOf([{ c: ctx, pre: '' }, ...(landingCtx ? [{ c: landingCtx, pre: 'l:' }] : [])]);
+  const checks = [
+    jsonldPresenceCheck({ codeLd, liveSite, storefrontFiles: storefront }),
+    pseoJsonLdCheck(pc.items, reach),
+    pseoSitemapCheck(pc.items),
+    jsonldConsistencyCheck({ codeLd, liveSite, reviewSource }),
+  ];
+  const skipped = [...pc.skipped];
+  for (const c of checks) {
+    if (c.status !== 'kontrol edilmedi' || c.applicable === false) continue;
+    if (!skipped.some((s) => s.part === `seo:${c.check}` && s.reason === c.reason)) skipped.push({ part: `seo:${c.check}`, reason: c.reason });
+  }
+  return {
+    pseo: { items: pc.items, truncated: pc.truncated },
+    jsonld: { code: codeLd, live_pages: livePages.filter((p) => p.jsonld && (p.jsonld.types || []).length).length },
+    checks,
+    coverage: { skipped },
+  };
+}
+
+// ---------- Sinyaller ----------
+// add(id, severity, text, evidence: string). seo tanımsızsa (ilişkili repolar) hiçbir şey yapmaz.
+export function seoSignals(seo, add) {
+  if (!seo) return;
+  const status = (name) => (seo.checks || []).find((c) => c.check === name);
+  const unpublished = (seo.pseo?.items || []).filter((c) => c.published === false && (c.sources || []).some((s) => s === 'table' || s === 'collection'));
+  if (unpublished.length) add('pseo-unpublished-entity', 1, `${unpublished.length} varlık programatik sayfa adayı, vitrinde yüzeyi yok (tablo/koleksiyon var, herkese açık sayfa rotası bulunamadı).`, unpublished.slice(0, 5).map((c) => `${c.entity} (${c.table || c.collection})`).join(', '));
+  const pj = status('pseo_jsonld');
+  if (pj?.status === 'yok') add('pseo-template-no-jsonld', 2, 'Yayındaki programatik sayfa şablonlarına JSON-LD (yapılandırılmış veri) ulaşmıyor; arama motoru bu sayfaların ne olduğunu tür olarak göremez.', (pj.detail?.missing || []).join(', '));
+  const ps = status('pseo_sitemap');
+  if (ps?.status === 'yok') add('pseo-not-in-sitemap', 2, 'Yayındaki programatik sayfa adayları elle yazılmış sitemap\'te yer almıyor; arama motoru bu sayfaları keşfetmekte zorlanabilir.', (ps.detail?.missing || []).join(', '));
+  const jc = status('jsonld_consistency');
+  if (jc?.status === 'yok') {
+    const issues = jc.detail?.issues || [];
+    const sev = issues.some((i) => i.kind === 'price_not_visible') ? 3 : 2;
+    const parts = [];
+    if (issues.some((i) => i.kind === 'price_not_visible')) parts.push('JSON-LD fiyatı sayfada görünmüyor');
+    if (issues.some((i) => i.kind === 'rating_without_reviews')) parts.push('JSON-LD puanı var ama yorum kaynağı bulunamadı');
+    if (issues.some((i) => i.kind === 'rating_hardcoded')) parts.push('puan kodda sabit yazılmış');
+    add('jsonld-claim-mismatch', sev, `JSON-LD'nin söylediği sayfa ve koddakiyle tutmuyor: ${parts.join('; ')}. Yanlış yapılandırılmış veri arama motoru cezası ve kanıtsız iddia riski taşır.`, issues.slice(0, 5).map((i) => `${i.kind}: ${i.where}`).join(', '));
+  }
 }

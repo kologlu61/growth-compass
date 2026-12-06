@@ -138,3 +138,74 @@ test('canlı sayfadan store link ve hreflang', async () => {
   assert.equal(s.status, 'var'); assert.ok(s.evidence[0].includes('apps.apple.com'));
   assert.equal(h.status, 'var'); assert.ok(h.evidence[0].includes('tr'));
 });
+
+// ---- extractPage: JSON-LD (v0.5) ----
+const ld = (o) => `<script type="application/ld+json">${typeof o === 'string' ? o : JSON.stringify(o)}</script>`;
+const page = (head, body = '') => `<html><head><title>T</title>${head}</head><body>${body}</body></html>`;
+const PRODUCT = { '@context': 'https://schema.org', '@type': 'SoftwareApplication', name: 'Acme', offers: { '@type': 'Offer', price: '29', priceCurrency: 'USD' }, aggregateRating: { '@type': 'AggregateRating', ratingValue: 4.9, reviewCount: 120 } };
+
+test('extractPage jsonld: türler, teklifler ve puan çıkar; metin dönmez', () => {
+  const p = extractPage(page(ld(PRODUCT), '<h1>Acme plans</h1><p>Only $29/mo</p>'));
+  assert.deepEqual(p.jsonld.types.sort(), ['AggregateRating', 'Offer', 'SoftwareApplication']);
+  assert.deepEqual(p.jsonld.offers, [{ price: 29, currency: 'USD', visible: true }]);
+  assert.deepEqual(p.jsonld.rating, { value: 4.9, count: 120 });
+  assert.equal(p.jsonld.parse_errors, 0);
+  assert.ok(!JSON.stringify(p.jsonld).includes('Acme plans'));
+  assert.equal(extractPage(page('', '<p>x</p>')).jsonld.types.length, 0);
+  assert.equal(extractPage(page('', '<p>x</p>')).jsonld.rating, null);
+});
+
+test('extractPage jsonld: @graph açılır', () => {
+  const p = extractPage(page(ld({ '@context': 'https://schema.org', '@graph': [{ '@type': 'Organization', name: 'A' }, { '@type': ['Product', 'Thing'], offers: [{ '@type': 'Offer', price: 10, priceCurrency: 'EUR' }] }] }), '<p>10 EUR</p>'));
+  assert.ok(['Organization', 'Product', 'Thing', 'Offer'].every((t) => p.jsonld.types.includes(t)));
+  assert.equal(p.jsonld.offers.length, 1);
+});
+
+test('extractPage jsonld: fiyat biçimleri eşdeğer', () => {
+  const vis = (price, text) => extractPage(page(ld({ '@type': 'Product', offers: { price, priceCurrency: 'USD' } }), `<p>${text}</p>`)).jsonld.offers[0].visible;
+  assert.equal(vis('29', 'Pro $29.00/mo'), true);
+  assert.equal(vis('29', 'Pro 29,00 TL'), true);
+  assert.equal(vis('29', 'Pro USD 29'), true);
+  assert.equal(vis('29', 'Pro $39 only'), false);
+  assert.equal(vis('1299', 'Only €1.299,00'), true);
+  assert.equal(vis('1299', 'Only $1,299.00'), true);
+});
+
+test('extractPage jsonld: 2029 yılı içindeki 29 fiyat belirteci sayılmaz', () => {
+  const o = extractPage(page(ld({ '@type': 'Product', offers: { price: '29' } }), '<p>Copyright 2029. Plan $39</p>')).jsonld.offers[0];
+  assert.equal(o.visible, false);
+  assert.equal(extractPage(page(ld({ '@type': 'Product', offers: { price: '29' } }), '<p>Since 2029 we ship</p>')).jsonld.offers[0].visible, null);
+});
+
+test('extractPage jsonld: fiyat belirteci yoksa bilinmiyor', () => {
+  const o = extractPage(page(ld({ '@type': 'Product', offers: { price: '29', priceCurrency: 'USD' } }), '<p>Plans from twenty nine</p>')).jsonld.offers[0];
+  assert.equal(o.visible, null);
+});
+
+test('extractPage jsonld: bozuk JSON-LD çökmez, diğer blok okunur', () => {
+  const p = extractPage(page(ld('{ "@type": "Product", ') + ld({ '@type': 'Organization' })));
+  assert.equal(p.jsonld.parse_errors, 1);
+  assert.deepEqual(p.jsonld.types, ['Organization']);
+});
+
+test('extractPage has_review_text: Türkçe ve İngilizce', () => {
+  const has = (t) => extractPage(page('', `<p>${t}</p>`)).jsonld.has_review_text;
+  assert.equal(has('Read customer reviews below'), true);
+  assert.equal(has('120 yorum'), true);
+  assert.equal(has('Müşteri değerlendirmeleri'), true);
+  assert.equal(has('Read the preview'), false);
+  assert.equal(has('Fast hosting'), false);
+});
+
+test('scanLiveSite: sayfa nesnesinde jsonld döner', async () => {
+  const srv = http.createServer((req, res) => {
+    res.writeHead(200, { 'content-type': 'text/html' });
+    res.end(page(ld(PRODUCT), '<h1>Hello world page</h1><p>$29</p>'));
+  });
+  await new Promise((r) => srv.listen(0, '127.0.0.1', r));
+  const live = await scanLiveSite(`http://127.0.0.1:${srv.address().port}/`, [], { allowPrivate: true });
+  srv.close();
+  assert.ok(live.pages[0].jsonld.types.includes('SoftwareApplication'));
+  assert.equal(live.pages[0].jsonld.offers[0].visible, true);
+  assert.ok(!JSON.stringify(live.pages[0].jsonld).includes('Hello world'));
+});
