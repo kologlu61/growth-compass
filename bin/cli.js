@@ -27,7 +27,9 @@ function runScan(extra = []) {
 }
 function passThrough() {
   const a = [];
-  for (const k of ['landing', 'url']) { const v = opt(k); if (v) a.push(`--${k}`, v); }
+  for (const k of ['landing', 'url', 'lang']) { const v = opt(k); if (v) a.push(`--${k}`, v); }
+  // --related tekrar edilebilir: her biri ayrı geçer.
+  rest.forEach((x, i) => { if (x === '--related' && rest[i + 1] && !rest[i + 1].startsWith('--')) a.push('--related', rest[i + 1]); });
   return a;
 }
 
@@ -224,7 +226,7 @@ switch (cmd) {
     console.log(`growth-compass — kod ↔ vitrin ↔ büyüme pusulası
 
 Kullanım:
-  npx growth-compass scan   [--root .] [--landing ../site] [--url https://site] [--out .growth-context]
+  npx growth-compass scan   [--root .] [--landing ../site] [--url https://site] [--related ../repo[:rol]] [--lang tr|en] [--out .growth-context]
   npx growth-compass check  [--strict]      # drift: son taramadan beri değişen rota/tablo/bayrak/vitrin
   npx growth-compass install-skills --target claude|cursor|agents
   npx growth-compass check --changed [dosya…] [--base HEAD]  # yalnız değişen cümle/kapılar, yeniden taramadan (<1 sn)

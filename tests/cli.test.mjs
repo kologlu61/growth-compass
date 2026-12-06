@@ -86,3 +86,16 @@ test('install-hooks --local --inform: yalnız settings.local.json, proje dosyas�
   const after = JSON.parse(fs.readFileSync(path.join(dir, '.claude/settings.local.json'), 'utf8'));
   assert.deepEqual(after, { permissions: { allow: ['x'] } });
 });
+
+test('scan --lang ve --related tarayıcıya geçer (kart dili, ilişkili repo)', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gc-cli-lang-'));
+  fs.cpSync(path.resolve('tests/fixtures/seo-next'), dir, { recursive: true });
+  const rel = fs.mkdtempSync(path.join(os.tmpdir(), 'gc-cli-rel-'));
+  fs.cpSync(path.resolve('tests/fixtures/family-tool'), rel, { recursive: true });
+  const env = { ...process.env, LANG: 'en_US.UTF-8' }; delete env.LC_ALL;
+  const r = run(['scan', '--root', dir, '--lang', 'tr', '--related', `${rel}:feeder`, '--quiet'], { env });
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(fs.readFileSync(path.join(dir, '.growth-context/scorecard.md'), 'utf8'), /skor kartı/);
+  const cm = JSON.parse(fs.readFileSync(path.join(dir, '.growth-context/code-map.json'), 'utf8'));
+  assert.equal(cm.family.length, 1);
+});
