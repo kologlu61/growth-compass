@@ -677,7 +677,7 @@ test('rotası olmayan veri dosyası koleksiyonu aday değil; Markdown koleksiyon
 
 test('sitemap/feed, panel/erişim ve imza/itiraz rotaları aday değil', () => {
   const lr = (p) => ({ method: 'get', path: p, file: 'routes/web.php:1', kind: 'web', auth: null });
-  const r = run(memCtx({ 'routes/web.php': '<?php' }, ['/sitemap/{part}', '/feed/{t}', '/rss/{t}', '/panel-access/{t}', '/imza/{t}', '/itiraz/{t}', '/rehber/{slug}'].map(lr), LARAVEL));
+  const r = run(memCtx({ 'routes/web.php': '<?php' }, ['/sitemap/{part}', '/sitemaps/{part}', '/feed/{t}', '/rss/{t}', '/panel-access/{t}', '/imza/{t}', '/itiraz/{t}', '/chat/sessions/{id}', '/designer/files/{id}', '/uploads/{id}', '/rehber/{slug}'].map(lr), LARAVEL));
   assert.equal(r.items.length, 1); assert.ok(by(r, 'rehber'));
 });
 test('dil klasörü koleksiyon adı olmaz; üst klasörün adı kullanılır', () => {
