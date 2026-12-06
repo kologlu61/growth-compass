@@ -70,6 +70,8 @@ const MAX_BYTES = 512 * 1024;
 
 // İç içe git deposu (ajan worktree'si, alt modül, gömülü repo) ayrı bir projedir: taranmaz, yolu raporlanır.
 const NESTED_REPOS = new Map();
+// Paket depoları ve araç önbellekleri (ör. .pnpm-store, .phpstan.cache, .pytest_cache, .svelte-kit, Pods): kaynak değildir.
+const TOOL_DIR = /^(?:\.[\w.-]*(?:cache|store)|\.svelte-kit|\.dart_tool|\.gradle|\.expo|\.angular|\.docusaurus|\.terraform|\.serverless|\.yarn|\.npm|\.pnpm|Pods)$/i;
 function walk(base) {
   const files = []; const nested = [];
   // Çıktı klasörü taranan kökün içindeyse (--out ya da growth-compass.json) kaynak sayılmaz.
@@ -83,7 +85,7 @@ function walk(base) {
     for (const e of entries) {
       const r = rel ? `${rel}/${e.name}` : e.name;
       if (e.isDirectory()) {
-        if (IGNORE_DIRS.has(e.name) || IGNORE_DIRS.has(r) || r === skipOut) continue;
+        if (IGNORE_DIRS.has(e.name) || IGNORE_DIRS.has(r) || TOOL_DIR.test(e.name) || r === skipOut) continue;
         if (fs.existsSync(path.join(base, r, '.git'))) { nested.push(r); continue; }
         stack.push(r);
       } else if (e.isFile()) {

@@ -15,3 +15,13 @@ test('iç içe git deposu (worktree, alt modül) taranmaz ve raporlanır', () =>
   assert.deepEqual(map.workspace.nested_repos_skipped, ['.claude/worktrees/agent-x']);
   assert.match(summary, /Atlanan iç içe git deposu \(1\)/);
 });
+
+test('paket deposu ve araç önbellekleri taranmaz', () => {
+  const d = copyFixture('laravel-mini');
+  for (const dir of ['.pnpm-store/v11/x', '.phpstan.cache/a', '.pytest_cache/b', '.svelte-kit/c', '.dart_tool/d', '.gradle/e', 'Pods/f', '.parcel-cache/g', '.yarn/cache']) {
+    fs.mkdirSync(path.join(d, dir, 'routes'), { recursive: true });
+    fs.writeFileSync(path.join(d, dir, 'routes/web.php'), "<?php\nRoute::get('/onbellek-rota', fn () => 1);\n");
+  }
+  const { map } = scanFull(d);
+  assert.ok(!map.workspace.routes.web.some((r) => r.path === '/onbellek-rota'));
+});
