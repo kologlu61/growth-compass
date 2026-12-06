@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { parseRelatedArg, normPath, collectFacts, primaryHost, bridgeCheck, contractCheck, parseYamlKeys, THIRD_PARTY_BASE, isIgnoredHost } from '../scripts/lib/family.mjs';
+import { parseRelatedArg, normPath, collectFacts, primaryHost, bridgeCheck, contractCheck, identityCheck, trackingCheck, paywallCheck, parseYamlKeys, THIRD_PARTY_BASE, isIgnoredHost } from '../scripts/lib/family.mjs';
 import { fixtureCtx } from './helpers/family-ctx.mjs';
 
 const proj = (map) => ({ files: Object.keys(map).sort(), rd: (f) => map[f] ?? null });
@@ -183,7 +183,9 @@ test('fixture family-web / family-mobile / family-mobile-shared', () => {
   const web = fixtureCtx('family-web');
   assert.ok(web.files.includes('app/api/login/route.ts') && web.files.includes('app/api/register/route.ts'));
   const m = factsOf('family-mobile');
-  assert.deepEqual([m.calls[0].method, m.calls[0].path, m.calls[0].base, m.calls[0].host], ['POST', '/signup', 'API', 'localhost']);
+  const su = m.calls.find((c) => c.path === '/signup');
+  assert.deepEqual([su.method, su.path, su.base, su.host], ['POST', '/signup', 'API', 'localhost']);
+  assert.deepEqual(m.calls.filter((c) => c.host === 'app.famweb.dev').map((c) => c.path).sort(), ['/api/projects', '/api/projects/:p']);
   assert.deepEqual(m.opens.map((o) => [o.host, o.path]), [['app.famweb.dev', '/pricing']]);
   const mc = fixtureCtx('family-mobile');
   assert.ok(mc.files.includes('server/index.js') && /app\.post\('\/signup'/.test(mc.rd('server/index.js')) && /model User/.test(mc.rd('server/prisma/schema.prisma')));
@@ -458,4 +460,205 @@ test('contract: küçük şema büyük ilgisiz şemaya %100 ilişkili sayılmaz 
   const c = contractCheck(small, big);
   assert.equal(c.status, 'kontrol edilmedi'); assert.match(c.reason, /aynı adlı ama ilgisiz/);
   assert.equal(contractCheck(coreCtx([]), toolCtx()).status, 'yok');
+});
+
+// ---------- identity / handoff_tracking / paywall_path (Task 3) ----------
+const WEB_ROUTES = R([['POST', '/api/login'], ['POST', '/api/register'], ['GET', '/api/projects'], ['GET', '/api/projects/:id']]);
+const NEXT = { frameworks: ['Next.js'] };
+const HOST = 'app.famweb.dev';
+const USER_SCHEMA = [{ name: 'User', created_in: 'server/prisma/schema.prisma:1' }];
+const fam = (p, r, host = HOST) => {
+  const fp = collectFacts(p.files, p.rd, p); const fr = collectFacts(r.files, r.rd, r);
+  return { ctxs: { primary: p, related: r }, facts: { primary: fp, related: fr }, bridge: bridgeCheck(p, fp, r, fr, host) };
+};
+const famCheck = (fn, p, r) => { const x = fam(p, r); return fn(x.ctxs, x.facts, x.bridge); };
+const webCtx = () => fixtureCtx('family-web', WEB_ROUTES, { stack: NEXT });
+const mobileCtx = (schema = USER_SCHEMA, routes = R([['POST', '/signup'], ['GET', '/me']])) => fixtureCtx('family-mobile', routes, { schema });
+const memCtx = (map, routes = [], schema = []) => ({ ...proj(map), routes, stack: { frameworks: [] }, schema });
+const VAR_BRIDGE = { status: 'var', detail: { matched: [] } };
+const NO_BRIDGE = { status: 'kontrol edilmedi', detail: { matched: [] } };
+const chk = (fn, p, r, bridge = VAR_BRIDGE) => fn({ primary: p, related: r }, { primary: collectFacts(p.files, p.rd, p), related: collectFacts(r.files, r.rd, r) }, bridge);
+
+test('kimlik: oauth çağrısı var', () => {
+  const p = coreCtx(CORE_FULL); const r = toolCtx();
+  const x = fam(p, r);
+  const c = identityCheck(x.ctxs, x.facts, x.bridge);
+  assert.equal(c.check, 'identity');
+  assert.equal(c.status, 'var');
+  assert.equal(c.detail.method, 'endpoint');
+  assert.ok(c.evidence.every((e) => /^r1:/.test(e)) && c.evidence.length);
+});
+
+test('kimlik: mobil ana repoya login olur → var', () => {
+  const x = fam(webCtx(), fixtureCtx('family-mobile-shared'));
+  assert.equal(x.bridge.status, 'var');
+  assert.equal(identityCheck(x.ctxs, x.facts, x.bridge).status, 'var');
+});
+
+test('kimlik: ortak kimlik sağlayıcı → var', () => {
+  const pj = JSON.stringify({ dependencies: { '@clerk/nextjs': '5' } });
+  const rj = JSON.stringify({ dependencies: { '@clerk/clerk-expo': '2' } });
+  const c = chk(identityCheck, memCtx({ 'package.json': pj }), memCtx({ 'package.json': rj }));
+  assert.equal(c.status, 'var');
+  assert.equal(c.detail.method, 'provider');
+});
+
+test('kimlik: ayrı hesap yok', () => {
+  const x = fam(webCtx(), mobileCtx());
+  assert.equal(x.bridge.status, 'var');
+  const c = identityCheck(x.ctxs, x.facts, x.bridge);
+  assert.equal(c.status, 'yok');
+  assert.ok(c.evidence.some((e) => /^r1:server\//.test(e)));
+});
+
+test('kimlik: istemcide yalnız kayıt ekranı varsa (sunucu yok) kontrol edilmedi', () => {
+  const x = fam(webCtx(), mobileCtx(USER_SCHEMA, []));
+  const c = identityCheck(x.ctxs, x.facts, x.bridge);
+  assert.equal(c.status, 'kontrol edilmedi');
+  assert.match(c.reason, /sunucu/);
+});
+
+test('kimlik: şemada users tablosu yoksa kontrol edilmedi', () => {
+  const x = fam(webCtx(), mobileCtx([]));
+  assert.equal(identityCheck(x.ctxs, x.facts, x.bridge).status, 'kontrol edilmedi');
+});
+
+test('kimlik: segment eşleşmesi (/devices, /api/tokens kimlik ucu değil)', () => {
+  const p = { ...memCtx({}, R([['GET', '/devices'], ['GET', '/api/tokens'], ['GET', '/api/things']])) };
+  const r = memCtx({ 'a.js': "const B = 'https://app.famweb.dev';\nfetch(`${B}/devices`);\nfetch(`${B}/api/tokens`);\nfetch(`${B}/api/things`);\n" }, R([['POST', '/signup']]), USER_SCHEMA);
+  const x = fam(p, r);
+  assert.equal(x.bridge.status, 'var');
+  const c = identityCheck(x.ctxs, x.facts, x.bridge);
+  assert.equal(c.status, 'yok');
+});
+
+test('kimlik: aynı tabana /login çağrısı (eşleşmese bile) kimlik sayılır', () => {
+  const p = memCtx({}, R([['GET', '/api/a'], ['GET', '/api/b']]));
+  const r = memCtx({ 'a.js': "const B = 'https://app.famweb.dev';\nfetch(`${B}/api/a`);\nfetch(`${B}/api/b`);\nfetch(`${B}/login`, { method: 'POST' });\n" }, R([['POST', '/signup']]), USER_SCHEMA);
+  const x = fam(p, r);
+  assert.equal(identityCheck(x.ctxs, x.facts, x.bridge).status, 'var');
+});
+
+test('kimlik: köprüsüz kimlik kontrol edilmedi', () => {
+  const c = chk(identityCheck, webCtx(), mobileCtx(), NO_BRIDGE);
+  assert.equal(c.status, 'kontrol edilmedi');
+  assert.equal(c.reason, 'köprü kanıtlanmadı');
+});
+
+const analyticsSide = (map) => memCtx(map);
+test('ölçüm: kapalı telemetri ölçüm değil', () => {
+  const p = analyticsSide({ 'a.js': "import posthog from 'posthog-js';\nposthog.init('k');\nposthog.capture('x');\n", 'package.json': '{"dependencies":{"posthog-js":"1"}}' });
+  const r = analyticsSide({ 'src/t.js': "const ANALYTICS_ENABLED = false;\nif (ANALYTICS_ENABLED) analytics.track('x');\n" });
+  const c = chk(trackingCheck, p, r);
+  assert.equal(c.status, 'yok');
+  assert.equal(c.detail.related, 'kapalı');
+  assert.equal(c.detail.primary, 'ölçülüyor');
+});
+
+test('ölçüm: .env bayrağı kapalı sayılmaz', () => {
+  const r = analyticsSide({ '.env.example': 'TELEMETRY_ENABLED=false\n', 'src/t.js': "analytics.track('x');\n" });
+  const p = analyticsSide({ 'a.js': "analytics.track('y');\n" });
+  assert.equal(chk(trackingCheck, p, r).detail.related, 'ölçülüyor');
+});
+
+test('ölçüm: env okumalı bayrak kapalı sayılmaz', () => {
+  const r = analyticsSide({ 'src/t.js': "const ANALYTICS_ENABLED = process.env.X ?? false;\nanalytics.track('x');\n" });
+  const p = analyticsSide({ 'a.js': "analytics.track('y');\n" });
+  assert.equal(chk(trackingCheck, p, r).detail.related, 'ölçülüyor');
+});
+
+test('ölçüm: boş track tek tanımsa kapalı; gerçek tanım yanında değil', () => {
+  const p = analyticsSide({ 'a.js': "analytics.track('y');\n" });
+  const empty = chk(trackingCheck, p, analyticsSide({ 'src/t.js': "function track(name) {}\ntrack('x');\n" }));
+  assert.equal(empty.detail.related, 'kapalı');
+  assert.equal(empty.status, 'yok');
+  const both = chk(trackingCheck, p, analyticsSide({ 'src/t.js': "function track(name) {}\n", 'src/u.js': "function track(name) { send(name); }\ntrack('x');\n" }));
+  assert.notEqual(both.detail.related, 'kapalı');
+});
+
+test('ölçüm: bağımlılık var çağrı yok → bilinmiyor → kontrol edilmedi', () => {
+  const p = analyticsSide({ 'a.js': "analytics.track('y');\n" });
+  const r = analyticsSide({ 'package.json': '{"dependencies":{"posthog-js":"1"}}', 'src/x.js': 'export const a = 1;\n' });
+  const c = chk(trackingCheck, p, r);
+  assert.equal(c.detail.related, 'bilinmiyor');
+  assert.equal(c.status, 'kontrol edilmedi');
+});
+
+test('ölçüm: kapsanmayan dil → kontrol edilmedi', () => {
+  const p = analyticsSide({ 'a.js': "analytics.track('y');\n" });
+  const r = analyticsSide({ 'App.swift': 'import UIKit\nclass A {}\n' });
+  const c = chk(trackingCheck, p, r);
+  assert.equal(c.detail.related, 'bilinmiyor');
+  assert.equal(c.status, 'kontrol edilmedi');
+});
+
+test('ölçüm: iki taraf ölçülüyor + identify → var', () => {
+  const p = analyticsSide({ 'a.js': "analytics.track('y');\n" });
+  const r = analyticsSide({ 'b.js': "analytics.track('x');\nanalytics.identify(user.id);\n" });
+  const c = chk(trackingCheck, p, r);
+  assert.equal(c.status, 'var');
+  assert.ok(c.evidence.some((e) => e.startsWith('r1:')) && c.evidence.some((e) => e.startsWith('p:')));
+});
+
+test('ölçüm: iki taraf ölçülüyor ama ortak anahtar ipucu yok → kontrol edilmedi', () => {
+  const p = analyticsSide({ 'a.js': "analytics.track('y');\n" });
+  const r = analyticsSide({ 'b.js': "analytics.track('x');\n" });
+  assert.equal(chk(trackingCheck, p, r).status, 'kontrol edilmedi');
+});
+
+test('ölçüm: köprüsüz kontrol edilmedi', () => {
+  const p = analyticsSide({ 'a.js': "analytics.track('y');\n" });
+  const c = chk(trackingCheck, p, p, NO_BRIDGE);
+  assert.equal(c.status, 'kontrol edilmedi');
+  assert.equal(c.reason, 'köprü kanıtlanmadı');
+});
+
+test('ödeme: paywall var (plan_seat_limit iki tarafta)', () => {
+  const x = fam(coreCtx(CORE_FULL), toolCtx());
+  const c = paywallCheck(x.ctxs, x.facts, x.bridge);
+  assert.equal(c.check, 'paywall_path');
+  assert.equal(c.status, 'var');
+  assert.deepEqual(c.detail.handled, ['plan_seat_limit']);
+  assert.ok(c.evidence.some((e) => e.startsWith('p:')) && c.evidence.some((e) => e.startsWith('r1:src/errors.js')));
+});
+
+test('ödeme: başka yazımla anılan kod da sayılır', () => {
+  const p = memCtx({ 's.js': "res.json({ code: 'plan_seat_limit' });\n" });
+  for (const m of ['PLAN_SEAT_LIMIT', 'PlanSeatLimit', 'planSeatLimit', 'plan-seat-limit']) {
+    assert.equal(chk(paywallCheck, p, memCtx({ 'x.js': `if (e === ${m}) {}\n` })).status, 'var', m);
+  }
+  assert.notEqual(chk(paywallCheck, p, memCtx({ 'x.js': 'const a = PlanSeatLimitReached;\n' })).status, 'var');
+});
+
+test('ödeme: paywall yok (köprü var, ilişkili anmıyor, 402 işleme yok)', () => {
+  const p = memCtx({ 's.js': "res.status(402).json({ code: 'plan_seat_limit' });\n" });
+  const c = chk(paywallCheck, p, memCtx({ 'x.js': 'export const a = 1;\n' }));
+  assert.equal(c.status, 'yok');
+  assert.deepEqual(c.detail.unhandled, ['plan_seat_limit']);
+});
+
+test('ödeme: genel 402 işleme kontrol edilmedi', () => {
+  const p = memCtx({ 's.js': "res.json({ code: 'plan_seat_limit' });\n" });
+  const c = chk(paywallCheck, p, memCtx({ 'x.js': 'if (res.status === 402) { showUpgrade(); }\nconst z = r.statusCode(402);\n' }));
+  assert.equal(c.status, 'kontrol edilmedi');
+  assert.match(c.reason, /402/);
+});
+
+test('ödeme: ana repoda hata kodu yok → kontrol edilmedi; köprüsüz de', () => {
+  assert.equal(chk(paywallCheck, memCtx({ 's.js': 'a;\n' }), memCtx({ 'x.js': 'b;\n' })).status, 'kontrol edilmedi');
+  const p = memCtx({ 's.js': "res.json({ code: 'plan_seat_limit' });\n" });
+  const c = chk(paywallCheck, p, memCtx({}), NO_BRIDGE);
+  assert.equal(c.reason, 'köprü kanıtlanmadı');
+});
+
+test('ödeme: ilişkili repoda okunamayan dosya varsa yok denmez', () => {
+  const p = memCtx({ 's.js': "res.json({ code: 'plan_seat_limit' });\n" });
+  const r = { files: ['big.js'], rd: () => null, routes: [], stack: { frameworks: [] }, schema: [] };
+  assert.equal(chk(paywallCheck, p, r).status, 'kontrol edilmedi');
+});
+
+test('ödeme: hata kodu deseni', () => {
+  const codes = (src) => facts({ 'a.js': src }).errorCodes.map((e) => e.code);
+  assert.deepEqual(codes("throw new Err({ code: 'PLAN_LIMIT_REACHED' });\nclass PlanLimitExceeded extends Error {}\n").sort(), ['plan_limit_exceeded', 'plan_limit_reached']);
+  assert.deepEqual(codes("x({ code: 'plan_id' }); y({ code: 'trial_ends_at' }); z({ code: 'rate_limit_exceeded' }); w({ code: 'upload_limit' });\n"), []);
 });

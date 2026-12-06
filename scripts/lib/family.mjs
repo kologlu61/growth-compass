@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { isEvidencePath } from './modes.mjs';
+import { isEvidencePath, normName } from './modes.mjs';
 import { NOT_LIMIT, ROUTE_ADAPTED } from './panel.mjs';
 
 // Ürün ailesi (v0.4.2): ilişkili repo argümanı + repo başına tek geçişte olgu toplama.
@@ -655,4 +655,127 @@ export function contractCheck(primaryCtx, relatedCtx, { label = 'r1' } = {}) {
   if (!compared) return nope(reason);
   const detail = { only_primary: onlyP.slice(0, 10), only_related: onlyR.slice(0, 10) };
   return { check: 'contract', status: onlyP.length || onlyR.length ? 'yok' : 'var', evidence: uniq(evid), detail };
+}
+
+// ---------- 5. identity, handoff_tracking, paywall_path (Task 3) ----------
+const NO_BRIDGE_REASON = 'köprü kanıtlanmadı';
+const unchecked = (check, reason, extra = {}) => ({ check, status: 'kontrol edilmedi', evidence: [], reason, ...extra });
+const pLabel = 'p';
+const evAt = (label, x) => `${label}:${x.file}:${x.line}`;
+const segsOf = (p) => normPath(p).split('/').filter(Boolean).map((s) => s.replace(/-/g, '_'));
+const IDENT_SEG = new Set(['oauth', 'authorize', 'sso', 'saml', 'login', 'signin', 'sign_in', 'session', 'sessions', 'register', 'signup', 'sign_up', 'magic_link']);
+const hasSeq = (segs, seq) => segs.some((_, i) => seq.every((s, j) => segs[i + j] === s));
+
+// Ana reponun kimlik ucu mu (tam segment eşleşmesi)?
+export function isIdentityPath(path, method = 'GET') {
+  const s = segsOf(path);
+  if (s.some((x) => IDENT_SEG.has(x))) return true;
+  if (hasSeq(s, ['oauth', 'token']) || hasSeq(s, ['auth', 'token']) || (s.length === 1 && s[0] === 'token')) return true;
+  if (hasSeq(s, ['device', 'code']) || hasSeq(s, ['auth', 'device']) || s.includes('device_authorization')) return true;
+  if (hasSeq(s, ['sanctum', 'token'])) return true;
+  const i = s.indexOf('auth');
+  return i >= 0 && i < s.length - 1 && WRITE.test(String(method).toUpperCase());
+}
+
+const relRoutes = (ctxs, facts) => facts?.related?.ownRoutes?.length ? facts.related.ownRoutes : ctxs?.related?.routes || [];
+
+function identityCalls(facts, bridge, relatedOwn) {
+  const matched = bridge?.detail?.matched || [];
+  const hits = matched.filter((m) => isIdentityPath(m.route, m.method)).map((m) => ({ file: m.file, line: m.line }));
+  const at = new Set(matched.map((m) => `${m.file}:${m.line}`));
+  const keys = new Set(callsOf(facts.related).filter((c) => at.has(`${c.file}:${c.line}`)).map((c) => `${c.base || ''}|${c.host || ''}`));
+  const own = new Set(relatedOwn.map(routePath));
+  for (const c of callsOf(facts.related)) {
+    if (at.has(`${c.file}:${c.line}`) || !keys.has(`${c.base || ''}|${c.host || ''}`) || own.has(c.path)) continue;
+    if (isIdentityPath(c.path, c.method)) hits.push({ file: c.file, line: c.line });
+  }
+  return hits;
+}
+
+export function identityCheck(ctxs, facts, bridge, { label = 'r1' } = {}) {
+  if (bridge?.status !== 'var') return unchecked('identity', NO_BRIDGE_REASON);
+  const own = relRoutes(ctxs, facts);
+  const hits = identityCalls(facts, bridge, own);
+  if (hits.length) return { check: 'identity', status: 'var', evidence: uniq(hits.map((h) => evAt(label, h))).slice(0, 10), detail: { method: 'endpoint' } };
+  const pa = facts.primary?.authDeps || []; const ra = facts.related?.authDeps || [];
+  const shared = uniq(pa.map((a) => a.provider)).filter((pr) => ra.some((a) => a.provider === pr));
+  if (shared.length) {
+    const evid = shared.flatMap((pr) => [`p:${pa.find((a) => a.provider === pr).file}:1`, `${label}:${ra.find((a) => a.provider === pr).file}:1`]);
+    return { check: 'identity', status: 'var', evidence: uniq(evid), detail: { method: 'provider', providers: shared } };
+  }
+  const signup = own.find((r) => /^(?:POST|PUT)$/i.test(r.method) && segsOf(r.path).some((x) => /^(?:register|signup|sign_up|users)$/.test(x)));
+  const table = (ctxs?.related?.schema || []).find((t) => /^(?:user|account)$/.test(normName(t.name)));
+  if (signup && table) {
+    return { check: 'identity', status: 'yok', evidence: [`${label}:${signup.file}:${signup.line || 1}`, `${label}:${String(table.created_in || '').replace(/:\d+$/, '') || '?'}:${(String(table.created_in || '').match(/:(\d+)$/) || [])[1] || 1}`],
+      reason: 'ayrı hesap', detail: { signup_route: `${signup.method} ${normPath(signup.path)}`, table: table.name } };
+  }
+  const why = !signup ? 'ilişkili repoda sunucu tarafı kayıt rotası okunmadı' : 'ilişkili repo şemasında users/accounts tablosu yok';
+  return unchecked('identity', `ana kimlik ucuna çağrı yok, ama ayrı hesap kanıtlanamadı: ${why}`);
+}
+
+function sideState(a, skipped) {
+  const A = a || { deps: [], snippets: [], calls: 0, disabled: [], uncovered_langs: [] };
+  if (A.disabled?.length) return { state: 'kapalı', evidence: A.disabled };
+  if (A.calls > 0 || A.snippets?.length) return { state: 'ölçülüyor', evidence: [...(A.call_sample || []), ...(A.snippets || [])] };
+  if (A.deps?.length || A.uncovered_langs?.length || (skipped || []).some((s) => /okunamadı/.test(s.reason))) return { state: 'bilinmiyor', evidence: A.deps || [] };
+  return { state: 'yok', evidence: [] };
+}
+
+export function trackingCheck(ctxs, facts, bridge, { label = 'r1' } = {}) {
+  if (bridge?.status !== 'var') return unchecked('handoff_tracking', NO_BRIDGE_REASON);
+  const P = sideState(facts.primary?.analytics, facts.primary?.skipped);
+  const R = sideState(facts.related?.analytics, facts.related?.skipped);
+  const detail = { primary: P.state, related: R.state };
+  const evid = (side, l) => side.evidence.slice(0, 3).map((e) => evAt(l, e));
+  const keyHint = [...(facts.primary?.analytics?.shared_key_hint || []).map((e) => evAt(pLabel, e)), ...(facts.related?.analytics?.shared_key_hint || []).map((e) => evAt(label, e))];
+  if (P.state === 'ölçülüyor' && R.state === 'ölçülüyor') {
+    if (keyHint.length) return { check: 'handoff_tracking', status: 'var', evidence: uniq([...evid(P, pLabel), ...evid(R, label), ...keyHint.slice(0, 2)]), detail };
+    return unchecked('handoff_tracking', 'iki taraf ölçülüyor ama ortak anahtar (identify/kullanıcı kimliği) ipucu yok', { detail });
+  }
+  const off = (s) => s.state === 'kapalı' || s.state === 'yok';
+  if (off(P) || off(R)) {
+    return { check: 'handoff_tracking', status: 'yok', evidence: uniq([...(off(P) ? evid(P, pLabel) : []), ...(off(R) ? evid(R, label) : [])]), detail };
+  }
+  return unchecked('handoff_tracking', 'bir taraf için olay ölçümü okunamadı (bağımlılık var çağrı yok ya da dil kapsanmıyor)', { detail });
+}
+
+// ---------- paywall_path ----------
+const spellings = (code) => {
+  const w = code.split('_').filter(Boolean);
+  const cap = (x) => x[0].toUpperCase() + x.slice(1);
+  const pascal = w.map(cap).join('');
+  return [code, code.toUpperCase(), pascal, pascal[0].toLowerCase() + pascal.slice(1), w.join('-')];
+};
+const esc = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const mentionRe = (code) => new RegExp(`(?<![A-Za-z0-9_])(?:${spellings(code).map(esc).join('|')})(?![A-Za-z0-9_])`);
+const CODE_FILE = /\.(?:m?js|cjs|jsx|tsx?|vue|php|py|rb|go|dart|kt|java|swift|cs|rs)$/i;
+const TEST_FILE = /(^|\/)(?:tests?|__tests__)\/|\.(?:test|spec)\.[a-z]+$/;
+
+export function paywallCheck(ctxs, facts, bridge, { label = 'r1' } = {}) {
+  if (bridge?.status !== 'var') return unchecked('paywall_path', NO_BRIDGE_REASON);
+  const pcodes = new Map();
+  for (const e of facts.primary?.errorCodes || []) if (!pcodes.has(e.code)) pcodes.set(e.code, e);
+  if (!pcodes.size) return unchecked('paywall_path', 'ana repoda ödeme/limit hata kodu bulunamadı');
+  const rel = ctxs?.related || { files: [], rd: () => null };
+  const res = new Map(); const unread = [];
+  const res0 = [...pcodes.keys()].map((c) => [c, mentionRe(c)]);
+  for (const f of rel.files || []) {
+    if (!CODE_FILE.test(f) || !isEvidencePath(f) || COMPILED.test(f) || TEST_FILE.test(f)) continue;
+    const t = rel.rd(f);
+    if (typeof t !== 'string') { unread.push(f); continue; }
+    if (LONG_LINE.test(t)) continue;
+    for (const [c, re] of res0) {
+      if (res.has(c)) continue;
+      const m = re.exec(t);
+      if (m) res.set(c, { file: f, line: t.slice(0, m.index).split('\n').length });
+    }
+  }
+  const handled = [...res.keys()].slice(0, 10);
+  const unhandled = [...pcodes.keys()].filter((c) => !res.has(c)).slice(0, 10);
+  const detail = { handled, unhandled };
+  if (handled.length) return { check: 'paywall_path', status: 'var', evidence: uniq(handled.flatMap((c) => [evAt(pLabel, pcodes.get(c)), evAt(label, res.get(c))])).slice(0, 10), detail };
+  const h402 = facts.related?.handles402 || [];
+  if (h402.length) return unchecked('paywall_path', 'genel 402 işleme var', { evidence: h402.slice(0, 3).map((e) => evAt(label, e)), detail });
+  if (unread.length || (facts.related?.skipped || []).some((s) => /okunamadı/.test(s.reason))) return unchecked('paywall_path', 'ilişkili repoda okunamayan kaynak dosya var', { detail });
+  return { check: 'paywall_path', status: 'yok', evidence: [...pcodes.values()].slice(0, 3).map((e) => evAt(pLabel, e)), detail };
 }
