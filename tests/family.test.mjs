@@ -451,3 +451,11 @@ test('contract: tests/ altındaki sözleşme sayılır; node_modules sayılmaz',
   const nm = ctxOf({ 'node_modules/x/user.schema.json': '{}' });
   assert.match(contractCheck(a, nm).reason, /ortak|dosya/);
 });
+
+test('contract: küçük şema büyük ilgisiz şemaya %100 ilişkili sayılmaz (büyük küme paydası)', () => {
+  const small = ctxOf({ 'user.schema.json': JSON.stringify({ properties: { id: {}, name: {} } }) });
+  const big = ctxOf({ 'user.schema.json': JSON.stringify({ properties: Object.fromEntries(['id', 'name', 'a', 'b', 'c', 'd', 'e', 'f'].map((k) => [k, {}])) }) });
+  const c = contractCheck(small, big);
+  assert.equal(c.status, 'kontrol edilmedi'); assert.match(c.reason, /aynı adlı ama ilgisiz/);
+  assert.equal(contractCheck(coreCtx([]), toolCtx()).status, 'yok');
+});
