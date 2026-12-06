@@ -7,10 +7,10 @@ Algılama: tarayıcı yalnız config dosyalarındaki sunucu **adlarını** gör�
 | Seviye | Bağlantılar | Doldurduğu harita hücreleri |
 |---|---|---|
 | 0 | yok | — (⚪ hücreler "ölçüm boşluğu" bulgusu olur) |
-| 1 | Search Console · ürün analitiği (PostHog/Mixpanel/GA4) ya da salt-okunur DB · ödeme (Stripe/iyzico/LemonSqueezy) | Edinme (organik), Aktivasyon, Gelir |
-| 2 | + Google Ads · Meta Ads · anahtar kelime servisi (DataForSEO/Ahrefs/Semrush) | Ücretli edinme, mesaj eşleşmesi, gerçek arama hacmi |
+| 1 | Search Console · ürün analitiği (PostHog/Mixpanel/GA4) ya da salt-okunur DB ([database.md](database.md)) · destek aracı ([support.md](support.md)) · ödeme (Stripe/iyzico/LemonSqueezy) | Edinme (organik), Aktivasyon, Gelir |
+| 2 | + Google Ads · Meta Ads · anahtar kelime servisi ([keyword-research.md](keyword-research.md); DataForSEO/Ahrefs/Semrush) · LinkedIn Ads ([ads.md](ads.md)) | Ücretli edinme, mesaj eşleşmesi, gerçek arama hacmi |
 
-Servis tarifleri: [search-console.md](search-console.md) · [product-analytics.md](product-analytics.md) · [payments.md](payments.md) · [ads.md](ads.md). Şablon: `templates/live-telemetry.json`; doğrulama: `growth-compass telemetry check`.
+Servis tarifleri: [search-console.md](search-console.md) · [product-analytics.md](product-analytics.md) · [payments.md](payments.md) · [ads.md](ads.md) · [keyword-research.md](keyword-research.md) · [support.md](support.md) · [database.md](database.md). Şablon: `templates/live-telemetry.json`; doğrulama: `growth-compass telemetry check`.
 
 Çekilen veri `.growth-context/live-telemetry.json`'a özet olarak yazılır (kişisel veri yok, toplu sayılar). Her sayı kaynak + tarih aralığı taşır.
 

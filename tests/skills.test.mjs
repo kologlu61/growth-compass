@@ -38,10 +38,10 @@ test('05-C mesaj eşleşmesi canlı telemetriye bağlı', () => {
 
 test('sürüm her yerde aynı', () => {
   const v = JSON.parse(fs.readFileSync('package.json', 'utf8')).version;
-  assert.equal(v, '0.5.5');
+  assert.equal(v, '0.5.6');
   assert.equal(JSON.parse(fs.readFileSync('.claude-plugin/plugin.json', 'utf8')).version, v);
   assert.equal(JSON.parse(fs.readFileSync('.claude-plugin/marketplace.json', 'utf8')).metadata.version, v);
-  assert.match(fs.readFileSync('scripts/scan-workspace.mjs', 'utf8'), /const VERSION = '0\.5\.5'/);
+  assert.match(fs.readFileSync('scripts/scan-workspace.mjs', 'utf8'), /const VERSION = '0\.5\.6'/);
 });
 
 test('README yeni komutları anlatır', () => {
@@ -80,7 +80,7 @@ test('panel sinyalleri devre bağlı', () => {
   const j = JSON.parse(fs.readFileSync('connectors/trusted-skills.json', 'utf8'));
   const all = j.handoffs.flatMap((h) => h.signals || []);
   for (const s of ['panel-empty-no-action', 'limit-no-upgrade-path', 'paywall-before-value', 'term-drift', 'panel-no-help']) assert.ok(all.includes(s), s);
-  assert.equal(j.handoffs.length, 16);
+  assert.equal(j.handoffs.length, 17);
 });
 test('README skill listesi 07 yi içerir', () => {
   for (const f of ['README.md', 'README.tr.md']) assert.match(fs.readFileSync(f, 'utf8'), /07-panel-growth-surfaces/, f);
@@ -211,7 +211,7 @@ test('README kart', () => {
     assert.match(t, /--lang/, f);
     assert.ok(t.includes(`](${img})`), f);
     assert.ok(fs.existsSync(img), img);
-    assert.match(t, /v0\.5\.5/, f);
+    assert.match(t, /v0\.5\.6/, f);
   }
 });
 

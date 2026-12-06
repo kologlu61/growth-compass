@@ -6,9 +6,19 @@
 
 Bir **ajan skill** paketidir (Claude Code, Cursor, Codex ve `SKILL.md` okuyan her ajan) ve **sıfır bağımlılıklı bir Node.js tarayıcısı** içerir. Düşünme işini mevcut yapay zekâ aboneliğin yapar; ek API anahtarı gerekmez.
 
-> Durum: **v0.5.5, erken sürüm.** npm'de yayında: `npx growth-compass`. Geriye dönük uyumsuz değişiklikler olabilir.
+> Durum: **v0.5.6, erken sürüm.** npm'de yayında: `npx growth-compass`. Geriye dönük uyumsuz değişiklikler olabilir.
 
 ## Ne yapar
+
+```mermaid
+flowchart LR
+  A[tarama: code-map.json] --> B[skill 00 ... 08]
+  B --> C[.growth-context çıktıları]
+  C --> D{karar kapıları}
+  D --> E[TASKS ve plan]
+  E -. sürdürme .-> F[brief / check / kancalar / Action]
+  F -. drift .-> A
+```
 
 | Adım | Çıktı | Cevapladığı soru |
 |---|---|---|
@@ -20,6 +30,28 @@ Bir **ajan skill** paketidir (Claude Code, Cursor, Codex ve `SKILL.md` okuyan he
 | 5-7. Sayfa ağı, büyüme laboratuvarı, edinme ve drift | `03…05-*.md` | Önce alt sayfalar, ana sayfa en son; karşılaştırma, hesaplayıcı ya da A/B testi gerekli mi (varsayılan değil, karar kuralı); ölçüm, SEO, reklam mesaj eşleşmesi; engellemeyen drift kontrolü |
 
 Her bulgu kanıt taşır, her tahmin **uydurma yüzde değil ICE skoru** ile verilir ve geri alınamaz her seçim senin cevapladığın bir **karar kapısından** geçer.
+
+## Örnek çıktı
+
+`node scripts/scan-workspace.mjs --root tests/fixtures/laravel-mini --out <out> --lang tr` dosyaları yazar; aynı fixture'dan konsol özeti (kısaltılmış) şöyle görünür:
+
+```text
+growth-compass scan 0.5.5  ·  tests/fixtures/laravel-mini  ·  25 dosya
+Evre (tahmin): panel+storefront  ·  yaşam döngüsü: pre-launch?
+Stack: Laravel, Inertia  ·  DB: -  ·  Ödeme: -  ·  Analitik: -
+Yüzeyler: vitrin 2, panel 2, auth 0, admin 0  ·  rotalar web 5 / api 0  ·  tablo 2
+i18n: tr (eşlik sorunu: 0 ad alanı)  ·  iddia adayı: 2  ·  vitrinde gömülü metin: 3
+Bayrak/kapı: 5  ·  analitik olay: 2  ·  test: 1  ·  iddia kaydı: .agents/product-marketing.md (10)
+MCP (yalnız config adları): {}
+
+İlk bakış — en önemli 3 sinyal:
+  !!! Toplu huni ölçümü kodda var ama kapalı (analytics.consent_approved: hukuk); açılmadan aktivasyon/gelir ölçülemez. Eksik huni olayları: landing_viewed, first_value_reached, checkout_started, subscription_started, payment_failed, subscription_canceled.
+  !!! 1 plan limiti sütunu migration dışında kodda hiç geçmiyor; vitrinde/katalogda vaat ediliyorsa zorlanmıyor olabilir.
+  !!! Açılış 2 bekçi ve 1 stub sürücüye bağlı; bekledikleri kanıt türleri: ödeme-sağlayıcı, altyapı. Darboğaz kod dışında olabilir.
+→ <out>/code-map.json
+```
+
+Sinyaller hüküm değil, bakılacak yerdir.
 
 ## Kimin için, ne zaman
 
@@ -117,7 +149,7 @@ Her tarama `code-map.json`'ın yanına `scorecard.svg`, `badge.svg` ve `scorecar
 
 Kancalar kod yazan ajanın elini yönlendirir: oturum başında en zayıf halkayı hatırlatır, tur sonunda yazılan vitrin cümlesini iddia kaydına karşı denetler. Ama en zayıf halka çoğu zaman kodda değildir (muhasebeci, ödeme sağlayıcısı, bekleyen bir karar). Onu tarayıcının kapı modeli ve Pusula'nın **Dış bağımlılık** sütunu gösterir; kanca yalnız hatırlatır.
 
-PR'larda drift notu için: [`examples/github/growth-compass.yml`](examples/github/growth-compass.yml).
+PR'larda drift notu için: [`examples/github/growth-compass.yml`](examples/github/growth-compass.yml). GitLab merge request'leri için: [`examples/gitlab/.gitlab-ci.yml`](examples/gitlab/.gitlab-ci.yml). Katkı için (İngilizce): [`CONTRIBUTING.md`](CONTRIBUTING.md); yeni bağlayıcı, rota adaptörü ve devir satırı nasıl eklenir orada.
 
 Seçenekler: `--landing ../marketing-site` (ayrı repodaki vitrin), `--url https://siten.com` (canlı vitrini okur: aynı hostta, sitemap'ten en fazla 25 sayfa), `--related ../diger-repo[:feeder|companion|admin|sdk]` (başka bir ürün reposu, rolüyle okunur; tekrar edilebilir, en çok 3), `--lang <kod>` (skor kartı dili: `en` | `tr`; yoksa sistem dili), `--out <klasör>`.
 
@@ -159,7 +191,7 @@ skills/05-acquisition-and-drift
 skills/06-measurement-plan edinme kanalları ve drift
 skills/07-panel-growth-surfaces panel büyüme yüzeyleri: boş durumlar, limit anları, ilk ekran, terimler, güven girişleri
 skills/08-product-led-content   içerik tohumları → kanıtlı brief, kanıt turu, yayın öncesi liste
-connectors/                     trusted-skills.json (sinyal → uzman skill) · mcp-telemetry.md
+connectors/                     trusted-skills.json (sinyal → uzman skill) · mcp-telemetry.md · search-console · product-analytics · payments · ads · keyword-research · support · database
 templates/                      TASKS · truth-overrides · plan biçimleri (Superpowers/OpenSpec/düz) · team çıktıları · iddia → kabul testi
 action.yml                      GitHub Action (PR drift notu)
 .claude-plugin/ · hooks/         Claude Code plugin + marketplace manifesti, plugin kancaları

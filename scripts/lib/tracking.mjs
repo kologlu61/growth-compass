@@ -139,6 +139,27 @@ export function buildTrackingPlan({ files, routes, events, stack, planTables, st
     replace('first_value_reached', 'marketplace türü: first_listing_created');
     if (!(planTables || []).length) replace('subscription_started', 'marketplace türü: first_transaction');
   }
+  // Kayıtsız vitrin (hizmet, sales-led, yerel): public kayıt yoksa dönüşüm, talep ve doğrudan temastır.
+  const su = byName('signed_up');
+  if (su && !su.candidates.length && !su.exists) {
+    const CONTACT = /wa\.me\/|api\.whatsapp\.com|href=["'{`]*tel:|mailto:/i;
+    const FORM = /<form\b|useForm\(|onSubmit|\$request->validate|Form::/i;
+    const contactFiles = marketingFiles.filter((f) => CONTACT.test(rd(f) || '')).map((f) => `${f}:1`).slice(0, 3);
+    const formRoutes = routes.filter((r) => /post|handler|any/i.test(r.method || '') && /(contact|iletisim|demo|quote|teklif|lead|talep|randevu|appointment|inquiry|basvuru)/i.test(r.path)).map((r) => r.file).slice(0, 3);
+    const formFiles = marketingFiles.filter((f) => FORM.test(rd(f) || '')).map((f) => `${f}:1`);
+    const leadCands = [...new Set([...formRoutes, ...formFiles])].slice(0, 3);
+    if (contactFiles.length || leadCands.length) {
+      su.applies = false; su.why = 'public kayıt yok: dönüşüm lead_submitted / contact_clicked';
+      const fv = byName('first_value_reached'); if (fv && !fv.candidates.length) { fv.applies = false; fv.why = 'public kayıt yok: ilk değer ziyaretçinin ilk temasıdır (lead_submitted)'; }
+      const mk = (event, funnel, layer, cands) => ({ event, funnel, cell: `${funnel} × ${layer}`, applies: true, exists: false, existing: [], candidates: cands, confidence: cands.length ? 'medium' : 'low', why: cands.length ? 'kayıtsız vitrin dönüşümü' : 'aday yer bulunamadı; ajan koddan belirler' });
+      plan.push(mk('lead_submitted', 'activation', 'storefront', leadCands));
+      if (contactFiles.length) plan.push(mk('contact_clicked', 'acquisition', 'storefront', contactFiles));
+      for (const [ev, re] of [['lead_submitted', /lead|inquiry|contactsubmit|formsubmit|demorequest|quoterequest|talep|basvuru|generatelead/], ['contact_clicked', /whatsapp|callclick|phoneclick|contactclick|clicktocall/]]) {
+        const e = byName(ev); if (!e) continue;
+        e.existing = existingNames.filter((n) => re.test(key(n))); e.exists = e.existing.length > 0;
+      }
+    }
+  }
   // Sıkı kırpma: en fazla 8 uygulanabilir olay; exists: true ve korunanlar düşmez
   if (modeSet.size) {
     let n = plan.filter((e) => e.applies).length;

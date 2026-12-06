@@ -6,9 +6,19 @@
 
 It's a set of **agent skills** (Claude Code, Cursor, Codex, any agent that reads `SKILL.md`) plus a **zero-dependency Node.js scanner**. Your existing AI subscription does the thinking; no extra API key.
 
-> Status: **v0.5.5 — early.** On npm: `npx growth-compass`. Expect breaking changes.
+> Status: **v0.5.6 — early.** On npm: `npx growth-compass`. Expect breaking changes.
 
 ## What it does
+
+```mermaid
+flowchart LR
+  A[scan: code-map.json] --> B[skills 00 ... 08]
+  B --> C[.growth-context outputs]
+  C --> D{decision gates}
+  D --> E[TASKS and plan]
+  E -. maintain .-> F[brief / check / hooks / Action]
+  F -. drift .-> A
+```
 
 | Step | Output | Question it answers |
 |---|---|---|
@@ -20,6 +30,28 @@ It's a set of **agent skills** (Claude Code, Cursor, Codex, any agent that reads
 | 5-7. Site map, growth lab, acquisition & drift | `03…05-*.md` | Pages first, home page last; do you need a comparison / calculator / A/B test (decision rules, not defaults); tracking, SEO, ad message match; non-blocking drift check |
 
 Every finding carries evidence, every estimate is **ICE-scored, never an invented percentage**, and every irreversible choice is a **decision gate** you answer.
+
+## Example output
+
+`node scripts/scan-workspace.mjs --root tests/fixtures/laravel-mini --out <out> --lang en` writes the files; the console summary (shown here from the same fixture, abridged; the scanner's console text is currently Turkish whatever `--lang` says, which only affects the written summary) looks like this:
+
+```text
+growth-compass scan 0.5.5  ·  tests/fixtures/laravel-mini  ·  25 dosya
+Evre (tahmin): panel+storefront  ·  yaşam döngüsü: pre-launch?
+Stack: Laravel, Inertia  ·  DB: -  ·  Ödeme: -  ·  Analitik: -
+Yüzeyler: vitrin 2, panel 2, auth 0, admin 0  ·  rotalar web 5 / api 0  ·  tablo 2
+i18n: tr (eşlik sorunu: 0 ad alanı)  ·  iddia adayı: 2  ·  vitrinde gömülü metin: 3
+Bayrak/kapı: 5  ·  analitik olay: 2  ·  test: 1  ·  iddia kaydı: .agents/product-marketing.md (10)
+MCP (yalnız config adları): {}
+
+İlk bakış — en önemli 3 sinyal:
+  !!! Toplu huni ölçümü kodda var ama kapalı (analytics.consent_approved: hukuk); açılmadan aktivasyon/gelir ölçülemez. Eksik huni olayları: landing_viewed, first_value_reached, checkout_started, subscription_started, payment_failed, subscription_canceled.
+  !!! 1 plan limiti sütunu migration dışında kodda hiç geçmiyor; vitrinde/katalogda vaat ediliyorsa zorlanmıyor olabilir.
+  !!! Açılış 2 bekçi ve 1 stub sürücüye bağlı; bekledikleri kanıt türleri: ödeme-sağlayıcı, altyapı. Darboğaz kod dışında olabilir.
+→ <out>/code-map.json
+```
+
+Signals are places to look, not verdicts.
 
 ## Who it's for, and when
 
@@ -117,7 +149,7 @@ Every scan also writes `scorecard.svg`, `badge.svg` and `scorecard.md` next to `
 
 Hooks steer the coding agent: a compass reminder at session start, a registry check on storefront copy at the end of each turn. But the weakest link is often not in code (an accountant, a payment provider, a pending decision). The gate model and the compass's **external dependency** column show that; hooks only remind.
 
-Drift notes on pull requests: [`examples/github/growth-compass.yml`](examples/github/growth-compass.yml).
+Drift notes on pull requests: [`examples/github/growth-compass.yml`](examples/github/growth-compass.yml). GitLab merge requests: [`examples/gitlab/.gitlab-ci.yml`](examples/gitlab/.gitlab-ci.yml). Contributing: [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 Options: `--landing ../marketing-site` (separate repo), `--url https://yoursite.com` (reads the live storefront: same host, up to 25 pages from the sitemap), `--related ../other-repo[:feeder|companion|admin|sdk]` (another product repo, read by role; repeatable, up to 3), `--lang <code>` (scorecard language: `en` | `tr`; defaults to your locale), `--out <dir>`.
 
@@ -159,7 +191,7 @@ skills/05-acquisition-and-drift
 skills/06-measurement-plan
 skills/07-panel-growth-surfaces panel growth surfaces: empty states, limit moments, first screen, terms, trust entries
 skills/08-product-led-content   content seeds → evidence-backed briefs, fact-check round, pre-publish list
-connectors/                     trusted-skills.json (signal → specialist skill) · mcp-telemetry.md · search-console · product-analytics · payments · ads
+connectors/                     trusted-skills.json (signal → specialist skill) · mcp-telemetry.md · search-console · product-analytics · payments · ads · keyword-research · support · database
 templates/                      TASKS · truth-overrides · plan formats (Superpowers/OpenSpec/plain) · team outputs · claim → acceptance test
 action.yml                      GitHub Action (PR drift note)
 .claude-plugin/ · hooks/         Claude Code plugin + marketplace manifest, plugin hooks

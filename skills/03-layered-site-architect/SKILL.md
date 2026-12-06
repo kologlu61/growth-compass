@@ -37,6 +37,20 @@ Hiyerarşi:
 
 Her blok için "hangi alt sayfaya bağlanır" yazılır (yetim blok yok).
 
+## 5. Sayfa akış çerçevesi seçimi (AIDA · PAS · StoryBrand)
+
+Her sayfa için bir çerçeve seç ve **gerekçesini `02-audience-pains.md` acılarına bağla** (hangi kitle, acı ne kadar belirgin). Çerçeve bölümlerin sırasını verir; içeriği vermez.
+
+| Çerçeve | Ne zaman | Akış |
+|---|---|---|
+| **PAS** (Problem → Sıkıştır → Çözüm) | Acı belirgin ve kitle onu zaten dile getiriyor; self-serve, kısa karar | acı (kitlenin dili) → sonucu/maliyeti → çözüm + kanıt → CTA |
+| **StoryBrand** (kahraman müşteri, rehber sensin) | Kurumsal/hizmet vitrini, satış odaklı, yerel hizmet; ziyaretçi önce "bu bana göre mi" diye bakıyor | müşterinin hedefi ve engeli → rehber olarak sen (güven kanıtı) → plan (3 adım) → CTA → başarı/başarısızlık |
+| **AIDA** (Dikkat → İlgi → İstek → Aksiyon) | Kampanya/reklam iniş sayfası, tek teklif, trafiğin niyeti reklam mesajıyla belli | reklamla aynı vaat → ilgi (tek özellik/fayda) → istek (kanıt) → tek CTA |
+
+Karar: acı **belirgin ve kanıtlı** değilse PAS seçilmez (acıyı uydurmak gerekir); acı çeşitli ve ziyaretçi neye baktığını bilmiyorsa StoryBrand; trafik tek bir mesajla geliyorsa AIDA. Karışık sayfada çerçeve bölüm başına değil **sayfa başına** seçilir.
+
+Kural: **çerçeve kanıtsız iddia yazmaya izin vermez.** "Sıkıştır" ya da "başarı" adımı da bölüm sözleşmesinin (§3) beşlisini taşır; kanıt öğesi yoksa o adım yazılmaz, sayfa o adımsız kalır. Korku/aciliyet dili yalnız gerçek ve doğrulanmış bir sonuca dayanır.
+
 ## Devir
 
 Metin yazımı → `copywriting` / `copy-editing`; görsel tasarım → `impeccable` / `frontend-design`; bilgi mimarisi derinliği → `site-architecture`; SEO/şema → `seo` ailesi. Devir brief'i bu dosyanın ilgili bölüm sözleşmeleridir.

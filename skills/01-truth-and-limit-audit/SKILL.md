@@ -28,7 +28,7 @@ Girdi: `state.json`, `code-map.summary.md`, hedefli `code-map.json`, vitrin sayf
 
 1. Vitrindeki her **somut** iddiayı çıkar (i18n marketing metinleri + sayfa bileşenleri). Somut = özellik, sayı, süre, fiyat, mutlak sıfat (sınırsız, anında, güvenli, KVKK/GDPR), rakip karşılaştırması.
 2. Her iddia için kanıt ara: rota, servis, tablo, test adı, bayrak. Taramadaki `claim_candidates` başlangıçtır, tamamı değil.
-3. Hüküm: `DOĞRU / DOĞRU (kapılı) / ABARTI / YOK / KAPALI / KİTLE UYUMSUZ / KAYNAK ÇELİŞKİSİ / ESKİMİŞ / KANIT YOK` (sözleşme: `output-contract.md`).
+3. Hüküm: `DOĞRU / DOĞRU (kapılı) / ABARTI / TERS / YOK / KAPALI / KİTLE UYUMSUZ / KAYNAK ÇELİŞKİSİ / ESKİMİŞ / KANIT YOK` (sözleşme: `output-contract.md`).
 4. Projede **iddia kaydı** varsa (`claim_registries`): her vitrin cümlesinin kayıttaki izinli cümleyle örtüşüp örtüşmediğini kontrol et. Kayıt yoksa: denetimin sonunda kayıt şablonu öner (kimlik · izinli cümle · kapsam sınırı · kanıt · durum).
 5. **Bayrak kapılı** özelliklerde: iddia, bayrak kapalıyken görünüyor mu? Görünme koşulu kodda mı (prop/hook), elle mi yazılmış?
 

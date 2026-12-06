@@ -130,7 +130,21 @@
         "pseo-unpublished-entity",
         "pseo-template-no-jsonld",
         "pseo-not-in-sitemap",
-        "jsonld-claim-mismatch"
+        "jsonld-claim-mismatch",
+        "geo-ai-crawlers-blocked",
+        "geo-all-crawlers-blocked"
+      ]
+    },
+    {
+      "need": "local-seo",
+      "when": "Şehir/konum sayfaları ya da yerel hizmet vitrini: işletme profili (harita), NAP tutarlılığı, LocalBusiness yapısal verisi",
+      "skills": [
+        "seo-local",
+        "seo-maps"
+      ],
+      "source": "ortam",
+      "signals": [
+        "local-seo-no-localbusiness"
       ]
     },
     {
@@ -156,7 +170,9 @@
         "security-audit"
       ],
       "source": "ortam",
-      "signals": []
+      "signals": [
+        "api-route-no-auth"
+      ]
     },
     {
       "need": "analytics-setup",

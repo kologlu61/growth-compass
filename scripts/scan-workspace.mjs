@@ -13,6 +13,7 @@ import { ensureSafeDir, safeWrite } from './lib/safe-fs.mjs';
 import { readOverrides } from './lib/overrides.mjs';
 import { scanLiveSite } from './lib/live-site.mjs';
 import { recommendTools } from './lib/stack-tools.mjs';
+import { unauthApiRoutes } from './lib/api-auth.mjs';
 import { detectGates } from './lib/gates.mjs';
 import { parseRegistry, registryCoverage, parseLedger } from './lib/registry.mjs';
 import { effortMap, readCellRules } from './lib/effort.mjs';
@@ -30,7 +31,7 @@ import { parseGitLog, existingContent, contentSeeds } from './lib/content.mjs';
 import { resolveLang, badgeEmbedPath, buildScorecard } from './lib/scorecard.mjs';
 const PKG_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
-const VERSION = '0.5.5';
+const VERSION = '0.5.6';
 
 // ---------- argümanlar ----------
 const ROOT = path.resolve(parseArgs(process.argv.slice(2)).root || process.cwd());
@@ -389,14 +390,20 @@ function detectSchema(base, files) {
 function classifySurface(f) {
   const p = f.toLowerCase();
   if (/(^|\/)(admin|operator)(\/|\.)/.test(p)) return 'admin';
-  if (/(^|\/)(auth|login|register|signup|sign-up|password)(\/|\.)/.test(p)) return 'auth';
+  if (/(^|\/)(auth|login|register|registration|signup|sign-up|password|giris|kayit|uye-ol|sifre|sifremi-unuttum)(\/|\.)/.test(p)) return 'auth';
   if (/(^|\/)pages\/app\/|(^|\/)(dashboard|panel|settings|account|\(app\)|\(dashboard\))(\/|\.)/.test(p)) return 'panel';
-  if (/(^|\/)(marketing|landing|\(marketing\)|\(site\)|public|blog|legal|pricing|welcome|home|features?|ozellikler)(\/|\.)/.test(p)) return 'marketing';
+  if (/(^|\/)(marketing|landing|\(marketing\)|\(site\)|public|blog|legal|pricing|fiyatlar|welcome|home|features?|ozellikler|privacy|gizlilik|terms|kosullar|kvkk|docs|demo|contact|iletisim|about|hakkimizda|security|guvenlik|solutions|cozumler)(\/|\.)/.test(p)) return 'marketing';
+  if (/(^|\/)templates\/([^/]+\/)?index\.html$/.test(p)) return 'marketing';
+  // Next app router: kökteki ya da (grup) altındaki page dosyası ana sayfadır
+  if (/(^|\/)app\/(\([^/)]+\)\/)?page\.(tsx|jsx|js|ts)$/.test(p)) return 'marketing';
   return 'other';
 }
 function detectSurfaces(base, files) {
   const pageFiles = files.filter((f) =>
-    /(^|\/)(pages|views|screens|app)\/.*\.(tsx|jsx|vue|svelte|astro|blade\.php)$/.test(f) && !/\.(test|spec|stories)\./.test(f) && !/components\//.test(f));
+    (/(^|\/)(pages|views|screens|app)\/.*\.(tsx|jsx|vue|svelte|astro|blade\.php)$/i.test(f)
+      // Django/Jinja şablonları: e-posta, parça ve iskelet şablonları sayfa değildir
+      || (/(^|\/)templates\/.*\.html$/.test(f) && !/(^|\/)(emails?|mail|partials?|includes?|components?|layouts?|snippets)\//.test(f) && !/(^|\/)(base|layout|_[^/]*)\.html$/.test(f)))
+    && !/\.(test|spec|stories)\./.test(f) && !/components\//.test(f));
   const out = { marketing: [], panel: [], auth: [], admin: [], other: [] };
   for (const f of pageFiles) out[classifySurface(f)].push(f);
   // Kökteki sayfalar (Welcome/Pricing/Landing...) genelde vitrindir
@@ -466,10 +473,13 @@ function detectMarketingCopy(base, i18n, surfaces) {
       const s = m[1].trim(); if (!/[a-zA-ZçğıöşüÇĞİÖŞÜ]{3}/.test(s)) continue;
       const tags = CLAIM_PATTERNS.filter(([, re]) => re.test(s)).map(([tg]) => tg);
       hard.push({ file: `${f}:${lineOf(t, m.index)}`, text: s.slice(0, 200), tags });
+      if (tags.length) candidates.push({ source: 'hardcoded', file: `${f}:${lineOf(t, m.index)}`, text: s.slice(0, 240), tags });
     }
     for (const m of t.matchAll(/([₺$€]\s?\d[\d.,]*|\d[\d.,]*\s?(?:TL|USD|₺))/g)) candidates.push({ source: 'hardcoded', file: `${f}:${lineOf(t, m.index)}`, text: m[1], tags: ['money', 'static_price_candidate'] });
   }
-  return { claim_candidates: candidates, hardcoded_text_in_marketing_pages: hard.slice(0, 300), hardcoded_text_count: hard.length };
+  const skipped = [];
+  if (!surfaces.marketing.length && !candidates.length) skipped.push({ part: 'claims:storefront', reason: 'vitrin sayfası tanınmadı; sayfalara gömülü iddialar kontrol edilmedi (--landing ya da --url ile verilebilir)' });
+  return { claim_candidates: candidates, hardcoded_text_in_marketing_pages: hard.slice(0, 300), hardcoded_text_count: hard.length, coverage: { skipped } };
 }
 
 // ---------- 7. Yetenek bayrakları / kapılar ----------
@@ -504,7 +514,8 @@ function detectPricing(base, files, schema) {
   }
   const byName = {};
   for (const s of limitSignals) (byName[s.name] ??= []).push(s.file);
-  const configPlans = files.filter((f) => /config\/.*(plan|pricing|billing|subscription)\w*\.(php|ts|js|json)$/i.test(f));
+  const configPlans = files.filter((f) => (/config\/.*(plan|pricing|billing|subscription)\w*\.(php|ts|js|json)$/i.test(f)
+    || /(^|\/)(plans?|pricing|tiers?|packages?)\.(ts|js|mjs|json|py|rb)$/i.test(f)) && !/\.(test|spec)\.|(^|\/)tests?\/|(^|\/)(package|composer)\.json$/.test(f));
   // Plan tablosu sütunları (migration'lardan) ve her limit sütununun kodda kaç yerde geçtiği.
   // Hiç geçmeyen limit sütunu = "vitrinde/katalogda var ama zorlanmıyor olabilir" sinyali (hüküm değil).
   const planColumns = [];
@@ -531,17 +542,48 @@ function detectPricing(base, files, schema) {
       const block = txt.match(new RegExp(`model\\s+${t.name}\\s*\\{([\\s\\S]*?)\\}`, 'i'));
       if (block) for (const m of block[1].matchAll(/^\s*(\w+)\s+(\w+)/gm)) planColumns.push({ table: t.name, column: m[1], type: m[2], file: f });
     }
+    const push = (column, type, f, txt, idx) => { if (!planColumns.some((c) => c.table === t.name && c.column === column)) planColumns.push({ table: t.name, column, type, file: `${f}:${lineOf(txt, idx)}` }); };
+    const tn = t.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    // Drizzle: pgTable('plans', { maxSeats: integer('max_seats'), ... }) — veritabanı sütun adı alınır.
+    for (const f of files.filter((x) => /\.(ts|js|mjs)$/.test(x))) {
+      const txt = read(base, f); if (!txt || !/(pg|sqlite|mysql)Table\(/.test(txt)) continue;
+      for (const b of txt.matchAll(new RegExp(`(?:pg|sqlite|mysql)Table\\(\\s*['"]${tn}['"]\\s*,\\s*\\{`, 'g'))) {
+        const start = b.index + b[0].length; let depth = 1, i = start;
+        for (; i < txt.length && depth; i++) { if (txt[i] === '{') depth++; else if (txt[i] === '}') depth--; }
+        for (const m of txt.slice(start, i).matchAll(/(\w+)\s*:\s*(\w+)\(\s*['"](\w+)['"]/g)) push(m[3], m[2], f, txt, start + m.index);
+      }
+    }
+    // SQL: CREATE TABLE plans ( ... );
+    for (const f of files.filter((x) => x.endsWith('.sql'))) {
+      const txt = read(base, f) || '';
+      for (const b of txt.matchAll(new RegExp(`CREATE TABLE(?: IF NOT EXISTS)?\\s+["\`]?${tn}["\`]?\\s*\\(([\\s\\S]*?)\\)\\s*;`, 'gi'))) {
+        for (const m of b[1].matchAll(/(?:^|,)\s*["`]?(\w+)["`]?\s+(\w+)/g)) {
+          if (/^(primary|foreign|unique|constraint|check|key|index)$/i.test(m[1])) continue;
+          push(m[1], m[2], f, txt, b.index);
+        }
+      }
+    }
+    // Django: class Plan(models.Model): alan = models.IntegerField(...)
+    for (const f of files.filter((x) => /models\.py$/.test(x))) {
+      const txt = read(base, f) || '';
+      const b = txt.match(new RegExp(`^class\\s+${tn}\\(.*models\\.Model\\):([\\s\\S]*?)(?=^class\\s|(?![\\s\\S]))`, 'm'));
+      if (b) for (const m of b[1].matchAll(/^\s+(\w+)\s*=\s*models\.(\w+)/gm)) push(m[1], m[2], f, txt, b.index);
+    }
   }
+  // Plan tablosu bulundu ama sütunları okunamadıysa limit zorlaması "yok" değil, kontrol edilmedi.
+  const pricingSkipped = planTableObjs.filter((t) => !planColumns.some((c) => c.table === t.name))
+    .map((t) => ({ part: 'pricing:limit_columns', reason: `${t.name} tablosunun sütunları okunamadı (desteklenen: Laravel migration, Prisma, Drizzle, SQL, Django); limit zorlaması kontrol edilmedi` }));
   // Limit sütunu süzgeci panel.mjs ile ortak (account_id, discount_percent, country limit değildir).
   const limitCols = planColumns.filter((c) => planLimitColumn(c.column));
   const codeFiles = files.filter((x) => /\.(php|ts|tsx|js|py)$/.test(x) && !/migrations|\/tests?\/|\.test\.|\.spec\.|locales|seeders?|factories/.test(x));
   const enforcement = limitCols.map((c) => {
     const re = new RegExp(`\\b${c.column}\\b`);
     const refs = [];
-    for (const f of codeFiles) { const txt = read(base, f); if (txt && re.test(txt)) { refs.push(f); if (refs.length >= 20) break; } }
+    const defFile = String(c.file).replace(/:\d+$/, ''); // sütunun tanımlandığı şema dosyası kullanım sayılmaz
+    for (const f of codeFiles) { if (f === defFile) continue; const txt = read(base, f); if (txt && re.test(txt)) { refs.push(f); if (refs.length >= 20) break; } }
     return { ...c, code_refs: refs.length, sample: refs.slice(0, 4) };
   });
-  return { plan_tables: planTables, plan_config_files: configPlans, plan_columns: planColumns.length, limit_enforcement: enforcement, limit_symbols: Object.entries(byName).sort((a, b) => b[1].length - a[1].length).slice(0, 60).map(([name, fs_]) => ({ name, count: fs_.length, sample: fs_.slice(0, 3) })) };
+  return { plan_tables: planTables, plan_config_files: configPlans, plan_columns: planColumns.length, coverage: { skipped: pricingSkipped }, limit_enforcement: enforcement, limit_symbols: Object.entries(byName).sort((a, b) => b[1].length - a[1].length).slice(0, 60).map(([name, fs_]) => ({ name, count: fs_.length, sample: fs_.slice(0, 3) })) };
 }
 
 // ---------- 9. Analitik / dönüşüm olayları ----------
@@ -753,6 +795,8 @@ function quickSignals(w, family = []) {
     const text = funnelCode && mg.length ? `Toplu huni ölçümü kodda var ama kapalı (${mg.map((g) => `${g.key}: ${g.waits_for}`).join(', ')}); olay gönderimi de yok.` : hasTrace ? 'Kodda ürün içi dönüşüm olayı yok; aktivasyon/gelir DURUMU tutuluyor ama toplu huni metriği yok.' : 'Kodda ürün içi dönüşüm olayı yok: kayıt → ilk değer → ödeme hunisi ölçülemiyor.';
     add('no-conversion-events', 3, text, `analitik: ${w.stack.analytics.join(', ') || 'yok'}${mg.length ? `; ölçüm kapısı: ${mg.map((g) => `${g.key} (${g.file})`).join(', ')}; huni kodu: ${tr.funnel_or_metrics.slice(0, 3).join(', ')}` : ''}${hasTrace ? `; durum izi: ${[...(tr.activation || []), ...(tr.revenue || [])].slice(0, 3).join(', ')}` : ''}${missing.length ? `; eksik huni olayları: ${missing.join(', ')}` : ''}`);
   }
+  if (w.api_auth?.items?.length) add('api-route-no-auth', 2, `${w.api_auth.items.length} API rotasında oturum/anahtar kontrolü görülmüyor ve kullanıcı kimliği istekten alınıyor; başkasının hesabına yazma ya da kredi harcama riski. Çatı düzeyinde koruma varsa doğrula.`, w.api_auth.items.slice(0, 3).map((x) => x.file).join(', '));
+  if (Object.values(w.surfaces).every((x) => !x.count) && !w.topology.separate_landing) add('no-surfaces', 2, 'Hiç sayfa dosyası tanınmadı; vitrin, panel ve iddia kontrolleri yapılmadı (sessiz sıfır). Sayfa dizini alışılmışın dışındaysa bildirin; vitrin ayrı repo ise --landing, canlı site ise --url verin.', `taranan dosya: ${w.file_count}`);
   if (w.surfaces.panel.count > 0 && w.surfaces.marketing.count === 0 && !w.topology.separate_landing) add('no-storefront', 3, 'Panel var, vitrin bulunamadı (ayrı repo ise --landing, canlı site ise --url verin).', `panel sayfası: ${w.surfaces.panel.count}`);
   const unenforced = (w.pricing.limit_enforcement || []).filter((c) => c.code_refs === 0);
   if (unenforced.length) add('plan-limit-unreferenced', 3, `${unenforced.length} plan limiti sütunu migration dışında kodda hiç geçmiyor; vitrinde/katalogda vaat ediliyorsa zorlanmıyor olabilir.`, unenforced.slice(0, 5).map((c) => `${c.table}.${c.column} (${c.file})`).join(', '));
@@ -849,7 +893,7 @@ function scan(base, role, opts = {}) {
   let depsText = '';
   for (const f of files.filter((x) => /(^|\/)(package\.json|composer\.json|requirements[^/]*\.txt|pyproject\.toml|go\.mod|Gemfile)$/.test(x) && !x.includes('/fixtures/'))) depsText += (read(base, f) || '') + '\n';
   for (const f of surfaces.marketing.concat(files.filter((x) => /(^|\/)(app|main|layout|_app|_document|root)\.(tsx|jsx|blade\.php)$|views\/layouts\/|PublicLayout/.test(x)))) depsText += (read(base, f) || '').slice(0, 20000) + '\n';
-  const toolRecs = recommendTools({ stack, depsText, analyticsEventCount: events.length, flagCount: flags.length, files: files.filter((x) => /sitemap|status/i.test(path.basename(x))) });
+  const toolRecs = recommendTools({ stack, depsText, analyticsEventCount: events.length, flagCount: flags.length, files: files.filter((x) => /sitemap|status/i.test(path.basename(x))), contactText: depsText });
   const texts = collectTexts({ i18nRaw: i18n._raw, marketingFiles: surfaces.marketing, panelFiles: panelSurfaces ? panelSurfaces.pages.map((p) => p.file) : [], rd: rdB, stack });
   delete i18n._raw;
   return {
@@ -857,6 +901,7 @@ function scan(base, role, opts = {}) {
     stack, lifecycle, topology: { monorepo: files.some((f) => /^(apps|packages)\/[^/]+\/package\.json$/.test(f)) || Boolean(readJson(base, 'package.json')?.workspaces), separate_landing: Boolean(LANDING) },
     domains, surfaces: Object.fromEntries(Object.entries(surfaces).map(([k, v]) => [k, { count: v.length, files: v }])),
     routes: { count: routes.length, web: routes.filter((r) => r.kind === 'web'), api: routes.filter((r) => r.kind === 'api') },
+    api_auth: unauthApiRoutes({ routes, rd: (f) => read(base, f), files }),
     schema: { table_count: schema.length, tables: schema },
     i18n, marketing_copy: copy, flags: { count: flags.length, items: flags }, pricing,
     analytics_events: { count: events.length, items: events.slice(0, 200) }, context,
@@ -1024,7 +1069,9 @@ function summaryMd(w, title) {
   L(`- **i18n:** ${w.i18n.languages.join(', ') || 'yok'} · eşlik sorunu olan ad alanı: ${w.i18n.parity_issues.map((p) => `${p.namespace}(${p.counts.join('/')})`).join(', ') || 'yok'}`);
   L(`- **Vitrin iddia adayı:** ${w.marketing_copy.claim_candidates.length} (etiket dağılımı: ${Object.entries(w.marketing_copy.claim_candidates.flatMap((c) => c.tags).reduce((a, t) => ((a[t] = (a[t] || 0) + 1), a), {})).map(([k, v]) => `${k} ${v}`).join(', ') || '-'}) · vitrin sayfasına gömülü metin: ${w.marketing_copy.hardcoded_text_count}`);
   L(`- **Bayrak/kapı:** ${w.flags.count} · **analitik/dönüşüm olayı:** ${w.analytics_events.count}${w.analytics_events.count === 0 ? ' ⚠ kodda ürün içi dönüşüm olayı bulunamadı' : ''}`);
+  if (w.api_auth) { if (w.api_auth.items.length) L(`- **Oturumsuz API rotası adayı:** ${w.api_auth.items.map((x) => `\`${x.path}\``).join(', ')}`); for (const k of w.api_auth.coverage.skipped) L(`  - kapsam: ${k.part} — ${k.reason}`); }
   L(`- **Fiyat/plan:** tablolar ${w.pricing.plan_tables.join(', ') || 'yok'} · config ${w.pricing.plan_config_files.join(', ') || 'yok'}`);
+  for (const k of w.pricing.coverage?.skipped || []) L(`  - kapsam: ${k.part} — ${k.reason}`);
   L(`- **Mevcut büyüme bağlamı:** ${w.context.context_docs.join(', ') || 'yok'} · pazarlama dokümanı ${w.context.marketing_docs.length}`);
   L(`- **İddia kayıtları:** ${w.context.claim_registries.map((r) => `${r.file} (${r.row_ids} satır)`).join(', ') || 'yok → truth-audit sıfırdan kayıt önerir'}`);
   L(`- **Ajan ortamı:** ${Object.entries(w.context.agent_tooling).filter(([, v]) => v && (!Array.isArray(v) || v.length)).map(([k, v]) => (Array.isArray(v) ? `${k}[${v.length}]` : typeof v === 'number' ? `${k}:${v}` : k)).join(', ')}`);
@@ -1132,6 +1179,11 @@ function seoMd(seo) {
   const items = seo.pseo.items;
   const ok = items.filter((c) => c.public === 'kanıtlı');
   out.push(`- pSEO adayı: ${items.length} (kanıtlı ${ok.length}, yayında ${items.filter((c) => c.published === true).length}, JSON-LD'li ${items.filter((c) => (c.jsonld_types || []).length).length})${seo.pseo.truncated ? ' · liste kısaltıldı' : ''}`);
+  if (seo.geo) {
+    const g = seo.geo;
+    out.push(`- GEO (AI arama botları): llms.txt ${g.llms_txt ? `\`${g.llms_txt}\`` : 'yok'} · robots.txt ${g.robots_txt ? `\`${g.robots_txt}\`` : 'yok'}${g.all_crawlers_blocked ? ' · **tüm botlar engelli**' : ''}${g.ai_crawlers_blocked.length ? ` · engellenen AI botu: ${g.ai_crawlers_blocked.join(', ')}` : ''}`);
+    for (const k of g.coverage.skipped) out.push(`  - kapsam: ${k.part} — ${k.reason}`);
+  }
   for (const c of seo.checks) out.push(`- ${c.check}: ${c.status}${c.reason ? ` — ${c.reason}` : ''}`);
   return out.join('\n');
 }

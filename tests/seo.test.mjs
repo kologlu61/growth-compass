@@ -685,3 +685,10 @@ test('dil klasörü koleksiyon adı olmaz; üst klasörün adı kullanılır', (
   const r = run(memCtx(md, [], LARAVEL));
   assert.equal(by(r, 'tr'), undefined); assert.ok(by(r, 'guide'));
 });
+
+test('pSEO: parametre ile metni birleştiren segment (/<slug:city>-kuafor-randevu) şehir sayfası adayıdır', () => {
+  const ctx = memCtx({ 'salons/urls.py': 'x', 'salons/templates/city.html': '<h1>x</h1>' },
+    [{ method: 'any', path: '/<slug:city>-kuafor-randevu', file: 'salons/urls.py:7', kind: 'web', auth: null }], { frameworks: ['Django'] });
+  const r = run(ctx);
+  assert.ok(r.items.some((x) => x.entity === 'city'), JSON.stringify(r.items.map((x) => x.entity)));
+});

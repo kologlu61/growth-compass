@@ -119,9 +119,9 @@ test('CLI: tek satır aile durumu', () => {
   assert.ok(r.map);
 });
 
-test('devir sayısı 15; her yeni sinyal bir devirde', () => {
+test('devir sayısı 17; her yeni sinyal bir devirde', () => {
   const reg = JSON.parse(fs.readFileSync(path.resolve('connectors/trusted-skills.json'), 'utf8'));
-  assert.equal(reg.handoffs.length, 16);
+  assert.equal(reg.handoffs.length, 17);
   const want = { 'family-route-missing': 'planning', 'family-contract-drift': 'planning', 'family-second-signup': 'cro', 'family-handoff-untracked': 'analytics-setup', 'family-paywall-unhandled': 'pricing', 'family-term-drift': 'copywriting' };
   for (const [id, need] of Object.entries(want)) assert.ok(reg.handoffs.find((h) => h.need === need).signals.includes(id), id);
   const { core, rel } = pair();

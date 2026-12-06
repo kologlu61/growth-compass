@@ -55,7 +55,7 @@ Adım 8  İçerik (isteğe bağlı) → 08-content-briefs.md (skills/08-product-
 
 **Evre özel akışları:** `phase=idea` (kod yok) → `references/idea-stage.md`. `lifecycle=production` → her öneri `references/production-safety.md` süzgecinden geçer.
 
-**Kademeli derinlik:** Varsayılan `quick` = Adım 0–2 + **02-D (ilk 5 dakika)** + Adım 4'ün **en zayıf 3 halkası** (Pusula tablosu + her halka için kapatma türü ve tek öneri; tam ICE tablosu `--deep`'te) + **Adım 4d** (dışa dönük fikirler). Aktivasyon hücresi ilk 5 dakika olmadan yazılamaz. `--deep` ya da "derinleştir" → tüm adımlar. Her çıktı dosyasının başında **5 satırlık yönetici özeti**.
+**Kademeli derinlik:** Varsayılan `quick` = Adım 0–2 + **02-D (ilk 5 dakika)** + Adım 4'ün **en zayıf 3 halkası** (Pusula tablosu + her halka için kapatma türü ve tek öneri; tam ICE tablosu `--deep`'te) + **Adım 4d** (dışa dönük fikirler) + **koşullu 4b/4c** (yukarıdaki tablodaki koşul tutuyorsa quick modda da yazılır; tutmuyorsa `state.json`'a "koşul tutmadı" diye not düşülür). Kayıtsız vitrinde (demo-teklif, güven-prestij, ilan-portföy) 02-D "ilk 5 dakika" **ziyaretçinin ilk 5 dakikası**dır: vitrine giriş → ilk temas (form, WhatsApp, telefon, randevu); kayıt hunisi varsayılmaz. Aktivasyon hücresi ilk 5 dakika olmadan yazılamaz. `--deep` ya da "derinleştir" → tüm adımlar. Her çıktı dosyasının başında **5 satırlık yönetici özeti**.
 
 **Bağlam disiplini (token):** Önce `code-map.summary.md` (hızlı sinyaller, kapılar, kayıt modu, emek haritası orada). `code-map.json` yalnız hedefli okunur. Her adım sonunda kararlar `state.json`'a; sonraki adım önceki sohbeti değil `state.json` + kendi girdisini okur.
 
@@ -82,7 +82,9 @@ Adım 8  İçerik (isteğe bağlı) → 08-content-briefs.md (skills/08-product-
 
 Her arketip için **beklenen modülleri** kontrol listesiyle işaretle (kanıtla). **KAPI 1** sorusu: *"Gelir motoru hangisi?"* + teşhis 6–10 satır.
 
-**Etkileşimsiz koşu:** Teşhis `confidence` (low/medium/high) ile yazılır. Sonraki her dosya ilk satırında "teyitsiz teşhise dayanır (confidence: X)" der. `confidence=low` ise Adım 4 **yazılmaz**; yerine `decisions.md`'ye teşhis soruları yazılır.
+**Etkileşimsiz koşu:** Teşhis `confidence` (low/medium/high) ile yazılır. Bu, **arketip ve vitrin hedefi teşhisinin** güvenidir (tarama alanlarının kendi `confidence` değerleri değil): `high` = gelir motoru kodla ve ürün belgesiyle örtüşüyor; `medium` = biri eksik ama çelişki yok; `low` = iki arketip eşit derecede olası ya da kod ile belge çelişiyor. Yaşam döngüsünün teyitsiz olması tek başına `low` yapmaz (yalnız production süzgecini ihtiyatlı uygula). Sonraki her dosya ilk satırında "teyitsiz teşhise dayanır (confidence: X)" der. `confidence=low` ise Adım 4 **yazılmaz**; yerine `decisions.md`'ye teşhis soruları yazılır.
+
+**Tarama yanılıyorsa:** `phase`, yüzey sayıları ya da `product_modes` dosya ağacıyla çelişiyorsa (ör. vitrin sayfası açıkça var ama `marketing: 0`) tarama değeri `state.json`'a **olduğu gibi** yazılır, yanına `override: <senin teşhisin>` ve kanıt (dosya yolu) eklenir; sonraki adımlar override'ı kullanır. Sıfır sayıya dayanan tarama sinyalleri (ör. `no-storefront`, iddia adayı 0) bu durumda kanıt sayılmaz. Çelişki `decisions.md`'ye "tarayıcı kapsam açığı" olarak düşülür (araç hatası bildirimi için).
 
 ## Adım 4 — Strateji Pusulası (`strategy-map.md`)
 

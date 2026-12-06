@@ -21,6 +21,19 @@ Her araç **varsayılan değil**, karar kuralıyla gelir. Her karar: `gerekli / 
 | **Canlı destek / sohbet** | Sales-led, yüksek bilet ya da kitle Türkçe/yerel destek bekliyor ve ekip yanıtlayabilir | Yanıtlayacak kimse yok (boş sohbet güveni düşürür) |
 | **Etkileşimli demo / sandbox** | İlk değer anı kayıttan sonra uzak ya da kurulum gerektiriyor | İlk değer zaten saniyeler içinde |
 
+## Nitelendirme ve doğrudan iletişim (arketipe göre)
+
+**Demo talebi / ihtiyaç sihirbazı** (kurumsal, satış odaklı ve yerel hizmet vitrinleri):
+- *Gerekli, eğer:* sonuç fiyat/teklif ziyaretçiye bağlı (self-serve kayıt yok), satış ekibi ya da usta/uzman gerçekten dönüş yapabiliyor ve ziyaretçiler çok farklı ihtiyaçlarla geliyor. *Gereksiz:* self-serve kayıt var ve ilk değer dakikalar içinde (kayıt zaten nitelendirir); dönüş yapacak kimse yok.
+- **3-5 nitelendirme sorusu:** yalnız teklifin/yönlendirmenin **gerçekten değiştiği** sorular seçilir (kapsam/hizmet türü, ölçek, zamanlama, bütçe aralığı, iletişim tercihi). Cevabı hiçbir kararı değiştirmeyen soru sorulmaz. Her soru için "bu cevap neyi değiştiriyor" yazılır.
+- **Form alanları az tutulur:** zorunlu alan en az (ad + ulaşma yolu); ek bilgi sihirbazda adım adım, isteğe bağlı. Kişisel veri istendiği her yerde **KVKK aydınlatma metni bağlantısı ve açık rıza** (pazarlama izni ayrı, işaretsiz kutu) bulunur; rıza metni hukuk onayına bağlı bir karar kapısıdır, ajan hukuki metin yazmaz.
+- Ölçüm: sihirbaz adımı ve gönderim olayı `06-measurement-plan`'a girer (özelliklerde kişisel veri yok).
+
+**Doğrudan iletişim hattı (WhatsApp, telefon, danışman):**
+- En görünür yere (üst çubuk, sabit düğme, hero yanı) **yerel hizmet, atölye gibi yüz yüze ya da telefonla satış, yüksek bilet ve Türkçe/yerel destek bekleyen** arketiplerde konur; self-serve SaaS'ta yardım/destek köşesinde kalır, hero'yu işgal etmez.
+- **Yalnız ekip gerçekten yanıtlayabiliyorsa:** çalışma saatleri sayfada yazar; kimse yanıtlamıyorsa hat konmaz (boş sohbet güveni düşürür). Yanıt süresi sözü verilmez; ölçülmüş değilse yazılmaz.
+- Kanal tercihinin gerekçesi kitleden gelir (02); ölçüm: tıklama olayı `06`'ya; telefon/WhatsApp numarası kodda gerçek mi doğrulanır.
+
 ## Eksik ürün modülleri (iş modeline göre)
 
 `business-archetypes.md` beklentileri ile `01`'in bulgularını karşılaştır; eksik modülleri ICE ile sırala. Her öneri: ne (kodda nereye), neden bu modelde (mekanizma), nasıl ölçülür (hangi olay), ICE. **Yüzde vaadi yok.**
