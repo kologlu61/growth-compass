@@ -952,3 +952,33 @@ test('r3: ok işlev generiği ve this.fetchFn / fetchImpl kalıpları', () => {
   assert.deepEqual(f2.calls.map((c) => [c.path, c.base]), [['/b', 'root']]);
   assert.deepEqual(facts({ 'a.ts': "function call(url: string) { return sender(`${root}${url}`); }\ncall('/c');" }).calls, []);
 });
+
+test('bridge: rota daha uzunsa çağrı rotanın sonuyla eşleşir (bilinen önek)', () => {
+  const rel = (src) => mem({ 'src/a.js': src });
+  const run = (src, routes) => { const prim = mem({ 'a.js': '' }, R(routes.map((r) => ['GET', r])), EXPRESS); const r = rel(src); return bridgeCheck(prim.c, prim.f, r.c, r.f, 'app.famweb.dev'); };
+  const withBase = "const api = axios.create({ baseURL: process.env.API_URL });\n";
+  const a = run(`${withBase}api.get('/me');\napi.get('/other');`, ['/api/v1/me']);
+  assert.equal(a.detail.matched.length, 1); assert.equal(a.detail.matched[0].route, '/api/v1/me'); assert.equal(a.detail.matched[0].prefix, '/api/v1'); assert.equal(a.detail.prefix, '/api/v1');
+  const b = run(`${withBase}api.get('/sites');`, ['/api/v1/sites', '/admin/sites']);
+  assert.deepEqual(b.detail.matched.map((m) => m.route), ['/api/v1/sites']);
+  const c = run(`${withBase}api.get('/me');`, ['/internal/me']);
+  assert.deepEqual(c.detail.matched, []);
+  const d = run(`${withBase}api.get('/:p');`, ['/api/v1/:p']);
+  assert.deepEqual(d.detail.matched, []);
+  // tabansız göreli çağrı bu yönde eşleşmez
+  const e = run("fetch('/me');", ['/api/v1/me']);
+  assert.deepEqual(e.detail.matched, []);
+});
+
+test('wrapper tabanı: aynı adlı birden çok const root arasında sarmalayıcıdan önceki en yakını', () => {
+  const src = [
+    'function apiRoot(b){ const root = b.trim(); return root + \'/api/v1\'; }',
+    'const root = apiRoot(opts.baseUrl);',
+    'async function request(path) { return fetch(root + path); }',
+    "request('/me');",
+  ].join('\n');
+  const f = facts({ 'src/api.js': src });
+  assert.ok(f.bases.some((b) => b.name === 'apiRoot'));
+  assert.ok(!f.bases.some((b) => b.name === 'trim'));
+  assert.equal(f.calls.find((c) => c.path === '/me')?.base, 'apiRoot');
+});

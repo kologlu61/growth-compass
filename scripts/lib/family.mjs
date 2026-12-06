@@ -214,7 +214,7 @@ function bodyOf(t, start) {
   return win;
 }
 const FETCH_LIKE = String.raw`(?:[\w$.?]*fetch[\w$.?]*|\((?:[^()]|\([^()]*\))*fetch(?:[^()]|\([^()]*\))*\)|[\w$]+\.request|axios)`;
-function wrapperBase(t, body, param) {
+function wrapperBase(t, body, param, at = Infinity) {
   const q = param.replace(/[$]/g, '\\$');
   const tpl = body.match(new RegExp(String.raw`${FETCH_LIKE}\s*\(\s*\x60\$\{([^}]+)\}\/?\$\{${q}\}`, 'i'));
   const cat = tpl ? null : body.match(new RegExp(String.raw`${FETCH_LIKE}\s*\(\s*([\w$.]+(?:\([^)]*\))?)\s*\+\s*${q}\b`, 'i'));
@@ -223,7 +223,10 @@ function wrapperBase(t, body, param) {
   const call = expr.match(/^([\w$.]+)\(/);
   if (call) return { name: lastSeg(call[1]), fn: lastSeg(call[1]) };
   const id = lastSeg(expr);
-  const decl = t.match(new RegExp(String.raw`\b(?:const|let|var)\s+${id.replace(/[$]/g, '\\$')}\s*=\s*(?:await\s+)?([A-Za-z_$][\w$.]*)\(`));
+  const decls = [...t.matchAll(new RegExp(String.raw`\b(?:const|let|var)\s+${id.replace(/[$]/g, '\\$')}\s*=\s*(?:await\s+)?([A-Za-z_$][\w$.]*)\(`, 'g'))];
+  // Aynı adlı birden çok bildirimde sarmalayıcıdan önceki en yakın (aynı ya da dış kapsam) bildirim.
+  const before = decls.filter((d) => d.index < at);
+  const decl = before.length ? before[before.length - 1] : decls[0];
   return decl ? { name: lastSeg(decl[1]), fn: lastSeg(decl[1]) } : { name: id, fn: null };
 }
 // Taban işlevinin döndürdüğü sabit yol soneki (`b + '/api/v1'`, `${x}/api/v1`).
@@ -245,7 +248,7 @@ function scanWrappers(F, f, t, line) {
   for (const re of WRAP_DEF) {
     for (const m of t.matchAll(re)) {
       if (F._w.defs.has(m[1])) continue;
-      const wb = wrapperBase(t, bodyOf(t, m.index + m[0].length), m[2]);
+      const wb = wrapperBase(t, bodyOf(t, m.index + m[0].length), m[2], m.index);
       if (!wb) continue;
       const base = wb.name;
       F._w.defs.set(m[1], base);
@@ -481,7 +484,7 @@ const allParam = (p) => p !== '/' && p.split('/').slice(1).every((x) => x === ':
 const joinPath = (a, b) => normPath(`${a === '/' ? '' : a}/${b}`);
 
 // Aday yol (taban yolu ile birleşik ya da değil) ana rotalarla eşleşir mi? { route, prefix } | null
-function matchRoute(callPath, basePath, routes) {
+function matchRoute(callPath, basePath, routes, bound = false) {
   if (allParam(callPath)) return null;
   const bp = basePath && basePath !== '/' ? basePath : null;
   const cands = [{ p: callPath, joined: false }];
@@ -494,6 +497,12 @@ function matchRoute(callPath, basePath, routes) {
       if (rp === '/') continue;
       const ps = p.split('/').slice(1); const rs = rp.split('/').slice(1);
       const cut = ps.length - rs.length;
+      if (cut < 0 && bound && !(ps.length === 1 && ps[0] === ':p')) {
+        // Rota daha uzun: çağrı, rotanın sondaki segmentleriyle eşleşir; baştaki fazlalık bilinen önek olmalı.
+        const lead = `/${rs.slice(0, -cut).join('/')}`;
+        if (rs.length > ps.length && segEq(rs.slice(rs.length - ps.length).join('/'), ps.join('/')) && (PREFIX_OK.test(lead) || (bp && lead === bp) || (bp && lead.startsWith(bp) && PREFIX_OK.test(lead.slice(bp.length))))) return { route: r, prefix: lead };
+        continue;
+      }
       if (cut <= 0 || !segEq(ps.slice(cut).join('/'), rs.join('/'))) continue;
       const prefix = `/${ps.slice(0, cut).join('/')}`;
       const ok = (bp && prefix === bp) || PREFIX_OK.test(prefix) || (bp && prefix.startsWith(bp) && PREFIX_OK.test(prefix.slice(bp.length)));
@@ -539,7 +548,7 @@ function matchCalls(calls, facts, host, targetRoutes, own) {
   for (const c of calls) {
     const cand = candidate(c, facts, host, own);
     if (!cand) continue;
-    const m = matchRoute(c.path, cand.basePath, targetRoutes);
+    const m = matchRoute(c.path, cand.basePath, targetRoutes, !!c.base);
     const eff = cand.basePath ? joinPath(cand.basePath, c.path) : c.path;
     if (m) matched.push({ method: c.method, path: c.path, full: eff, route: routePath(m.route), prefix: m.prefix, file: c.file, line: c.line, hostBound: cand.hostBound || (!!host && baseInfo(c, facts).host === host), base: c.base, host: c.host });
     else rest.push({ method: c.method, path: c.path, file: c.file, line: c.line, base: c.base, host: c.host });
@@ -588,7 +597,7 @@ export function primaryHost({ url, primary, relatedFacts } = {}) {
       const hit = callsOf(rf).some((c) => {
         const bi = baseInfo(c, rf);
         if (bi.host !== h || bi.names.some((n) => THIRD_PARTY_BASE.test(n))) return false;
-        return !!matchRoute(c.path, bi.path, own);
+        return !!matchRoute(c.path, bi.path, own, true);
       });
       if (hit) return h;
     }
