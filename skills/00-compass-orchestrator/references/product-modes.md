@@ -7,6 +7,7 @@ Tarama `workspace.product_modes` (`modes[]`: `mode`, `confidence`, `evidence[]`;
 - Güvene göre değişen yalnız api ve pazaryeri sinyalleridir: `yüksek` güvende önem 2, `orta` güvende önem 1 ve metin "doğrula" ile biter. `mobile-no-deep-link` ve `i18n-no-hreflang` sabit 1; `mobile-no-store-link` sabit 2 (mobil güveni hep `yüksek`).
 - Bir kontrol `kontrol edilmedi` ise tür sorusu açılmaz: önce `--url` ile canlı vitrini oku, olmazsa sahibine sor.
 - `product_modes.unchecked[]` doluysa (ör. şema okunamadı) tür tespiti kısmidir: ajan türü **sahibine sorar** (KAPI 1), kodu okuyup tahmin etmez.
+- `modes[]` **boş** ve `unchecked[]` boşsa: tarayıcı hiçbir türün kanıtını bulmadı; bu "tür yok" demektir, "kontrol edilmedi" değil. Dosya ağacında bir türün açık kanıtı görürsen (ör. `app/docs/quickstart`, `/api/v1/` rotaları, `pubspec.yaml`) türü `override` ile yaz, kanıtı ekle ve sahibine teyit sorusu koy.
 - Sonuç `state.json` → `business_model.product_modes` alanına yazılır.
 
 ## api
