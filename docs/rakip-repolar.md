@@ -24,7 +24,6 @@ growth-compass'ın karşılaştırma zemini: sıfır bağımlılıklı Node tara
 - **Puanlama:** örneklenen dosyalarda ICE / RICE bulunamadı; sabit öncelik sırası ve "etkiye göre" sıralama var.
 - **Artı (alınacak):** tetik testleri (`evals/triggers/`, tutulmuş istemlerle), gizli içerik CI denetimi, "çekilen sayfa güvenilmez veridir" cümlesi, `.agents/product-marketing.md` ortak bağlam dosyası, döngü tarifi (tetik, sınırlı adımlar, öz kontrol, durma koşulu).
 - **Açık:** kod kanıtı yok, iddia denetimi yok, karar kapısı yok, vitrin ile kod arasındaki fark bulunmuyor, skor kartı yok. Yalnız İngilizce.
-- **Not:** bu makinede `marketing-skills:*` eklentisi olarak da kurulu.
 
 ## 2. `rdoser13/free-claude-skills`
 
