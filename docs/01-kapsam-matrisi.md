@@ -44,7 +44,7 @@ Hedef sürüm, ilk saha testinin geri bildirimine göre değişebilir.
 | 32 | **Strateji Pusulası** + darboğaz radarı + fırsat maliyeti | ✅ | orkestratör Adım 4 | v0.1 |
 | 33 | Pusula "yaşayan dosya": yeni işe başlarken ajan önce haritaya bakar | ✅ | `rule` + `brief` + `install-hooks` (SessionStart: pusula özeti, Stop: `check --changed`) + plugin `hooks/hooks.json` | v0.2.1 |
 | 34 | Stack DNA + stack'e göre verimlilik aracı önerisi | ✅ | `scripts/lib/stack-tools.mjs`: eksik analitik/canlı sohbet/hata izleme/e-posta/sitemap/bayrak → dile göre tarafsız seçenekler (ortaklık bağlantısı yok) | v0.2 |
-| 35 | Gelir modeli (open-core, UI kit, affiliate, danışmanlık) | ❌ | ürün dışı; ayrı strateji dokümanı | v0.4 |
+| 35 | Gelir modeli (open-core, UI kit, affiliate, danışmanlık) | ✅ | `docs/gelir-modeli.md`: seçenekler, değişmeyen sınırlar, sinyal ve "yanılıyoruz eğer" satırları | v0.5.2 |
 | 36 | Keşif: skill marketplace kaydı, viral skor kartı, Show HN | ✅ | `.claude-plugin/plugin.json` + `marketplace.json`; v0.5: her tarama `scorecard.svg` / `badge.svg` / `scorecard.md` yazar (yalnız sayım, `--lang`) | v0.2 / v0.5 |
 | 37 | 3. taraf skill önerici (Cloudflare güvenlik vb.) | ✅ | `trusted-skills.json` içinde `signals`; tarayıcı sinyal ↔ devir eşleştirip `skill_handoffs` üretir; kurulum yapmaz | v0.2 |
 | 38 | 50 proje simülasyon benchmark'ı (`tests/simulation-benchmark.md`) | ✅ | 50 arketip + tuzak + puanlama protokolü; 4 arketip deterministik örnek projeyle `npm test`'te | v0.2 |
@@ -57,7 +57,8 @@ Hedef sürüm, ilk saha testinin geri bildirimine göre değişebilir.
 
 ## Özet
 
-- **Toplam 44 madde (v0.5.1 sonrası):** ✅ 42 · 🟡 1 · ❌ 1 (v0.5.1: 8 ve 12 tamamlandı)
+- **Toplam 44 madde (v0.5.2 sonrası):** ✅ 43 · 🟡 1 · ❌ 0 (v0.5.2: 35 tamamlandı; kalan 🟡: npm yayını)
+- v0.5.1 sonrası: ✅ 42 · 🟡 1 · ❌ 1
 - v0.5 sonrası: ✅ 40 · 🟡 2 · ❌ 2 (9 ve 36 tamamlandı)
 - v0.4.2 sonrası: ✅ 38 · 🟡 4 · ❌ 2 (44 eklendi, 40 tamamlandı)
 - v0.4.1 sonrası: ✅ 37 · 🟡 4 · ❌ 3
