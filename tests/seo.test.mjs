@@ -553,3 +553,36 @@ test('seo-none: sıfır sinyal, tüm kontroller kontrol edilmedi', () => {
   seoSignals(a, add);
   assert.deepEqual(out, []);
 });
+
+// ---- Fix round 1: eylem/belirteç rotaları ve önekli tablo birleşmesi (uydurma örnekler) ----
+const wr = (p, file = 'routes/web.php:1') => ({ method: 'get', path: p, file, kind: 'web', auth: null });
+const LV = { frameworks: ['Laravel'] };
+
+test('eylem rotaları :p ile bitmiyorsa aday değil', () => {
+  const r = run(memCtx({}, ['/status/subscribe/{x}/confirm', '/two-factor/reset/{x}/cancel', '/orders/{x}/download'].map((p) => wr(p)), LV));
+  assert.equal(r.items.length, 0);
+});
+
+test('içerik dışı sözcük içeren rotalar aday değil', () => {
+  const paths = ['/webhooks/vendor/{x}', '/invitations/{x}', '/email-change/{x}/{y}', '/email/preferences/unsubscribe/{x}/{y}', '/reset-password/{x}', '/sso/{x}', '/tokens/{x}'];
+  const r = run(memCtx({}, paths.map((p) => wr(p)), LV));
+  assert.equal(r.items.length, 0, JSON.stringify(r.items.map((i) => i.route)));
+});
+
+test('içerik rotaları aday kalır', () => {
+  const r = run(memCtx({}, ['/integrations/{x}', '/blog/{x}', '/en/help/{x}', '/cities/{x}'].map((p) => wr(p)), LV));
+  for (const e of ['integration', 'blog', 'help', 'city']) assert.ok(by(r, e), e);
+});
+
+test('önekli tablo rota varlığıyla birleşir (önek ve kök)', () => {
+  const schema = [tbl('blog_posts', 'database/migrations/2024_01_01_000001_create_blog_posts_table.php:1')];
+  const a = run(memCtx({}, [wr('/blog/{x}')], LV, schema));
+  assert.equal(a.items.length, 1);
+  assert.equal(a.items[0].entity, 'blog'); assert.deepEqual(a.items[0].sources, ['route', 'table']); assert.equal(a.items[0].published, true);
+  const b = run(memCtx({}, [wr('/posts/{x}')], LV, schema));
+  assert.equal(b.items.length, 1);
+  assert.equal(b.items[0].entity, 'post'); assert.deepEqual(b.items[0].sources, ['route', 'table']);
+  const sig = [];
+  seoSignals({ pseo: { items: a.items }, checks: [] }, (id) => sig.push(id));
+  assert.ok(!sig.includes('pseo-unpublished-entity'));
+});
