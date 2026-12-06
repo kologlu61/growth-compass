@@ -1164,6 +1164,11 @@ function seoMd(seo) {
   const items = seo.pseo.items;
   const ok = items.filter((c) => c.public === 'kanıtlı');
   out.push(`- pSEO adayı: ${items.length} (kanıtlı ${ok.length}, yayında ${items.filter((c) => c.published === true).length}, JSON-LD'li ${items.filter((c) => (c.jsonld_types || []).length).length})${seo.pseo.truncated ? ' · liste kısaltıldı' : ''}`);
+  if (seo.geo) {
+    const g = seo.geo;
+    out.push(`- GEO (AI arama botları): llms.txt ${g.llms_txt ? `\`${g.llms_txt}\`` : 'yok'} · robots.txt ${g.robots_txt ? `\`${g.robots_txt}\`` : 'yok'}${g.all_crawlers_blocked ? ' · **tüm botlar engelli**' : ''}${g.ai_crawlers_blocked.length ? ` · engellenen AI botu: ${g.ai_crawlers_blocked.join(', ')}` : ''}`);
+    for (const k of g.coverage.skipped) out.push(`  - kapsam: ${k.part} — ${k.reason}`);
+  }
   for (const c of seo.checks) out.push(`- ${c.check}: ${c.status}${c.reason ? ` — ${c.reason}` : ''}`);
   return out.join('\n');
 }
