@@ -25,12 +25,12 @@ test('çıktı dosyası sembolik bağ ise hedefin üzerine yazılmaz', () => {
   assert.equal(fs.readFileSync(victim, 'utf8'), 'ORIGINAL');
 });
 
-test('normal klasörde tarama üç çıktıyı yazar', () => {
+test('normal klasörde tarama beş çıktıyı yazar (kart dosyaları dahil)', () => {
   const repo = tmp();
   fs.writeFileSync(path.join(repo, 'package.json'), '{"dependencies":{"next":"15","react":"19"}}');
   execFileSync(process.execPath, [SCAN, '--root', repo, '--quiet']);
   const out = fs.readdirSync(path.join(repo, '.growth-context')).sort();
-  assert.deepEqual(out, ['code-map.json', 'code-map.summary.md', 'evidence-index.json']);
+  assert.deepEqual(out, ['badge.svg', 'code-map.json', 'code-map.summary.md', 'evidence-index.json', 'scorecard.md', 'scorecard.svg']);
   const map = JSON.parse(fs.readFileSync(path.join(repo, '.growth-context', 'code-map.json'), 'utf8'));
   assert.ok(map.workspace.stack.frameworks.includes('Next.js'));
 });
