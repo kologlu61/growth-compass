@@ -63,8 +63,8 @@ const COVERED_BY_EVENTS = /\.(?:tsx?|jsx?|vue|php|py|dart)$/i;
 const langOf = (f) => Object.keys(CODE_EXT).find((k) => CODE_EXT[k].test(f)) || null;
 const ENV_FILE = /(^|\/)\.env[\w.-]*$/;
 const MANIFEST = /(^|\/)(package\.json|pubspec\.yaml|Gemfile|go\.mod|composer\.json|requirements[\w.-]*\.txt|Podfile|build\.gradle(\.kts)?|pyproject\.toml)$/;
-const COMPILED = /\.min\.|\.bundle\.js$|(^|\/)public\/(build|assets|js)\//;
-const TEST_CODE = /(^|\/)(?:tests?|__tests__|spec|e2e|benchmarks?|fixtures?|mocks?|__mocks__|stories)\/|\.(?:test|spec|stories|bench)\.[a-z]+$|(^|\/)smoke[-_]test/i;
+export const COMPILED = /\.min\.|\.bundle\.js$|(^|\/)public\/(build|assets|js)\//;
+export const TEST_CODE = /(^|\/)(?:tests?|__tests__|spec|e2e|benchmarks?|fixtures?|mocks?|__mocks__|stories)\/|\.(?:test|spec|stories|bench)\.[a-z]+$|(^|\/)smoke[-_]test/i;
 const LONG_LINE_LEN = 5000;
 // Doğrusal tarama: 5000 karakterden uzun satır var mı (erken çıkış).
 const hasLongLine = (t) => {

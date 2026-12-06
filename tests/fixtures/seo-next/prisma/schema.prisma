@@ -1,0 +1,26 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Integration {
+  id   String @id
+  slug String @unique
+  name String
+}
+
+model Template {
+  id    String @id
+  title String
+}
+
+model Invoice {
+  id     String @id
+  userId String
+  amount Int
+}
+
+model City {
+  id   String @id
+  name String
+}
