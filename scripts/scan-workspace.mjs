@@ -890,7 +890,7 @@ function scan(base, role, opts = {}) {
   let depsText = '';
   for (const f of files.filter((x) => /(^|\/)(package\.json|composer\.json|requirements[^/]*\.txt|pyproject\.toml|go\.mod|Gemfile)$/.test(x) && !x.includes('/fixtures/'))) depsText += (read(base, f) || '') + '\n';
   for (const f of surfaces.marketing.concat(files.filter((x) => /(^|\/)(app|main|layout|_app|_document|root)\.(tsx|jsx|blade\.php)$|views\/layouts\/|PublicLayout/.test(x)))) depsText += (read(base, f) || '').slice(0, 20000) + '\n';
-  const toolRecs = recommendTools({ stack, depsText, analyticsEventCount: events.length, flagCount: flags.length, files: files.filter((x) => /sitemap|status/i.test(path.basename(x))) });
+  const toolRecs = recommendTools({ stack, depsText, analyticsEventCount: events.length, flagCount: flags.length, files: files.filter((x) => /sitemap|status/i.test(path.basename(x))), contactText: depsText });
   const texts = collectTexts({ i18nRaw: i18n._raw, marketingFiles: surfaces.marketing, panelFiles: panelSurfaces ? panelSurfaces.pages.map((p) => p.file) : [], rd: rdB, stack });
   delete i18n._raw;
   return {

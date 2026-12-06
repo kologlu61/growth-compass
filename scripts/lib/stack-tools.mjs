@@ -32,12 +32,14 @@ const TOOLS = {
   feature_flags: { why: 'Özellik bayrağı altyapısı bulunamadı; vitrin görünürlüğünü koddaki gerçek duruma bağlamak (canlı/kapalı) zorlaşır.', js: ['PostHog flags', 'GrowthBook'], php: ['laravel/pennant'], any: ['GrowthBook', 'Unleash'] },
 };
 
-export function recommendTools({ stack, depsText, analyticsEventCount, flagCount, files }) {
+export function recommendTools({ stack, depsText, analyticsEventCount, flagCount, files, contactText = '' }) {
   const hay = depsText;
   const fileHay = files.join('\n');
   const lang = stack.languages.includes('php') ? 'php' : stack.languages.includes('python') ? 'python' : stack.languages.includes('javascript/typescript') ? 'js' : 'any';
   const present = Object.fromEntries(Object.entries(DETECT).map(([k, re]) => [k, re.test(hay) || (['sitemap', 'status_page'].includes(k) && re.test(fileHay))]));
   if (analyticsEventCount > 0) present.analytics = true;
+  // Doğrudan iletişim hattı (WhatsApp, telefon) da bir canlı kanal: yerel hizmet ve satış odaklı vitrinlerde doğru kanal budur.
+  if (/wa\.me\/|api\.whatsapp\.com|whatsapp:\/\/|href=["'{`]*tel:/i.test(contactText)) present.live_chat = true;
   if (flagCount >= 5) present.feature_flags = true;
   const recs = [];
   for (const need of ['analytics', 'live_chat', 'error_tracking', 'email', 'sitemap', 'feature_flags']) {
