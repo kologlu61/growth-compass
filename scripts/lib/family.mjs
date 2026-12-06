@@ -64,7 +64,20 @@ const langOf = (f) => Object.keys(CODE_EXT).find((k) => CODE_EXT[k].test(f)) || 
 const ENV_FILE = /(^|\/)\.env[\w.-]*$/;
 const MANIFEST = /(^|\/)(package\.json|pubspec\.yaml|Gemfile|go\.mod|composer\.json|requirements[\w.-]*\.txt|Podfile|build\.gradle(\.kts)?|pyproject\.toml)$/;
 const COMPILED = /\.min\.|\.bundle\.js$|(^|\/)public\/(build|assets|js)\//;
-const LONG_LINE = /[^\n]{5001}/;
+const LONG_LINE_LEN = 5000;
+// Doğrusal tarama: 5000 karakterden uzun satır var mı (erken çıkış).
+const hasLongLine = (t) => {
+  let i = 0;
+  while (i < t.length) {
+    const nl = t.indexOf('\n', i);
+    const end = nl === -1 ? t.length : nl;
+    if (end - i > LONG_LINE_LEN) return true;
+    if (nl === -1) return false;
+    i = nl + 1;
+  }
+  return false;
+};
+const TEMPLATE_EXT = /\.(?:html?|erb|twig|blade\.php)$/i;
 const METHODS = 'get|post|put|patch|delete|head|options|request';
 
 const mkLine = (t) => {
@@ -301,11 +314,9 @@ function scanErrorCodes(F, f, t, line) {
   }
 }
 
-const readable = (f, rd) => {
-  if (!isEvidencePath(f) || COMPILED.test(f)) return null;
-  const t = rd(f);
-  return typeof t === 'string' && !LONG_LINE.test(t) ? t : null;
-};
+const isCodePath = (f) => Object.values(CODE_EXT).some((re) => re.test(f)) || Object.values(UNSUPPORTED_EXT).some((re) => re.test(f));
+// Yoldan karar: yalnız kod, şablon, manifest ve env dosyaları okunur (ikili dosyalara rd çağrılmaz).
+const relevantPath = (f) => isCodePath(f) || TEMPLATE_EXT.test(f) || MANIFEST.test(f) || ENV_FILE.test(f);
 
 function resolveBases(F) {
   const byName = (n, file) => F.bases.find((b) => b.name === n && b.file === file) || F.bases.find((b) => b.name === n);
@@ -332,11 +343,12 @@ export function collectFacts(files = [], rd = () => null, { routes = [] } = {}) 
   const unreadable = [];
   const unsupported = new Map();
   const uncovered = new Set();
-  const isCode = (f) => Object.values(CODE_EXT).some((re) => re.test(f)) || Object.values(UNSUPPORTED_EXT).some((re) => re.test(f));
   for (const f of files) {
-    const t = readable(f, rd);
-    if (ENV_FILE.test(f) && isEvidencePath(f)) { const e = rd(f); if (typeof e === 'string') scanBases(F, f, e, null, mkLine(e)); continue; }
-    if (t == null) { if (isEvidencePath(f) && !COMPILED.test(f) && isCode(f) && rd(f) == null) unreadable.push(f); continue; }
+    if (!relevantPath(f) || !isEvidencePath(f) || COMPILED.test(f)) continue;
+    const t = rd(f);
+    if (ENV_FILE.test(f)) { if (typeof t === 'string') scanBases(F, f, t, null, mkLine(t)); continue; }
+    if (typeof t !== 'string') { if (isCodePath(f)) unreadable.push(f); continue; }
+    if (hasLongLine(t)) continue;
     const line = mkLine(t);
     if (MANIFEST.test(f)) { scanManifest(F, A, f, t); continue; }
     const lang = langOf(f);
@@ -764,7 +776,7 @@ export function paywallCheck(ctxs, facts, bridge, { label = 'r1' } = {}) {
     if (!CODE_FILE.test(f) || !isEvidencePath(f) || COMPILED.test(f) || TEST_FILE.test(f)) continue;
     const t = rel.rd(f);
     if (typeof t !== 'string') { unread.push(f); continue; }
-    if (LONG_LINE.test(t)) continue;
+    if (hasLongLine(t)) continue;
     for (const [c, re] of res0) {
       if (res.has(c)) continue;
       const m = re.exec(t);
