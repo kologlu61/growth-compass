@@ -76,3 +76,14 @@ test('Inertia Pages/ (büyük harf) sayfa sayılır; hiç yüzey yoksa uyarı', 
   const sig = scanFull(e).map.workspace.quick_signals.map((q) => q.id);
   assert.ok(sig.includes('no-surfaces'), JSON.stringify(sig));
 });
+
+test('roller: tek satırlık Prisma enum ve Laravel migration enum sütunu', async () => {
+  const { extractRoles } = await import('../scripts/lib/modes.mjs');
+  const map = {
+    'prisma/schema.prisma': 'model User { id Int @id\n role Role }\nenum Role { OWNER HR_ADMIN HR_VIEWER MANAGER }\n',
+    'database/migrations/2025_01_01_000001_create_users_table.php': "<?php\nSchema::create('users', function (Blueprint $t) {\n  $t->enum('role', ['admin', 'advisor'])->default('advisor');\n});\n",
+  };
+  const r = extractRoles(Object.keys(map), (f) => map[f]);
+  assert.ok(r.some((x) => x.values.join() === 'OWNER,HR_ADMIN,HR_VIEWER,MANAGER'), JSON.stringify(r));
+  assert.ok(r.some((x) => x.values.join() === 'admin,advisor'), JSON.stringify(r));
+});

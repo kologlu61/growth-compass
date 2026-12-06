@@ -148,12 +148,14 @@ export function extractRoles(files, rd) {
       const union = t.match(/type\s+\w*Role\w*\s*=\s*((?:\s*\|?\s*['"][\w-]+['"])+)/);
       push(f, cases.length ? cases : union ? wordsIn(union[1]) : []);
     }
+    // Laravel migration: $t->enum('role', ['admin', 'advisor'])
+    if (ext === 'php') for (const m of t.matchAll(/->enum\(\s*['"](\w+)['"]\s*,\s*\[([^\]]*)\]/g)) if (ROLE_NAME.test(m[1])) push(f, wordsIn(m[2]));
     if (/^(prisma|tsx?|php|dart)$/.test(ext)) {
       for (const m of t.matchAll(/\benum\s+(\w+)\s*(?::\s*\w+\s*)?(?:implements[^{]*)?\{/g)) {
         if (!ROLE_NAME.test(m[1]) || baseWords(m[1]).some((w) => NOT_ROLE_WORDS.has(w))) continue;
         const open = m.index + m[0].length - 1; const body = t.slice(open + 1, closeAt(t, open, '{', '}'));
         if (ext === 'php') push(f, [...body.matchAll(/case\s+(\w+)\s*(?:=\s*['"]([\w-]+)['"])?/g)].map((x) => x[2] || x[1]));
-        else push(f, enumValues(body));
+        else push(f, ext === 'prisma' ? body.replace(/\/\/.*$/gm, '').split(/\s+/).filter((x) => /^\w+$/.test(x)) : enumValues(body));
       }
     }
     if (ext === 'py') {
