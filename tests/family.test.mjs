@@ -197,3 +197,41 @@ test('fixtureCtx: varsayılan stack, rotalar ve şema', () => {
   assert.equal(c.routes.length, 1); assert.deepEqual(c.files, [...c.files].sort());
   assert.equal(c.rd('nope'), null);
 });
+
+test('fix1: başka dosyada oluşturulan istemci ile çağrılar bağlanır', () => {
+  const f = facts({
+    'lib/api.ts': "export const api = axios.create({ baseURL: 'https://core.x.dev' });",
+    'features/boards.ts': "api.get('/v2/boards');\nmap.get('/nope');\napi.post(`/v2/boards/${id}/exports`);",
+    'lib/dio.dart': "final dio = Dio(BaseOptions(baseUrl: 'https://d.x.dev'));",
+    'lib/b.dart': "await dio.get('/me');",
+    'lib/c.rb': "conn = Faraday.new(url: 'https://r.x.dev')",
+    'lib/d.rb': "conn.get('/u')",
+  });
+  const by = (p) => f.calls.find((c) => c.path === p);
+  assert.deepEqual([by('/v2/boards').base, by('/v2/boards').host, by('/v2/boards').file], ['api', 'core.x.dev', 'features/boards.ts']);
+  assert.equal(by('/v2/boards/:p/exports').method, 'POST');
+  assert.equal(by('/nope'), undefined);
+  assert.equal(by('/me').host, 'd.x.dev');
+  assert.deepEqual([by('/u').base, by('/u').host], ['conn', 'r.x.dev']);
+});
+
+test('fix2: hata kodu yanlış pozitifleri', () => {
+  const codes = (src) => facts({ 'a.js': src }).errorCodes.map((e) => e.code);
+  assert.deepEqual(codes('class PlanController {}'), []);
+  assert.deepEqual(codes("res.json({ type: 'card' });\nconst x = { status: 'trial', type: 'plan', code: 'trial' };"), []);
+  assert.deepEqual(codes('class PlanLimitExceeded extends Error {}'), ['plan_limit_exceeded']);
+  assert.deepEqual(codes('throw new PlanLimitExceeded();'), ['plan_limit_exceeded']);
+  assert.deepEqual(codes('class PlanController extends BaseController {}'), []);
+  assert.deepEqual(codes("res.json({ code: 'trial_expired' });\nres.json({ code: 'upgrade_required' });\nres.json({ code: 'plan_seat_limit' });"), ['trial_expired', 'upgrade_required', 'plan_seat_limit']);
+  assert.deepEqual(facts({ 'a.py': 'class PlanLimitReached(Exception):\n  pass\nraise PlanLimitReached' }).errorCodes.map((e) => e.code), ['plan_limit_reached', 'plan_limit_reached']);
+});
+
+test('fix3: devre dışı bayrağı yalnız sabit adlarında', () => {
+  const dis = (src) => facts({ 'a.js': src }).analytics.disabled.map((d) => d.kind);
+  assert.deepEqual(dis('const ANALYTICS_ENABLED = false'), ['flag']);
+  assert.deepEqual(dis('const telemetryEnabled = false'), ['flag']);
+  assert.deepEqual(dis('final bool trackingOn = false;'), ['flag']);
+  assert.deepEqual(dis('const prefs = { trackingConsent: false };\nanalyticsOptIn: false,\nconst o = { analyticsEnabled: false };'), []);
+  assert.deepEqual(dis('const X = process.env.TELEMETRY ?? false'), []);
+  assert.deepEqual(dis('const TRACKING = false || process.env.T'), []);
+});
