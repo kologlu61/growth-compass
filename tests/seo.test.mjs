@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { entityName, pseoCandidates } from '../scripts/lib/seo.mjs';
+import { entityName, pseoCandidates, codeJsonLd, jsonldPresenceCheck, pseoJsonLdCheck, pseoSitemapCheck, jsonldConsistencyCheck, reachJsonLd, analyzeSeo, seoSignals } from '../scripts/lib/seo.mjs';
 import { fixtureCtx } from './helpers/family-ctx.mjs';
 
 // scan-workspace.mjs içindeki classifySurface'in kopyası (modül dışa aktarmıyor).
@@ -259,4 +259,297 @@ test('üst sınır 25 ve sıralama', () => {
 test('seo-none: aday yok', () => {
   const r = run(fixtureCtx('seo-none', [pageRoute('/dashboard', 'app/dashboard/page.tsx', true), { method: 'handler', path: '/app/api/users', file: 'app/api/users/route.ts', kind: 'api' }], { stack: NEXT }));
   assert.deepEqual(r, { items: [], truncated: 0, skipped: [] });
+});
+
+// ================= v0.5 Görev 2: JSON-LD, kontroller, analyzeSeo, sinyaller =================
+const nextCtx = () => fixtureCtx('seo-next', nextRoutes(), { stack: NEXT, schema: nextSchema() });
+const laravelRoutes = () => [
+  { method: 'get', path: '/cities/{city}', file: 'routes/web.php:5', kind: 'web', auth: null, page: 'resources/views/cities/show.blade.php' },
+  { method: 'get', path: '/account/{id}', file: 'routes/web.php:8', kind: 'web', auth: true, page: 'resources/views/account/show.blade.php' },
+];
+const laravelCtx = () => fixtureCtx('seo-laravel', laravelRoutes(), { stack: LARAVEL, schema: ['cities', 'failed_jobs', 'email_templates', 'tags'].map((n, i) => tbl(n, `database/migrations/2024_01_01_00000${i + 1}_create_${n}_table.php`)) });
+const noneCtx = () => fixtureCtx('seo-none', [pageRoute('/dashboard', 'app/dashboard/page.tsx', true), { method: 'handler', path: '/app/api/users', file: 'app/api/users/route.ts', kind: 'api' }], { stack: NEXT });
+const wsOf = (ctx) => ({ surfaces: { marketing: { count: 0, files: ctx.files.filter((f) => /\.(tsx|jsx|vue|svelte|astro|blade\.php)$/.test(f) && classifySurface(f) === 'marketing') } } });
+const analyze = (ctx, extra = {}) => analyzeSeo({ primary: { ws: wsOf(ctx), ctx }, landing: null, liveSite: null, classifySurface, ...extra });
+const chkOf = (seo, name) => seo.checks.find((c) => c.check === name);
+const liveOf = (pages) => ({ pages: pages.map((p, i) => ({ url: `https://x.test/p${i}`, status: 200, ...p })) });
+const LD = (o = {}) => ({ types: [], offers: [], rating: null, has_review_text: false, parse_errors: 0, ...o });
+
+test('codeJsonLd: seo-next integrations literal alanlar', () => {
+  const r = codeJsonLd(nextCtx(), classifySurface);
+  assert.equal(r.length, 1);
+  assert.equal(r[0].file, 'app/integrations/[slug]/page.tsx');
+  assert.ok(r[0].types.includes('SoftwareApplication'));
+  assert.equal(r[0].fields.price, 29);
+  assert.equal(r[0].fields.currency, 'USD');
+  assert.equal(r[0].fields.rating_value, 4.9);
+  assert.equal(r[0].fields.review_count, 120);
+});
+
+test('codeJsonLd: Blade bloğu dinamik, @@context/@@type tanınır', () => {
+  const r = codeJsonLd(laravelCtx(), classifySurface);
+  assert.equal(r.length, 1);
+  assert.equal(r[0].dynamic, true);
+  assert.deepEqual(r[0].types, ['Place']);
+});
+
+test('codeJsonLd: değişken değer dinamik olur', () => {
+  const m = memCtx({ 'app/a.tsx': `const ld = { '@context': 'https://schema.org', '@type': 'Product', offers: { price: plan.price, priceCurrency: 'USD' }, aggregateRating: { ratingValue: avg, reviewCount: 5 } };` });
+  const r = codeJsonLd(m, classifySurface)[0];
+  assert.equal(r.fields.price, 'dinamik');
+  assert.equal(r.fields.rating_value, 'dinamik');
+  assert.equal(r.fields.review_count, 5);
+  assert.equal(r.dynamic, true);
+});
+
+test('codeJsonLd: schema-dts içe aktaran dosya sayılır, @context\'siz düz @type nesnesi sayılmaz', () => {
+  const m = memCtx({
+    'lib/ld.ts': `import type { Product, WithContext } from 'schema-dts';\nexport const p: Product = { '@type': 'Product' };`,
+    'lib/plain.ts': `export const x = { '@type': 'Thing', name: 'a' };`,
+  });
+  const r = codeJsonLd(m, classifySurface);
+  assert.deepEqual(r.map((x) => x.file), ['lib/ld.ts']);
+  assert.deepEqual(r[0].types, ['Product']);
+});
+
+test('codeJsonLd: test kodu ve kanıt dışı dosya sayılmaz; okunamayan atlanır', () => {
+  const body = `<script type="application/ld+json">{"@context":"https://schema.org","@type":"Thing"}</script>`;
+  const m = memCtx({ 'tests/a.tsx': body, 'app/a.test.tsx': body, 'app/big.tsx': null, 'app/ok.tsx': body });
+  assert.deepEqual(codeJsonLd(m, classifySurface).map((x) => x.file), ['app/ok.tsx']);
+});
+
+test('jsonld_presence: seo-next var', () => {
+  const ctx = nextCtx();
+  const a = analyze(ctx);
+  assert.equal(chkOf(a, 'jsonld_presence').status, 'var');
+});
+
+test('jsonld_presence: vitrinsiz repo kontrol edilmedi', () => {
+  const c = jsonldPresenceCheck({ codeLd: [], liveSite: null, storefrontFiles: [] });
+  assert.equal(c.status, 'kontrol edilmedi');
+  assert.match(c.reason, /vitrin/);
+  assert.notEqual(c.applicable, false);
+  assert.equal(chkOf(analyze(noneCtx()), 'jsonld_presence').status, 'kontrol edilmedi');
+});
+
+test('jsonld_presence: vitrin dosyası var ama JSON-LD yoksa yok; canlı sayfa kanıtı var yapar', () => {
+  assert.equal(jsonldPresenceCheck({ codeLd: [], liveSite: null, storefrontFiles: ['app/(marketing)/page.tsx'] }).status, 'yok');
+  assert.equal(jsonldPresenceCheck({ codeLd: [], liveSite: liveOf([{ jsonld: LD() }]), storefrontFiles: [] }).status, 'yok');
+  assert.equal(jsonldPresenceCheck({ codeLd: [], liveSite: liveOf([{ jsonld: LD({ types: ['Organization'] }) }]), storefrontFiles: [] }).status, 'var');
+  assert.equal(jsonldPresenceCheck({ codeLd: [], liveSite: { error: 'x' }, storefrontFiles: [] }).status, 'kontrol edilmedi');
+  assert.equal(jsonldPresenceCheck({ codeLd: [{ file: 'a.tsx' }], liveSite: null, storefrontFiles: ['a.tsx'] }).status, 'var');
+});
+
+test('pseo_jsonld: seo-next yok, detail.missing içinde template', () => {
+  const a = analyze(nextCtx());
+  const c = chkOf(a, 'pseo_jsonld');
+  assert.equal(c.status, 'yok');
+  assert.ok(c.detail.missing.includes('template'));
+  assert.ok(!c.detail.missing.includes('integration'));
+});
+
+test('belirsiz aday kontrole girmez: changelog missing listesinde yok', () => {
+  const a = analyze(nextCtx());
+  assert.ok(!chkOf(a, 'pseo_jsonld').detail.missing.includes('changelog'));
+  assert.ok(!(chkOf(a, 'pseo_sitemap').detail?.missing || []).includes('changelog'));
+});
+
+test('analyzeSeo: aday şablonunun JSON-LD türleri jsonld_types alanına dolar', () => {
+  const a = analyze(nextCtx());
+  const i = a.pseo.items.find((x) => x.entity === 'integration');
+  assert.ok(i.jsonld_types.includes('SoftwareApplication'));
+  assert.deepEqual(a.pseo.items.find((x) => x.entity === 'template').jsonld_types, []);
+  assert.equal(a.pseo.truncated, 0);
+});
+
+const sharedFiles = (importLine) => ({
+  'app/(marketing)/templates/[id]/page.tsx': `${importLine}\nexport default function P(){ return <main/> }`,
+  'app/components/JsonLd.tsx': `export default function JsonLd({ data }) { return <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(data) }} /> }`,
+});
+const tplRoutes = [pageRoute('/templates/[id]', 'app/(marketing)/templates/[id]/page.tsx')];
+const tplCtx = (files) => memCtx(files, tplRoutes);
+
+test('paylaşılan bileşene ulaşan aday var sayılır; ulaşmayan kontrol edilmedi', () => {
+  const ok = analyze(tplCtx(sharedFiles(`import JsonLd from '../../../components/JsonLd';`)));
+  assert.equal(chkOf(ok, 'pseo_jsonld').status, 'var');
+  assert.ok(ok.pseo.items[0].jsonld_types.length === 0);
+  const no = analyze(tplCtx(sharedFiles(`import x from 'react';`)));
+  const c = chkOf(no, 'pseo_jsonld');
+  assert.equal(c.status, 'kontrol edilmedi');
+  assert.match(c.reason, /bileşen/);
+  assert.ok(no.coverage.skipped.some((s) => s.part === 'seo:pseo_jsonld'));
+});
+
+test('kök düzen sayılır: app/layout.tsx içindeki JSON-LD altındaki şablonlara ulaşır', () => {
+  const files = { ...sharedFiles(`import x from 'react';`), 'app/layout.tsx': `export default function L({children}){ return <html><script type="application/ld+json">{"@context":"https://schema.org","@type":"Organization"}</script>{children}</html> }` };
+  const a = analyze(tplCtx(files));
+  assert.equal(chkOf(a, 'pseo_jsonld').status, 'var');
+  assert.deepEqual(a.pseo.items[0].jsonld_types, ['Organization']);
+});
+
+test('pseo_jsonld: aday yoksa applicable false ve kapsama yazılmaz', () => {
+  const a = analyze(noneCtx());
+  const c = chkOf(a, 'pseo_jsonld');
+  assert.equal(c.status, 'kontrol edilmedi');
+  assert.equal(c.applicable, false);
+  assert.match(c.reason, /^uygulanamaz/);
+  assert.deepEqual(a.coverage.skipped.filter((s) => s.part === 'seo:pseo_jsonld' || s.part === 'seo:pseo_sitemap'), []);
+});
+
+test('pseo_sitemap: seo-next yok', () => {
+  const c = chkOf(analyze(nextCtx()), 'pseo_sitemap');
+  assert.equal(c.status, 'yok');
+  assert.ok(c.detail.missing.includes('template'));
+});
+
+test('pseo_sitemap: seo-laravel yalnız bağımlılık üreticisi → kontrol edilmedi ve kapsama yazılır', () => {
+  const a = analyze(laravelCtx());
+  const c = chkOf(a, 'pseo_sitemap');
+  assert.equal(c.status, 'kontrol edilmedi');
+  assert.notEqual(c.applicable, false);
+  assert.ok(a.coverage.skipped.some((s) => s.part === 'seo:pseo_sitemap'));
+});
+
+test('pseo_sitemap: hepsi var ise var; yayında kanıtlı aday yoksa applicable false', () => {
+  assert.equal(pseoSitemapCheck([{ entity: 'a', published: true, public: 'kanıtlı', sitemap: 'var' }]).status, 'var');
+  const none = pseoSitemapCheck([{ entity: 'a', published: false, public: null, sitemap: 'bilinmiyor' }, { entity: 'b', published: true, public: 'belirsiz', sitemap: 'yok' }]);
+  assert.equal(none.status, 'kontrol edilmedi');
+  assert.equal(none.applicable, false);
+});
+
+test('jsonld_consistency: seo-next rating_hardcoded ve rating_without_reviews, sonuç yok', () => {
+  const a = analyze(nextCtx());
+  const c = chkOf(a, 'jsonld_consistency');
+  assert.equal(c.status, 'yok');
+  const kinds = c.detail.issues.map((i) => i.kind);
+  assert.ok(kinds.includes('rating_hardcoded'));
+  assert.ok(kinds.includes('rating_without_reviews'));
+  assert.ok(!kinds.includes('price_not_visible'));
+});
+
+test('jsonld_consistency: yorum kaynağı varsa rating_without_reviews yok', () => {
+  const ctx = nextCtx();
+  ctx.schema = [...ctx.schema, tbl('reviews', 'prisma/schema.prisma:20')];
+  const kinds = chkOf(analyze(ctx), 'jsonld_consistency').detail.issues.map((i) => i.kind);
+  assert.ok(!kinds.includes('rating_without_reviews'));
+  assert.ok(kinds.includes('rating_hardcoded'));
+  const dep = memCtx({ 'package.json': '{"dependencies":{"@yotpo/widget":"1"}}', 'app/a.tsx': `<script type="application/ld+json">{"@context":"https://schema.org","aggregateRating":{"ratingValue": avg}}</script>` });
+  assert.equal(chkOf(analyze(dep), 'jsonld_consistency').status, 'kontrol edilmedi');
+});
+
+test('jsonld_consistency: canlı sayfada görünmeyen fiyat price_not_visible', () => {
+  const c = jsonldConsistencyCheck({ codeLd: [], liveSite: liveOf([{ jsonld: LD({ types: ['Product'], offers: [{ price: 29, currency: 'USD', visible: false }] }) }]), reviewSource: null });
+  assert.equal(c.status, 'yok');
+  assert.equal(c.detail.issues[0].kind, 'price_not_visible');
+  assert.equal(c.detail.issues[0].value, 29);
+});
+
+test('jsonld_consistency: canlı rating, sayfada yorum metni yoksa rating_without_reviews', () => {
+  const mk = (has) => jsonldConsistencyCheck({ codeLd: [], liveSite: liveOf([{ jsonld: LD({ types: ['Product'], rating: { value: 4.8, count: 10 }, has_review_text: has }) }]), reviewSource: null });
+  assert.equal(mk(false).status, 'yok');
+  assert.equal(mk(true).status, 'var');
+});
+
+test('jsonld_consistency: Blade yalnız dinamik, canlı site yok → kontrol edilmedi', () => {
+  const a = analyze(laravelCtx());
+  const c = chkOf(a, 'jsonld_consistency');
+  assert.equal(c.status, 'kontrol edilmedi');
+  assert.notEqual(c.applicable, false);
+  assert.match(c.reason, /çalışma zamanı/);
+  assert.ok(a.coverage.skipped.some((s) => s.part === 'seo:jsonld_consistency'));
+});
+
+test('jsonld_consistency: JSON-LD hiç yoksa applicable false; visible null uyuşmazlık sayılmaz', () => {
+  const none = chkOf(analyze(noneCtx()), 'jsonld_consistency');
+  assert.equal(none.applicable, false);
+  assert.match(none.reason, /^uygulanamaz/);
+  const nul = jsonldConsistencyCheck({ codeLd: [], liveSite: liveOf([{ jsonld: LD({ types: ['Product'], offers: [{ price: 29, currency: 'USD', visible: null }] }) }]), reviewSource: null });
+  assert.equal(nul.status, 'kontrol edilmedi');
+  assert.equal(nul.applicable, undefined);
+});
+
+test('analyzeSeo: dört kontrol sabit sırada, kapsam seo: öneki, jsonld özeti', () => {
+  const a = analyze(nextCtx(), { liveSite: liveOf([{ jsonld: LD({ types: ['Organization'] }) }, { jsonld: LD() }]) });
+  assert.deepEqual(a.checks.map((c) => c.check), ['jsonld_presence', 'pseo_jsonld', 'pseo_sitemap', 'jsonld_consistency']);
+  assert.ok(a.coverage.skipped.every((s) => /^seo:/.test(s.part)));
+  assert.equal(a.jsonld.live_pages, 1);
+  assert.equal(a.jsonld.code.length, 1);
+  assert.ok(Array.isArray(a.pseo.items));
+});
+
+test('analyzeSeo: canlı sitemap adayı kanıtlar, landing kanıtı l: öneki alır', () => {
+  const landing = memCtx({ 'app/(marketing)/templates/[id]/page.tsx': 'x' }, tplRoutes);
+  const a = analyze(memCtx({}, []), { landing: { ws: wsOf(landing), ctx: landing } });
+  assert.equal(a.pseo.items[0].template, 'l:app/(marketing)/templates/[id]/page.tsx');
+  assert.equal(chkOf(a, 'pseo_jsonld').status, 'yok');
+  const landing2 = memCtx({ 'app/(marketing)/templates/[id]/page.tsx': 'x', 'app/layout.tsx': `<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite"}</script>` }, tplRoutes);
+  const b = analyze(memCtx({}, []), { landing: { ws: wsOf(landing2), ctx: landing2 } });
+  assert.equal(chkOf(b, 'pseo_jsonld').status, 'var');
+  assert.ok(b.jsonld.code[0].file.startsWith('l:'));
+});
+
+test('reachJsonLd: jsonld_types doldurur ve durum Map döner', () => {
+  const ctx = nextCtx();
+  const items = pseoCandidates({ ctx, landingCtx: null, classifySurface, stack: ctx.stack }).items;
+  const reach = reachJsonLd({ candidates: items, ctx, landingCtx: null, codeLd: codeJsonLd(ctx, classifySurface), classifySurface });
+  assert.equal(reach.get('integration'), 'var');
+  assert.equal(reach.get('template'), 'yok');
+  assert.equal(pseoJsonLdCheck(items, reach).status, 'yok');
+});
+
+const mkSeo = (over = {}) => ({ pseo: { items: [] }, checks: [], ...over });
+const collect = () => { const out = []; return { out, add: (id, severity, text, evidence) => out.push({ id, severity, text, evidence }) }; };
+
+test('seoSignals: seo-next dört sinyal de çıkar (City yayında değil)', () => {
+  const { out, add } = collect();
+  seoSignals(analyze(nextCtx()), add);
+  const ids = out.map((s) => s.id).sort();
+  assert.deepEqual(ids, ['jsonld-claim-mismatch', 'pseo-not-in-sitemap', 'pseo-template-no-jsonld', 'pseo-unpublished-entity']);
+  assert.match(out.find((s) => s.id === 'pseo-unpublished-entity').evidence, /city/);
+  const sev = Object.fromEntries(out.map((s) => [s.id, s.severity]));
+  assert.equal(sev['pseo-template-no-jsonld'], 2);
+  assert.equal(sev['pseo-not-in-sitemap'], 2);
+  assert.equal(sev['pseo-unpublished-entity'], 1);
+  assert.equal(sev['jsonld-claim-mismatch'], 2);
+  assert.ok(out.every((s) => typeof s.evidence === 'string' && /[ğüşıöçĞÜŞİÖÇ]| /.test(s.text)));
+});
+
+test('seoSignals: price_not_visible önem 3', () => {
+  const { out, add } = collect();
+  seoSignals(mkSeo({ checks: [{ check: 'jsonld_consistency', status: 'yok', evidence: [], detail: { issues: [{ kind: 'rating_hardcoded', where: 'a', value: 4 }, { kind: 'price_not_visible', where: 'https://x.test/', value: 29 }] } }] }), add);
+  assert.equal(out[0].severity, 3);
+});
+
+test('seoSignals: pseo-unpublished-entity yalnız published false; null üretmez; en çok 5 kanıt', () => {
+  const it = (e, p) => ({ entity: e, published: p, table: e, sources: ['table'] });
+  let c = collect();
+  seoSignals(mkSeo({ pseo: { items: [it('city', null), it('tag', null)] } }), c.add);
+  assert.deepEqual(c.out, []);
+  c = collect();
+  seoSignals(mkSeo({ pseo: { items: ['a', 'b', 'c', 'd', 'e', 'f', 'g'].map((e) => it(e, false)) } }), c.add);
+  assert.equal(c.out.length, 1);
+  assert.equal(c.out[0].id, 'pseo-unpublished-entity');
+  assert.equal(c.out[0].severity, 1);
+  assert.match(c.out[0].text, /^7 /);
+  assert.equal(c.out[0].evidence.split(', ').length, 5);
+});
+
+test('seoSignals: jsonld_presence yok sinyal üretmez; var/kontrol edilmedi sonuçları sinyalsiz; undefined no-op', () => {
+  const { out, add } = collect();
+  seoSignals(mkSeo({ checks: [
+    { check: 'jsonld_presence', status: 'yok', evidence: [] },
+    { check: 'pseo_jsonld', status: 'var', evidence: [] },
+    { check: 'pseo_sitemap', status: 'kontrol edilmedi', evidence: [], reason: 'x' },
+    { check: 'jsonld_consistency', status: 'kontrol edilmedi', evidence: [], applicable: false, reason: 'uygulanamaz: x' },
+  ] }), add);
+  seoSignals(undefined, add);
+  assert.deepEqual(out, []);
+});
+
+test('seo-none: sıfır sinyal, tüm kontroller kontrol edilmedi', () => {
+  const a = analyze(noneCtx());
+  assert.ok(a.checks.every((c) => c.status === 'kontrol edilmedi'));
+  const { out, add } = collect();
+  seoSignals(a, add);
+  assert.deepEqual(out, []);
 });
