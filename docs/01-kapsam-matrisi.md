@@ -53,11 +53,12 @@ Hedef sürüm, Conname testinin geri bildirimine göre değişebilir.
 | 41 | Pre-launch ↔ production güvenli ölçekleme (301, geriye uyumlu migration, trafik getiren sayfaya dokunmama) | ✅ | `references/production-safety.md`; tarayıcı açılış bekçilerini ve stub sürücüleri yaşam döngüsü kanıtı olarak çıkarır | v0.2.1 |
 | 42 | İsim: growth-compass | ✅ | — | v0.1 |
 | 43 | Panel büyüme yüzeyleri (boş durum, limit anı, terim, ilk ekran, güven; ekosistemden bağımsız, açık kapsam) — konuşma sonrası kullanıcı kararı | ✅ | `panel_surfaces` (7 şablon, 7 rota/yönlendirme adaptörü, açık kapsam `coverage.skipped`), 6 sinyal, `skills/07-panel-growth-surfaces`, `templates/team/design-brief.md` | v0.4 |
-| 44 | **Ürün ailesi — ilişkili repolar:** ikinci bir ilişkili repoyu rolüyle okumak (`--related <dir>:feeder\|companion\|admin\|sdk`); iki repo arasındaki devir, kimlik, ölçüm, ödeme duvarı, vaat, terim ve sahiplik boşluklarını bulmak | ❌ | planlandı; yalnız tek repo okunuyor | v0.4.x sonrası, v0.5 öncesi |
+| 44 | **Ürün ailesi — ilişkili repolar:** ikinci bir ilişkili repoyu rolüyle okumak (`--related <dir>:feeder\|companion\|admin\|sdk`); iki repo arasındaki devir, kimlik, ölçüm, ödeme duvarı, vaat, terim ve sahiplik boşluklarını bulmak | ✅ | v0.4.2: `--related <dir>[:rol]` (en çok 3) ilişkili repoyu tam tarar; 7 aile kontrolü (`bridge`, `contract`, `identity`, `handoff_tracking`, `paywall_path`, `terminology`, `panel_hops`), 6 `family-*` sinyali, rol tahmini; `references/product-family.md` ile orkestratör, 06 ve 07 adımları | v0.4.2 |
 
 ## Özet
 
-- **Toplam 44 madde (v0.4.1 sonrası):** ✅ 37 · 🟡 4 · ❌ 3 (44 eklendi, 39 tamamlandı)
+- **Toplam 44 madde (v0.4.2 sonrası):** ✅ 38 · 🟡 4 · ❌ 2 (44 eklendi, 40 tamamlandı)
+- v0.4.1 sonrası: ✅ 37 · 🟡 4 · ❌ 3
 - v0.3.1 sonrası: **43 madde:** ✅ 35 · 🟡 5 · ❌ 3 (43 eklendi)
 - v0.3.0 sonrası: 42 madde, ✅ 35 · 🟡 5 · ❌ 2
 - v0.2.1 sonrası: ✅ 30 · 🟡 9 · ❌ 3
@@ -80,7 +81,7 @@ Konuşmadan kalan hiçbir madde düşmez; her biri bir dalgaya bağlı:
 |---|---|---|---|
 | 1 | v0.4.0 | 43 panel yüzeyleri + 39'un panel kısmı (ekosistem adaptörleri, açık kapsam) | Saha testinde en zayıf ikinci halka (aktivasyon) |
 | 2 | v0.4.x ✅ | 39 kalanı: API-only / marketplace / mobil / i18n için mod başına akış farkı (orkestratör ve skill adımları) | 43'ün kapsam alanı mod farkını görünür yapar; akış farkı onun üstüne kurulur |
-| 3 | sonraki dalga | 44 ürün ailesi, ilişkili repolar | Tek repo tek ürünü anlatmaz; ikinci repoyu rolüyle okumak aralarındaki boşlukları görünür yapar |
+| 3 | v0.4.2 ✅ | 44 ürün ailesi, ilişkili repolar | Tek repo tek ürünü anlatmaz; ikinci repoyu rolüyle okumak aralarındaki boşlukları görünür yapar |
 | 4 | v0.5 | 9 pSEO aday varlıkları + JSON-LD, 36 skor kartı (yalnız sayımlar, SVG rozet) | İkisi de tarayıcı çıktısından deterministik; skor kartı pSEO sayımlarını da gösterir |
 | 5 | v0.5.x | 12 ürün odaklı içerik (panel kanıtıyla blog/sosyal, lead magnet), 8 `docs/rakip-repolar.md` | İçerik, 43'ün yüzey kanıtlarını ve 9'un varlıklarını kullanır |
 | — | ayrı belge | 35 gelir modeli | Ürün dışı strateji |

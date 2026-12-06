@@ -6,7 +6,7 @@
 
 Bir **ajan skill** paketidir (Claude Code, Cursor, Codex ve `SKILL.md` okuyan her ajan) ve **sıfır bağımlılıklı bir Node.js tarayıcısı** içerir. Düşünme işini mevcut yapay zekâ aboneliğin yapar; ek API anahtarı gerekmez.
 
-> Durum: **v0.4.1, erken sürüm.** npm'de henüz yayımlanmadı; o zamana kadar repoyu klonlayıp `npx growth-compass` yerine `node <klon>/bin/cli.js` kullan. Geriye dönük uyumsuz değişiklikler olabilir.
+> Durum: **v0.4.2, erken sürüm.** npm'de henüz yayımlanmadı; o zamana kadar repoyu klonlayıp `npx growth-compass` yerine `node <klon>/bin/cli.js` kullan. Geriye dönük uyumsuz değişiklikler olabilir.
 
 ## Ne yapar
 
@@ -68,13 +68,21 @@ npx growth-compass ledger add --task T-3 --hypothesis "..." --metric signed_up -
 - **Devirler:** mağaza ve derin bağlantı boşlukları için yeni `aso` devri (toplam 15). Tür olayları ölçüm planına girer (en fazla 8).
 - **Skill'ler:** `skills/00-compass-orchestrator/references/product-modes.md` her tür için ilk değeri, KAPI 1 sorusunu ve 02 / 06 / 07 adımlarını tanımlar.
 
+### Ürün ailesi (0.4.2)
+
+- **`--related <klasör>[:rol]`** (tekrar edilebilir, en çok 3; roller `feeder`, `companion`, `admin`, `sdk`): her ilişkili repo tam taranır ve ana repoyla karşılaştırılır. Rol verilmezse kanıttan tahmin edilir (`role_source`: `kullanıcı | tahmin | bilinmiyor`); tahmin ya da bilinmeyen rolde önem 2, 1'e düşer ve metin "doğrula" ile biter.
+- **7 aile kontrolü:** `bridge`, `contract`, `identity`, `handoff_tracking`, `paywall_path`, `terminology`, `panel_hops`; her biri `var | yok | kontrol edilmedi`. Yalnız kanıtlanmış bir köprü diğer kontrollerin "yok" demesine izin verir; köprü yoksa `kontrol edilmedi` olurlar, `bridge` ise hiçbir zaman `yok` olmaz. Özete `## Ürün ailesi` bölümü eklenir.
+- **Yeni sinyaller:** `family-route-missing`, `family-contract-drift`, `family-second-signup`, `family-handoff-untracked`, `family-paywall-unhandled`, `family-term-drift`; mevcut devirlere bağlanır (toplam hâlâ 15). İlişkili reponun kendi sinyalleri ana listeye karışmaz.
+- **Bakılmayanlar:** canlı çağrı, yayın akışının canlıda çalışıp çalışmadığı, huni sayıları. Tarayıcı kanıt işaretçisi verir; yargı ajanın ve sahibindir.
+- **Skill'ler:** `skills/00-compass-orchestrator/references/product-family.md` roller, kontrol okunuşu, kurucu soruları ve 02 / 06 / 07 adımlarını tanımlar.
+
 ### Kancalar ne zaman yeter, ne zaman yetmez
 
 Kancalar kod yazan ajanın elini yönlendirir: oturum başında en zayıf halkayı hatırlatır, tur sonunda yazılan vitrin cümlesini iddia kaydına karşı denetler. Ama en zayıf halka çoğu zaman kodda değildir (muhasebeci, ödeme sağlayıcısı, bekleyen bir karar). Onu tarayıcının kapı modeli ve Pusula'nın **Dış bağımlılık** sütunu gösterir; kanca yalnız hatırlatır.
 
 PR'larda drift notu için: [`examples/github/growth-compass.yml`](examples/github/growth-compass.yml).
 
-Seçenekler: `--landing ../marketing-site` (ayrı repodaki vitrin), `--url https://siten.com` (canlı vitrini okur: aynı hostta, sitemap'ten en fazla 25 sayfa), `--out <klasör>`.
+Seçenekler: `--landing ../marketing-site` (ayrı repodaki vitrin), `--url https://siten.com` (canlı vitrini okur: aynı hostta, sitemap'ten en fazla 25 sayfa), `--related ../diger-repo[:feeder|companion|admin|sdk]` (başka bir ürün reposu, rolüyle okunur; tekrar edilebilir, en çok 3), `--out <klasör>`.
 
 ## İlkeler
 
@@ -156,4 +164,3 @@ Vitrinin ayrı repodaysa `--landing ../site`, canlı siteyi de okumak istersen `
 | **Ajans / danışman** | Yeni müşterinin kodunu dakikalar içinde okur, kanıtlı bir büyüme haritasıyla ilk toplantıya girersin. |
 | **Ürün ve pazarlama** | "Site ne diyor, ürün ne yapıyor?" sorusunun cevabı tahmin olmaktan çıkar; satılmayan güçlü özellikler ve tutulamayan vaatler listelenir. |
 
-> **Sırada: ürün ailesi.** Birden fazla repodan oluşan ürünler için (ör. bir araç ve bağlandığı platform, mobil uygulama ve web paneli) iki repo arasındaki köprüyü, ikinci kayıt duvarını, ölçülmeyen devri ve terim kaymasını bulan `--related` desteği geliştiriliyor.

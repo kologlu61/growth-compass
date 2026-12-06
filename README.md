@@ -6,7 +6,7 @@
 
 It's a set of **agent skills** (Claude Code, Cursor, Codex, any agent that reads `SKILL.md`) plus a **zero-dependency Node.js scanner**. Your existing AI subscription does the thinking; no extra API key.
 
-> Status: **v0.4.1 — early.** Not on npm yet; until then clone the repo and use `node <clone>/bin/cli.js` instead of `npx growth-compass`. Expect breaking changes.
+> Status: **v0.4.2 — early.** Not on npm yet; until then clone the repo and use `node <clone>/bin/cli.js` instead of `npx growth-compass`. Expect breaking changes.
 
 ## What it does
 
@@ -68,13 +68,21 @@ Even without an agent, `scan` prints the **top 3 signals** (e.g. no conversion e
 - **Handoffs:** a new `aso` handoff (15 in total) for store and deep-link gaps. Per-mode events are added to the tracking plan (still at most 8).
 - **Skills:** `skills/00-compass-orchestrator/references/product-modes.md` defines the first value, gate question and 02 / 06 / 07 steps per mode.
 
+### Product family (0.4.2)
+
+- **`--related <dir>[:role]`** (repeatable, at most 3; roles `feeder`, `companion`, `admin`, `sdk`): each related repo is scanned in full and compared with the main one. Without a role it is guessed from evidence (`role_source`: `kullanıcı | tahmin | bilinmiyor`); a guessed or unknown role lowers severity 2 to 1 and the text ends with "verify".
+- **7 family checks:** `bridge`, `contract`, `identity`, `handoff_tracking`, `paywall_path`, `terminology`, `panel_hops`, each `var | yok | kontrol edilmedi`. Only a proven bridge lets the other checks say "missing"; without one they are `kontrol edilmedi`, and `bridge` itself is never `yok`. The summary gains a `## Ürün ailesi` section.
+- **New signals:** `family-route-missing`, `family-contract-drift`, `family-second-signup`, `family-handoff-untracked`, `family-paywall-unhandled`, `family-term-drift`, attached to existing handoffs (still 15). The related repo's own signals are not mixed into the main list.
+- **Not checked:** live calls, whether a handoff works in production, funnel numbers. The scanner gives evidence pointers; the agent and the owner judge.
+- **Skills:** `skills/00-compass-orchestrator/references/product-family.md` defines roles, check reading, founder questions and the 02 / 06 / 07 steps.
+
 ### When hooks are enough, and when they are not
 
 Hooks steer the coding agent: a compass reminder at session start, a registry check on storefront copy at the end of each turn. But the weakest link is often not in code (an accountant, a payment provider, a pending decision). The gate model and the compass's **external dependency** column show that; hooks only remind.
 
 Drift notes on pull requests: [`examples/github/growth-compass.yml`](examples/github/growth-compass.yml).
 
-Options: `--landing ../marketing-site` (separate repo), `--url https://yoursite.com` (reads the live storefront: same host, up to 25 pages from the sitemap), `--out <dir>`.
+Options: `--landing ../marketing-site` (separate repo), `--url https://yoursite.com` (reads the live storefront: same host, up to 25 pages from the sitemap), `--related ../other-repo[:feeder|companion|admin|sdk]` (another product repo, read by role; repeatable, up to 3), `--out <dir>`.
 
 ## Principles
 
@@ -158,4 +166,3 @@ Storefront in another repo? Add `--landing ../site`. Want the live site too? Add
 | **An agency / consultant** | Read a new client's code in minutes and walk into the first meeting with an evidence-backed growth map. |
 | **Product & marketing** | "What does the site say, what does the product do?" stops being a guess; strong features nobody sells and promises nobody keeps get listed. |
 
-> **Coming next: product families.** For products spread over several repos (a tool and the platform it connects to, a mobile app and its web panel), `--related` support is in progress: it finds the bridge between the two repos, second-signup walls, untracked handoffs and terminology drift.

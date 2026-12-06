@@ -884,7 +884,7 @@ test('r2-1: test/benchmark/fixture dosyalarındaki çağrı ve tabanlar toplanma
 
 test('r2-2: tümü :p olan rota eşleşmez; tümü :p olan çağrı aday değildir', () => {
   const p = mem({ 'server.js': 'x' }, [{ method: 'GET', path: '/{slug}', file: 's.js' }, { method: 'GET', path: '/{a}/{b}', file: 's.js' }, { method: 'GET', path: '/api/v1/me', file: 's.js' }]);
-  const r = mem({ 'src/a.ts': "const api = axios.create({ baseURL: 'https://x.dev/api/v1' });\nfetch('https://x.dev/get-session');\nfetch('https://x.dev/saglik');\napi.get('/me');\nfetch(`https://x.dev/${a}/${b}`);" });
+  const r = mem({ 'src/a.ts': "const api = axios.create({ baseURL: 'https://x.dev/api/v1' });\nfetch('https://x.dev/get-session');\nfetch('https://x.dev/health');\napi.get('/me');\nfetch(`https://x.dev/${a}/${b}`);" });
   const b = bridgeCheck(p.c, p.f, r.c, r.f, 'x.dev');
   assert.deepEqual(b.detail.matched.map((m) => m.path), ['/me']);
   assert.equal(b.detail.matched[0].route, '/api/v1/me');

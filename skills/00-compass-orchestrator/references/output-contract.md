@@ -34,7 +34,8 @@ Araçtan bağımsızdır: düz Markdown + JSON. İnsan da başka bir ajan da oku
     "archetype_primary": "", "archetype_secondary": [""],
     "revenue_engine": "", "evidence": [""], "confidence": "low|medium|high",
     "expected_modules": [{ "module": "", "archetype": "", "status": "var|kısmi|yok", "evidence": "" }],
-    "product_modes": [{ "mode": "api|mobile|marketplace|i18n", "confidence": "orta|yüksek", "checks": [{ "check": "", "status": "var|yok|kontrol edilmedi" }], "owner_confirmed": false }]
+    "product_modes": [{ "mode": "api|mobile|marketplace|i18n", "confidence": "orta|yüksek", "checks": [{ "check": "", "status": "var|yok|kontrol edilmedi" }], "owner_confirmed": false }],
+    "product_family": [{ "label": "r1", "role": "feeder|companion|admin|sdk|null", "role_source": "kullanıcı|tahmin|bilinmiyor" }]
   },
   "storefront_goal": { "value": "", "evidence": [""] },
   "audiences": [{ "id": "", "role": "primary|secondary|excluded", "evidence": [""] }],

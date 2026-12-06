@@ -19,6 +19,7 @@ Tarayıcı bakamadığı her bölümü `coverage.skipped[]`'e yazar (desteklenme
 - `part: 'all'` (`panel yok (API-only)`): panel bölümü yazılmaz; raporda tek satır "panel yok" ve API'nin ilk değer anına (ilk başarılı çağrı) ölçüm önerisi.
 - **API ilk değer yolu:** `product_modes`'ta `api` varsa ve panel yoksa, panel yerine bu bölümü yaz: anahtar → quickstart → ilk çağrı; her adım için kanıt (`mode_checks.api`: `key_path`, `quickstart`) ya da `kontrol edilmedi`. Ayrıntı: `../00-compass-orchestrator/references/product-modes.md`.
 - **Pazaryeri:** yüzey tablosu taraf başına (alıcı / satıcı) ayrılır; mobilde mobil ekranlar tabloya girer.
+- **Ürün ailesi:** `family[]` doluysa raporda **duvar hangi üründe** tablosu yazılır (`../00-compass-orchestrator/references/product-family.md`): `| ödeme/limit kodu | ana üründe nerede | ilişkili üründe ele alınıyor mu | kanıt |` (`paywall_path`: `detail.handled` / `detail.unhandled`) ve `panel_hops` hedefleri (ilişkili üründen panele düşülen yollar; her hedef için sonraki adım açık mı). `kontrol edilmedi` satırı "sorun yok" değildir; sahibine sor.
 - Diğer her atlanan bölüm için dosyaları **kendin oku** ve raporda "tarayıcı kapsamı dışı, elle doğrulandı" diye işaretle. Okuyamadıysan "doğrulanmadı" yaz; tahmin etme.
 
 ## Adım 1 — Adayları doğrula
