@@ -161,3 +161,15 @@ test('landing önekli kökteki content klasörü sayılır', () => {
   const ex = existingContent([{ files, rd: () => '# Başlık', pre: 'landing:' }]);
   assert.equal(ex.count, 5);
 });
+
+test('Markdown içerik yok ama blog rotası varsa mevcut içerik sıfır değil, bilinmiyor', () => {
+  const w = { routes: { web: [{ path: '/blog/{slug}', kind: 'web' }], api: [] } };
+  const r = contentSeeds({ w, gitCommits: [], existing: EX });
+  assert.equal(r.existing.count, null);
+  const s = r.coverage.skipped.find((x) => x.part === 'content:existing');
+  assert.ok(s && /\/blog/.test(s.reason), JSON.stringify(r.coverage.skipped));
+  // Rota yoksa sıfır gerçekten sıfırdır.
+  assert.equal(contentSeeds({ w: { routes: { web: [{ path: '/pricing', kind: 'web' }] } }, gitCommits: [], existing: EX }).existing.count, 0);
+  // Markdown içerik bulunduysa sayı korunur.
+  assert.equal(contentSeeds({ w, gitCommits: [], existing: { count: 6, titles: ['a'], unreadable: 0 } }).existing.count, 6);
+});

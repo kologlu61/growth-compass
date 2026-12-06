@@ -1144,7 +1144,7 @@ function contentMd(c) {
     for (const s of list.slice(0, 3)) out.push(`  - \`${s.id}\` ${s.title_hint}${s.duplicate_of !== undefined ? ' (tekrar adayı)' : ''}`);
   }
   if (c.truncated) out.push(`- kesilen tohum: ${c.truncated}`);
-  out.push(`- Mevcut içerik: ${c.existing.count} başlık`);
+  out.push(`- Mevcut içerik: ${c.existing.count === null ? 'bilinmiyor (kapsam notuna bak)' : `${c.existing.count} başlık`}`);
   for (const s of c.coverage.skipped) out.push(`- kapsam: ${s.part} — ${s.reason}`);
   return out.join('\n');
 }

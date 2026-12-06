@@ -107,6 +107,8 @@ function stuckSeeds(ps) {
   return [...byPage].map(([page, ev]) => seed('stuck_screen', page, base(page), ev, ['help', 'onboarding_email', 'blog'], 'content'));
 }
 
+const BLOG_PATH = /^\/(?:[a-z]{2}(?:-[a-z]{2})?\/)?(?:blog|bloglar|articles?|makaleler|news|haberler|posts|yazilar|guides|rehber|rehberler|insights|resources|kaynaklar)(?:\/|$)/i;
+
 export function contentSeeds({ w = {}, gitCommits, existing }) {
   const skipped = [];
   const skip = (part, reason) => skipped.push({ part: `content:${part}`, reason });
@@ -124,6 +126,10 @@ export function contentSeeds({ w = {}, gitCommits, existing }) {
   if (!ps || (ps.coverage?.skipped || []).some((s) => s.part === 'all')) skip('stuck_screen', 'panel yüzeyi taranmadı');
   else by.stuck_screen = stuckSeeds(ps);
   if (existing?.unreadable > 0) skip('existing', `okunamadı: ${existing.unreadable} dosya`);
+  // Markdown içerik yok ama blog/makale rotası varsa içerik veritabanından ya da seed'den geliyor olabilir: sıfır değil, bilinmiyor.
+  let existingCount = existing?.count || 0;
+  const blogRoute = !existingCount && (w.routes?.web || []).find((r) => BLOG_PATH.test(String(r.path || '')));
+  if (blogRoute) { existingCount = null; skip('existing', `repoda Markdown içerik yok ama içerik rotası var (${blogRoute.path}); yazılar veritabanından ya da seed dosyasından geliyor olabilir, sayılmadı`); }
 
   // Tür sırası sabit; tür içinde kanıt sayısı azalan, sonra key.
   const all = KIND_ORDER.flatMap((k) => by[k].sort((a, b) => b.evidence.length - a.evidence.length || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0)));
@@ -134,7 +140,7 @@ export function contentSeeds({ w = {}, gitCommits, existing }) {
   }
   return {
     seeds: all.slice(0, MAX_SEEDS), truncated: Math.max(0, all.length - MAX_SEEDS),
-    existing: { count: existing?.count || 0, titles },
+    existing: { count: existingCount, titles },
     coverage: { skipped },
   };
 }
