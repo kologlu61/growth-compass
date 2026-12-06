@@ -6,6 +6,7 @@ import { escapeRe } from './text.mjs';
 //   status           durum dizesi live/soon/roadmap/beta/planned
 //   evidence-list    "canlıda doğrulanmış yetenekler" listesi (boşsa her şey kapalı)
 //   launch-guard     üretimde açılışı durduran bekçi (throw + production/isLive)
+//   placeholder      "Yakında" iskelet sayfası ya da gövdesi boş controller metodu
 // Her kapıya, açılması için beklenen kanıtın TÜRÜ tahmin edilir (hüküm değil):
 //   ödeme-sağlayıcı · mali · hukuk · canlı-kabul · altyapı · dış-sağlayıcı · sahip-kararı (yalnız açık yorum kanıtıyla) · belirsiz
 //   Bir kapı birden çok şey bekleyebilir: waits_for birincil tür, waits_for_all hepsi.
@@ -99,6 +100,21 @@ export function detectGates(files, rd, lineOf) {
     const callRe = new RegExp(`(^|[^\\w$])${escapeRe(cls)}(::|\\.|\\(|\\s*\\))`);
     const callers = files.filter((x) => x !== f && /\.(php|ts|js)$/.test(x) && !/(^|\/)(tests?|__tests__)\//.test(x) && callRe.test(rd(x) || '')).slice(0, 3);
     gates.push(withKinds({ kind: 'launch-guard', key: cls, named, file: f, invoked_from: callers, note: 'Üretimde açılışı durdurur; yaşam döngüsünün en güçlü sinyali.' }, cls.replace(/(Launch|Production|GoLive|Readiness)Guard$/, ''), t.slice(0, 4000)));
+  }
+  // 5) iskelet: kısa sayfada "Yakında / Coming soon" ya da gövdesi boş controller metodu (özellik vitrinde/menüde olabilir ama yok)
+  const SOON = /(?<![\p{L}])(yakında|yakinda|çok yakında|coming soon|under construction|yapım aşamasında|yapim asamasinda)(?![\p{L}])/iu;
+  for (const f of files.filter((x) => /(^|\/)(pages|views|screens|app|templates)\/.*\.(tsx|jsx|vue|svelte|astro|blade\.php|html)$/i.test(x) && !/\.(test|spec|stories)\./.test(x))) {
+    const t = rd(f); if (!t || t.length > 2500) continue;
+    const m = t.match(SOON); if (!m) continue;
+    gates.push({ kind: 'placeholder', key: f.split('/').slice(-2).join('/'), value: m[1], file: `${f}:${lineOf(t, m.index)}`, waits_for: 'belirsiz', waits_for_all: ['belirsiz'], note: 'İskelet sayfa: menüde/vitrinde görünüyorsa kullanıcı boş sayfaya düşer.' });
+  }
+  for (const f of files.filter((x) => /Controllers?\/.*\.php$|controllers?\/.*\.(ts|js)$/.test(x) && !/(^|\/)tests?\//.test(x))) {
+    const t = rd(f); if (!t) continue;
+    const cls = f.split('/').pop().replace(/\.(php|ts|js)$/, '');
+    for (const m of t.matchAll(/(?:public\s+)?(?:async\s+)?function\s+(\w+)\s*\([^)]*\)\s*(?::\s*[\w|\\?]+\s*)?\{(\s*(?:\/\/[^\n]*\s*|\/\*[\s\S]*?\*\/\s*)*)\}/g)) {
+      if (/^(__construct|constructor|middleware)$/.test(m[1])) continue;
+      gates.push({ kind: 'placeholder', key: `${cls}@${m[1]}`, value: 'boş gövde', file: `${f}:${lineOf(t, m.index)}`, waits_for: 'belirsiz', waits_for_all: ['belirsiz'], note: 'Rotaya bağlıysa istek hiçbir şey yapmadan döner.' });
+    }
   }
   const byKind = {}; const byWait = {};
   for (const g of gates) { byKind[g.kind] = (byKind[g.kind] || 0) + 1; for (const k of g.waits_for_all) byWait[k] = (byWait[k] || 0) + 1; }
