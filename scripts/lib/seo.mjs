@@ -583,12 +583,13 @@ export function analyzeSeo({ primary, landing = null, liveSite = null, classifyS
 
 // ---------- GEO: yapay zekâ arama botları ----------
 // llms.txt ve robots.txt (statik dosya ya da dinamik rota); robots'taki AI botu kuralları. Hüküm yok: engel bilinçli olabilir.
+// Arama/yanıt anında sayfayı okuyan botlar; kalanlar eğitim verisi toplar.
+export const AI_SEARCH_CRAWLERS = ['ChatGPT-User', 'OAI-SearchBot', 'Claude-Web', 'PerplexityBot'];
 export const AI_CRAWLERS = ['GPTBot', 'ChatGPT-User', 'OAI-SearchBot', 'ClaudeBot', 'Claude-Web', 'anthropic-ai', 'PerplexityBot', 'Google-Extended', 'CCBot', 'Applebot-Extended', 'Bytespider', 'Amazonbot'];
 const STATIC_DIRS = ['', 'public/', 'static/', 'web/', 'www/', 'dist/', 'site/'];
 export function geoCheck({ ctx, landingCtx = null, hasStorefront }) {
   const skipped = [];
   const out = { llms_txt: null, robots_txt: null, ai_crawlers_blocked: [], ai_crawlers_allowed_explicitly: [], all_crawlers_blocked: false, coverage: { skipped } };
-  if (!hasStorefront) { skipped.push({ part: 'seo:geo', reason: 'vitrin bu repoda değil; llms.txt/robots.txt kontrol edilmedi (--landing ya da --url ile verilebilir)' }); return out; }
   const srcs = [[ctx, ''], ...(landingCtx ? [[landingCtx, 'l:']] : [])];
   const find = (name) => {
     for (const [c, pre] of srcs) {
@@ -629,6 +630,7 @@ export function geoCheck({ ctx, landingCtx = null, hasStorefront }) {
       }
     }
   }
+  if (!hasStorefront && !llms && !robots) skipped.push({ part: 'seo:geo', reason: 'vitrin bu repoda değil; llms.txt/robots.txt kontrol edilmedi (--landing ya da --url ile verilebilir)' });
   if (llms?.dynamic) skipped.push({ part: 'seo:geo_llms', reason: `llms.txt dinamik üretiliyor (${llms.path}); içeriği kontrol edilmedi` });
   return out;
 }
@@ -639,7 +641,13 @@ export function seoSignals(seo, add) {
   if (!seo) return;
   const geo = seo.geo;
   if (geo?.all_crawlers_blocked) add('geo-all-crawlers-blocked', 2, 'robots.txt tüm botlara siteyi kapatıyor (User-agent: * / Disallow: /); arama motorları ve AI asistanları vitrini göremez. Bilinçli değilse açılış öncesi düzeltilmeli.', geo.robots_txt || '');
-  else if (geo?.ai_crawlers_blocked?.length) add('geo-ai-crawlers-blocked', 1, `robots.txt ${geo.ai_crawlers_blocked.length} AI botunu engelliyor; AI asistanları (ChatGPT, Claude, Perplexity…) vitrini alıntılayamaz. Bilinçli bir karar olabilir: sahibine sor.`, `${geo.robots_txt}: ${geo.ai_crawlers_blocked.join(', ')}`);
+  else if (geo?.ai_crawlers_blocked?.length) {
+    const search = geo.ai_crawlers_blocked.filter((b) => AI_SEARCH_CRAWLERS.includes(b));
+    const msg = search.length
+      ? `robots.txt AI arama/yanıt botlarını engelliyor (${search.join(', ')}); bu asistanlar yanıtlarında vitrini alıntılayamaz. Bilinçli bir karar olabilir: sahibine sor.`
+      : `robots.txt yalnız AI eğitim botlarını engelliyor (${geo.ai_crawlers_blocked.join(', ')}); içerik model eğitimine girmez, AI aramada alıntılanma bu kuraldan etkilenmez. Bilinçli bir karar olabilir: sahibine sor.`;
+    add('geo-ai-crawlers-blocked', 1, msg, `${geo.robots_txt}: ${geo.ai_crawlers_blocked.join(', ')}`);
+  }
   const status = (name) => (seo.checks || []).find((c) => c.check === name);
   const unpublished = (seo.pseo?.items || []).filter((c) => c.published === false && (c.sources || []).some((s) => s === 'table' || s === 'collection'));
   if (unpublished.length) add('pseo-unpublished-entity', 1, `${unpublished.length} varlık programatik sayfa adayı, vitrinde yüzeyi yok (tablo/koleksiyon var, herkese açık sayfa rotası bulunamadı).`, unpublished.slice(0, 5).map((c) => `${c.entity} (${c.table || c.collection})`).join(', '));

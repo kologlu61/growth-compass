@@ -45,3 +45,19 @@ test('GEO sinyalleri SEO devrine bağlı', async () => {
   const all = j.handoffs.flatMap((h) => h.signals || []);
   for (const s of ['geo-ai-crawlers-blocked', 'geo-all-crawlers-blocked']) assert.ok(all.includes(s), s);
 });
+
+test('vitrin tanınmasa da kökteki robots.txt okunur (sessiz "yok" yok)', () => {
+  const g = geoCheck({ ctx: ctx({ 'public/robots.txt': 'User-agent: GPTBot\nDisallow: /\n' }), hasStorefront: false });
+  assert.equal(g.robots_txt, 'public/robots.txt');
+  assert.deepEqual(g.ai_crawlers_blocked, ['GPTBot']);
+  assert.ok(!g.coverage.skipped.some((s) => s.part === 'seo:geo'));
+});
+
+test('yalnız eğitim botu engeli, AI arama görünürlüğü kapalı diye sunulmaz', () => {
+  const geo = geoCheck({ ctx: ctx({ 'public/robots.txt': 'User-agent: GPTBot\nDisallow: /\n' }), hasStorefront: true });
+  const got = []; seoSignals({ geo, checks: [], pseo: { items: [] } }, (id, sev, msg) => got.push({ id, msg }));
+  const s = got.find((x) => x.id === 'geo-ai-crawlers-blocked');
+  assert.ok(s);
+  assert.match(s.msg, /eğitim/);
+  assert.doesNotMatch(s.msg, /alıntılayamaz/);
+});
