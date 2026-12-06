@@ -13,7 +13,8 @@
         "absolute-claims-no-registry",
         "approved-not-on-site",
         "verified-not-in-registry",
-        "on-site-not-approved"
+        "on-site-not-approved",
+        "family-term-drift"
       ]
     },
     {
@@ -42,7 +43,8 @@
         "paywall-before-value",
         "api-no-quickstart",
         "api-key-path-missing",
-        "marketplace-one-sided-onboarding"
+        "marketplace-one-sided-onboarding",
+        "family-second-signup"
       ]
     },
     {
@@ -54,7 +56,8 @@
       ],
       "source": "https://github.com/coreyhaines31/marketingskills",
       "signals": [
-        "limit-no-upgrade-path"
+        "limit-no-upgrade-path",
+        "family-paywall-unhandled"
       ]
     },
     {
@@ -136,7 +139,9 @@
       "signals": [
         "effort-away-from-storefront",
         "launch-gate-external",
-        "closed-capability-queue"
+        "closed-capability-queue",
+        "family-route-missing",
+        "family-contract-drift"
       ]
     },
     {
@@ -160,7 +165,8 @@
       "source": "ortam",
       "signals": [
         "no-conversion-events",
-        "consent-risk"
+        "consent-risk",
+        "family-handoff-untracked"
       ]
     },
     {
