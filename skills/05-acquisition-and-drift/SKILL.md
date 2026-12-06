@@ -26,6 +26,7 @@ Girdi: `state.json`, `01`, `02`, `strategy-map.md`, `code-map.json` (analytics_e
   - `llms_txt: null` → öneri olarak sun ve **karar kapısına** koy (içeriği sahibin onayıyla, yalnız kanıtlı sayfa/özetlerle yazılır). Dürüst çerçeve: **Google Search `llms.txt`'i kullanmaz**; bu, yapay zekâ ajanlarına yönelik opsiyonel bir kanaldır, sıralama vaadi yoktur.
   - `ai_crawlers_blocked` boş değilse: engel **bilinçli mi?** Sahibe sor (içerik eğitimde/aramada kullanılmasın isteği meşrudur; kazara engel görünürlüğü kapatır). Cevap gelmeden "düzelt" denmez.
   - Sayfa yapısal verisiyle (`jsonld_types`, pSEO adaylarının JSON-LD durumu) **birlikte** değerlendir: erişim izni olup yapısal veri/net yapı yoksa asıl açık odur.
+  - Sinyaller: `geo-all-crawlers-blocked` (robots.txt `User-agent: *` için `Disallow: /`: arama motorları da göremez; açılış öncesi en acil madde) ve `geo-ai-crawlers-blocked` (yalnız AI botları engelli; bilinçli olabilir).
   - `coverage.skipped` doluysa o parçalar elle tamamlanır; sessiz sıfır yok.
 - Gerçek anahtar kelime verisi yalnız MCP/servis bağlıysa (GSC, DataForSEO…); yoksa niyet hipotezi `[HİPOTEZ]`.
 

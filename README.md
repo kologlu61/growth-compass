@@ -6,7 +6,7 @@
 
 It's a set of **agent skills** (Claude Code, Cursor, Codex, any agent that reads `SKILL.md`) plus a **zero-dependency Node.js scanner**. Your existing AI subscription does the thinking; no extra API key.
 
-> Status: **v0.5.5 — early.** On npm: `npx growth-compass`. Expect breaking changes.
+> Status: **v0.5.6 — early.** On npm: `npx growth-compass`. Expect breaking changes.
 
 ## What it does
 
@@ -33,7 +33,7 @@ Every finding carries evidence, every estimate is **ICE-scored, never an invente
 
 ## Example output
 
-`node scripts/scan-workspace.mjs --root tests/fixtures/laravel-mini --out <out> --quiet --lang en` writes the files; the console summary (shown here from the same fixture, abridged; the scanner's console text is currently Turkish whatever `--lang` says, which only affects the written summary) looks like this:
+`node scripts/scan-workspace.mjs --root tests/fixtures/laravel-mini --out <out> --lang en` writes the files; the console summary (shown here from the same fixture, abridged; the scanner's console text is currently Turkish whatever `--lang` says, which only affects the written summary) looks like this:
 
 ```text
 growth-compass scan 0.5.5  ·  tests/fixtures/laravel-mini  ·  25 dosya
