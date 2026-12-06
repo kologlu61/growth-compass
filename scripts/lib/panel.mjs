@@ -390,7 +390,7 @@ export function freePath({ files, rd, gates }) {
 }
 
 // ---------- Açık kapsam (izin listesi: uygulanmayan her bölüm yazılır) ----------
-export const ROUTE_ADAPTED = ['Laravel', 'Next.js', 'Express', 'Django', 'Rails', 'SvelteKit', 'Nuxt'];
+export const ROUTE_ADAPTED = ['Laravel', 'Next.js', 'Express', 'Django', 'Rails', 'SvelteKit', 'Nuxt', 'Astro'];
 const NO_ROUTE_ADAPTER = /^(Remix|Astro|Angular|Symfony|Phoenix|Spring|ASP\.NET|Fastify|Hono|NestJS|FastAPI|Flask|Filament|Expo \(mobile\)|React Native \(mobile\)|Flutter \(mobile\))$/;
 const API_FRAMEWORKS = /^(Express|Fastify|Hono|NestJS|FastAPI|Flask)$/;
 const LIMIT_LANGS = /^(php|javascript\/typescript|python|ruby|go)$/;

@@ -253,8 +253,10 @@ export function pseoCandidates({ ctx, landingCtx = null, classifySurface, liveSi
       if (!why && liveHas(e.first)) why = 'canlı sitemap';
       if (why) { pub = true; routeEv.push(`public:${why}`); }
     }
-    const published = c.routes.length ? true : (canJudge ? false : null);
-    if (!c.routes.length && !canJudge) judgedMissing = true;
+    // CMS yığınlarında (Wagtail) sayfalar veritabanından sunulur; rota dosyası olmaması yayında olmadığını göstermez.
+    const cms = [mainStack, ...sources.map((x) => x.c.stack)].some((st) => fw(st).includes('Wagtail'));
+    const published = c.routes.length ? true : (canJudge && !cms ? false : null);
+    if (!c.routes.length && (!canJudge || cms)) judgedMissing = true;
 
     // Sitemap
     const names = [...c.names];

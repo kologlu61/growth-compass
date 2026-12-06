@@ -184,7 +184,7 @@ test('sütunları okunamayan tablo aday kalır', () => {
 });
 
 test('rota tespiti eksikse published null', () => {
-  const astro = run(fixtureCtx('seo-next', nextRoutes(), { stack: { frameworks: ['Astro'] }, schema: nextSchema() }));
+  const astro = run(fixtureCtx('seo-next', nextRoutes(), { stack: { frameworks: ['Remix'] }, schema: nextSchema() }));
   assert.equal(by(astro, 'city').published, null);
   assert.ok(astro.skipped.some((s) => s.part === 'seo:pseo' && /rota tespiti/.test(s.reason)));
   const noRoutes = run(fixtureCtx('seo-none', [], { stack: NEXT, schema: [tbl('City')] }));
@@ -641,4 +641,8 @@ test('yakalayıcı * segmenti ayrıntı sayfası sayılır (Astro)', () => {
 test('_ ile başlayan klasör koleksiyon değildir', () => {
   const r = run(memCtx({ ...mdN('content/posts/_drafts', 5) }, [pageRoute('/', 'app/page.tsx')], NEXT));
   assert.equal(r.items.length, 0);
+});
+test('CMS (Wagtail) yığınında tablo adayı published null', () => {
+  const r = run(memCtx({}, [pageRoute('/x/', 'templates/x.html')], { frameworks: ['Django', 'Wagtail'] }, [tbl('Product')]));
+  assert.equal(by(r, 'product').published, null);
 });
