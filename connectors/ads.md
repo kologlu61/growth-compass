@@ -21,3 +21,14 @@ Reklam hesabı listesi. Birden çok hesap varsa kullanıcıya hangisi diye sorma
 
 ## Yasak
 Kampanya/reklam/kitle/katalog/piksel oluşturma, etkinleştirme, güncelleme, silme, bütçe değişikliği; özel kitle (kişisel veri) okumak. Öneri yalnız rapora yazılır.
+
+## LinkedIn Ads (B2B)
+B2B / satış odaklı / kurumsal modellerde ücretli edinme çoğu zaman LinkedIn'dedir. Tanıma: adında `linkedin` ve `ads|campaign|report|analytics` geçen araçlar. Aynı kurallar: **salt okunur**, canlılık sorgusu hesap listesi (tek deneme, ≈30 sn), yalnız hesap düzeyinde toplu harcama/tıklama/dönüşüm ve en çok 20 kampanya başlığı + hedef URL; `sources[] = {name:"linkedin-ads", tool, ok}`, hücre `acquisition × storefront` (`paid_spend`, `paid_clicks`, `paid_conversions`). Yasak: kampanya/kitle/dönüşüm kuralı oluşturma-güncelleme-silme, bütçe değişikliği; eşleşen kitle ve potansiyel müşteri (lead form) kayıtları ve kişi/şirket listeleri (kişisel veri) okumak.
+
+## "Bozuk izleme" sorgusu
+Reklam harcanıyor ama dönüşüm olayı reklam paneline ulaşmıyorsa harcama ölçülemez. Tek deneme, salt okunur:
+1. `tracking-plan.json`'daki her dönüşüm olayı için reklam panelinde **son 7 günde** en az bir sinyal (olay sayısı > 0) alınıp alınmadığına bak (Meta: piksel/veri seti olay durumu; Google/LinkedIn: dönüşüm eylemi durumu).
+2. Reklam panelinde tanımlı olup plandaki olay adlarıyla **eşleşmeyen** dönüşümleri listele (ad farkı, planda olmayan olay).
+3. Sonuç tablosu: `olay · panelde tanımlı mı · son 7 gün sinyal (var/yok/bilinmiyor) · not`. Rakam yalnız panelin verdiği sayıdır; sayı alınamazsa `bilinmiyor`, tahmin yazılmaz.
+
+Sonuç `skills/06-measurement-plan`'a gider: sinyal almayan ya da adı eşleşmeyen olay "bozuk izleme" bulgusudur ve ölçüm planına düzeltme görevi olarak girer (düzeltmeyi bağlayıcı yapmaz; yazma yasağı geçerli).

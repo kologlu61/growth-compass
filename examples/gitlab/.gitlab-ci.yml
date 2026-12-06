@@ -1,0 +1,29 @@
+# .gitlab-ci.yml — merge request'lerde engellemeyen growth-compass drift notu
+# Mantık action.yml ile aynı: base'i ayrı worktree'de tara, sonra head'de `check` çalıştır.
+# Varsayılan: bilgi notu (iş başarısız sayılmaz). STRICT=true ise drift bulunduğunda iş başarısız olur.
+# Not: paketi sabit bir sürüme sabitlemeniz önerilir (growth-compass@<sürüm>).
+
+growth-compass:
+  image: node:22
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+  variables:
+    GIT_DEPTH: "0"          # base commit'e erişmek için tam geçmiş
+    STRICT: "false"         # "true" yaparsanız drift işi başarısız kılar
+  script:
+    - git fetch --no-tags origin "$CI_MERGE_REQUEST_DIFF_BASE_SHA" || true
+    - git worktree add -f ../gc-base "$CI_MERGE_REQUEST_DIFF_BASE_SHA"
+    - npx --yes growth-compass scan --root ../gc-base --out ../gc-out > /dev/null
+    - |
+      FLAG=""
+      if [ "$STRICT" = "true" ]; then FLAG="--strict"; fi
+      CODE=0
+      npx --yes growth-compass check --root "$CI_PROJECT_DIR" --out ../gc-out $FLAG > gc-report.txt 2>&1 || CODE=$?
+      cat gc-report.txt
+      if [ "$STRICT" = "true" ]; then exit "$CODE"; fi
+      exit 0
+  artifacts:
+    when: always
+    paths:
+      - gc-report.txt
+    expire_in: 1 week

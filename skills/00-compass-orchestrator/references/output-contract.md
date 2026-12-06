@@ -5,7 +5,7 @@ Araçtan bağımsızdır: düz Markdown + JSON. İnsan da başka bir ajan da oku
 | Dosya | Yazan | İçerik |
 |---|---|---|
 | `code-map.json`, `code-map.summary.md`, `evidence-index.json` | tarayıcı | Kanıt adayları (hüküm yok) |
-| `workspace.seo` (`code-map.json` içinde) | tarayıcı | `seo`: pSEO adayları (`pseo[]`: varlık, `count`, `public: kanıtlı|belirsiz`, `published`, `sitemap`, `jsonld_types`), JSON-LD toplama, SEO kontrolleri; skill 05 B okur |
+| `workspace.seo` (`code-map.json` içinde) | tarayıcı | `seo`: pSEO adayları (`pseo[]`: varlık, `count`, `public: kanıtlı|belirsiz`, `published`, `sitemap`, `jsonld_types`), JSON-LD toplama, SEO kontrolleri, `geo` (`llms_txt`, `robots_txt`: dosya yolu|null; `ai_crawlers_blocked[]`, `ai_crawlers_allowed_explicitly[]`, `coverage.skipped`); skill 05 B okur |
 | `scorecard.svg`, `badge.svg`, `scorecard.md` | tarayıcı | `scorecard`: yalnız sayım (sinyal dağılımı, kontroller, pSEO, iddia adayı); ad/yol/rota yok; `--lang` ile dil; otomatik paylaşılmaz |
 | `state.json` | orkestratör | Teşhis + adım durumu + kararların özeti |
 | `01-truth-audit.md` | 01 | İddia↔kod matrisi, kodda olup vitrinde olmayanlar, statik/dinamik, limit, güven |
