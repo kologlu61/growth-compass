@@ -99,3 +99,18 @@ test('scan --lang ve --related tarayıcıya geçer (kart dili, ilişkili repo)',
   const cm = JSON.parse(fs.readFileSync(path.join(dir, '.growth-context/code-map.json'), 'utf8'));
   assert.equal(cm.family.length, 1);
 });
+
+test('install-hooks --local: out yolu kabukta genişletilmez (tek tırnak)', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gc-hook-q-'));
+  const out = path.join(dir, "o$(touch PWNED)'x");
+  assert.equal(run(['install-hooks', '--local', '--yes', '--root', dir, '--out', out]).status, 0);
+  const s = JSON.parse(fs.readFileSync(path.join(dir, '.claude/settings.local.json'), 'utf8'));
+  const cmd = s.hooks.SessionStart.flatMap((h) => h.hooks).find((h) => /brief --hook/.test(h.command)).command;
+  const outPart = cmd.slice(cmd.indexOf('--out ') + 6);
+  const echoed = spawnSync('sh', ['-c', `printf %s ${outPart}`], { encoding: 'utf8', cwd: dir });
+  assert.equal(echoed.stdout, out);
+  assert.equal(fs.existsSync(path.join(dir, 'PWNED')), false);
+  assert.equal(run(['uninstall-hooks', '--local', '--root', dir]).status, 0);
+  const after = JSON.parse(fs.readFileSync(path.join(dir, '.claude/settings.local.json'), 'utf8'));
+  assert.equal(JSON.stringify(after).includes('brief --hook'), false);
+});

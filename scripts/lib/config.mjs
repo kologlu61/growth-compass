@@ -6,6 +6,20 @@ import path from 'node:path';
 export const CONFIG_FILE = 'growth-compass.json';
 const KEYS = { landing: 'string', url: 'string', lang: 'string', out: 'string', related: 'string[]' };
 
+// Config'deki out yalnız proje kökünün içindeki göreli bir klasör olabilir (sembolik bağla da dışarı çıkamaz).
+// Proje dışına yazmak için --out bayrağı açıkça verilir: başkasının reposundaki bir dosya çıktıyı başka yere yönlendiremez.
+function outInside(root, rel) {
+  if (path.isAbsolute(rel)) return false;
+  const abs = path.resolve(root, rel);
+  const inside = (base, p) => { const r = path.relative(base, p); return r !== '' && !r.startsWith('..') && !path.isAbsolute(r); };
+  if (!inside(root, abs)) return false;
+  let realRoot; try { realRoot = fs.realpathSync(root); } catch { return false; }
+  let probe = abs; const tail = [];
+  while (!fs.existsSync(probe)) { tail.unshift(path.basename(probe)); probe = path.dirname(probe); }
+  let realProbe; try { realProbe = fs.realpathSync(probe); } catch { return false; }
+  return inside(realRoot, path.join(realProbe, ...tail));
+}
+
 const typeOk = (t, v) => (t === 'string[]' ? Array.isArray(v) && v.every((x) => typeof x === 'string' && x) : typeof v === 'string' && v !== '');
 
 export function loadConfig(root) {
@@ -20,6 +34,7 @@ export function loadConfig(root) {
   for (const [k, v] of Object.entries(raw)) {
     if (!(k in KEYS)) { warnings.push(`${CONFIG_FILE}: bilinmeyen anahtar "${k}" yok sayıldı (geçerli: ${Object.keys(KEYS).join(', ')})`); continue; }
     if (!typeOk(KEYS[k], v)) { warnings.push(`${CONFIG_FILE}: "${k}" ${KEYS[k] === 'string[]' ? 'metin dizisi' : 'boş olmayan metin'} olmalı; yok sayıldı`); continue; }
+    if (k === 'out' && !outInside(root, v)) { warnings.push(`${CONFIG_FILE}: "out" proje kökünün içinde göreli bir klasör olmalı; proje dışı için --out bayrağını kullanın. Yok sayıldı`); continue; }
     config[k] = v;
   }
   return { config, file, warnings };

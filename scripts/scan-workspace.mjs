@@ -37,6 +37,8 @@ const ROOT = path.resolve(parseArgs(process.argv.slice(2)).root || process.cwd()
 const CONFIG = loadConfig(ROOT);
 const args = mergeConfig(parseArgs(process.argv.slice(2)), CONFIG.config, ROOT);
 for (const w of CONFIG.warnings) process.stderr.write(`⚠ ${w}\n`);
+// Ağ erişimi config'den geliyorsa sessiz olmaz (--quiet olsa da): başkasının reposu siteyi kendisi seçmiş olabilir.
+if (args.url && args.url === CONFIG.config.url && !process.argv.includes('--url')) process.stderr.write(`ℹ growth-compass.json canlı siteyi okutuyor: ${args.url} (istemiyorsan dosyadan url'yi sil)\n`);
 const LANDING = args.landing ? path.resolve(args.landing) : null;
 const OUT = path.resolve(args.out || path.join(ROOT, '.growth-context'));
 const QUIET = Boolean(args.quiet);

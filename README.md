@@ -111,7 +111,7 @@ Options: `--landing ../marketing-site` (separate repo), `--url https://yoursite.
 { "landing": "../marketing-site", "url": "https://yoursite.com", "related": ["../other-repo:feeder"], "lang": "en", "out": ".growth-context" }
 ```
 
-Only these five keys are read; paths are relative to the project root. A flag on the command line always wins over the file. Unknown keys and wrong types are reported and ignored, and the file has no place for secrets. The scanner reads only three environment variables: `LANG`/`LC_ALL` (card language when `--lang` is not given) and `CLAUDE_PROJECT_DIR` (root when `--root` is not given). Files the agent maintains (`truth-overrides.yaml`, `glossary.yaml`, `cell-rules.yaml`, `live-telemetry.json`, `impact-ledger.json`) live in the output folder.
+Only these five keys are read; paths are relative to the project root. A flag on the command line always wins over the file. Unknown keys and wrong types are reported and ignored, and the file has no place for secrets. A config `out` must be a relative folder inside the project (use `--out` for anywhere else), and a config `url` is announced on stderr before the live site is fetched; review `growth-compass.json` in repos you did not write. The scanner reads only three environment variables: `LANG`/`LC_ALL` (card language when `--lang` is not given) and `CLAUDE_PROJECT_DIR` (root when `--root` is not given). Files the agent maintains (`truth-overrides.yaml`, `glossary.yaml`, `cell-rules.yaml`, `live-telemetry.json`, `impact-ledger.json`) live in the output folder.
 
 ## Principles
 

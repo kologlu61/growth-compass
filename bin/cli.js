@@ -17,7 +17,7 @@ const SCAN = path.join(PKG_ROOT, 'scripts', 'scan-workspace.mjs');
 const [cmd = 'help', ...rest] = process.argv.slice(2);
 
 // Bizim kancamız: komut cli.js'e 'brief --hook' ya da 'check --changed --hook' ile gider (yol klasör adından bağımsız).
-const isOurHook = (h) => /cli\.js"? (brief --hook|check --changed --hook)/.test(JSON.stringify(h).replace(/\\"/g, '"'));
+const isOurHook = (h) => /cli\.js["']? (brief --hook|check --changed --hook)/.test(JSON.stringify(h).replace(/\\"/g, '"'));
 const opt = (name, def) => { const i = rest.indexOf(`--${name}`); return i >= 0 && rest[i + 1] && !rest[i + 1].startsWith('--') ? rest[i + 1] : def; };
 const root = path.resolve(opt('root', process.env.CLAUDE_PROJECT_DIR || process.cwd()));
 // growth-compass.json (varsa) yalnız komut satırında verilmeyen değerleri doldurur.
@@ -126,7 +126,8 @@ switch (cmd) {
     // tarama çıktısı --out ile proje dışında tutulabilir. Projenin git'inde hiçbir şey değişmez.
     const localMode = rest.includes('--local');
     const local = '.claude/growth-compass';
-    const q = (x) => `"${x.replace(/"/g, '\\"')}"`;
+    // Tek tırnak: kabuk $(…), `…` ve $değişken genişletmesi yapmaz; içteki ' güvenle kaçırılır.
+    const q = (x) => `'${String(x).replace(/'/g, `'\\''`)}'`;
     const cliCmd = localMode ? `node ${q(path.join(PKG_ROOT, 'bin', 'cli.js'))}` : `node "$CLAUDE_PROJECT_DIR/${local}/bin/cli.js"`;
     const outArg = localMode ? ` --out ${q(out)}` : '';
     const hooks = {

@@ -13,10 +13,10 @@ test('config yoksa boş, uyarı yok', () => {
 });
 test('geçerli anahtarlar okunur, bilinmeyen ve yanlış türdeki uyarı verir', () => {
   const d = tmp();
-  fs.writeFileSync(path.join(d, 'growth-compass.json'), JSON.stringify({ landing: '../site', url: 'https://ornek.test', related: ['../tool:feeder'], lang: 'tr', out: '../gc-out', token: 'x', lang2: 1, related_bad: 3 }));
+  fs.writeFileSync(path.join(d, 'growth-compass.json'), JSON.stringify({ landing: '../site', url: 'https://ornek.test', related: ['../tool:feeder'], lang: 'tr', out: 'gc-out', token: 'x', lang2: 1, related_bad: 3 }));
   const r = loadConfig(d);
   assert.equal(r.file, path.join(d, 'growth-compass.json'));
-  assert.deepEqual(r.config, { landing: '../site', url: 'https://ornek.test', related: ['../tool:feeder'], lang: 'tr', out: '../gc-out' });
+  assert.deepEqual(r.config, { landing: '../site', url: 'https://ornek.test', related: ['../tool:feeder'], lang: 'tr', out: 'gc-out' });
   assert.ok(r.warnings.some((w) => w.includes('token')));
 });
 test('yanlış tür anahtarı atlar', () => {
@@ -65,4 +65,24 @@ test('proje içindeki özel çıktı klasörü sonraki taramada kaynak sayılmaz
   };
   const first = count();
   assert.equal(count(), first);
+});
+
+test('config out proje dışını gösteremez; uyarı ve varsayılan', () => {
+  const d = tmp();
+  fs.writeFileSync(path.join(d, 'growth-compass.json'), JSON.stringify({ out: '../dis-klasor' }));
+  const r = loadConfig(d);
+  assert.equal(r.config.out, undefined);
+  assert.ok(r.warnings.some((w) => /out/.test(w) && /proje kökü/.test(w)));
+  for (const bad of ['/tmp/x', '..', '.']) {
+    fs.writeFileSync(path.join(d, 'growth-compass.json'), JSON.stringify({ out: bad }));
+    assert.equal(loadConfig(d).config.out, undefined, bad);
+  }
+  fs.writeFileSync(path.join(d, 'growth-compass.json'), JSON.stringify({ out: 'gc/out' }));
+  assert.equal(loadConfig(d).config.out, 'gc/out');
+});
+test('config out sembolik bağla dışarı kaçamaz', () => {
+  const d = tmp(); const dis = tmp();
+  fs.symlinkSync(dis, path.join(d, 'kacis'));
+  fs.writeFileSync(path.join(d, 'growth-compass.json'), JSON.stringify({ out: 'kacis/x' }));
+  assert.equal(loadConfig(d).config.out, undefined);
 });

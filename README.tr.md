@@ -111,7 +111,7 @@ Seçenekler: `--landing ../marketing-site` (ayrı repodaki vitrin), `--url https
 { "landing": "../marketing-site", "url": "https://siten.com", "related": ["../diger-repo:feeder"], "lang": "tr", "out": ".growth-context" }
 ```
 
-Yalnız bu beş anahtar okunur; yollar proje köküne göredir. Komut satırında verilen değer her zaman dosyadakinden önce gelir. Bilinmeyen anahtar ve yanlış tür bildirilir ve yok sayılır; dosyada gizli değer için yer yoktur. Tarayıcı yalnız üç ortam değişkeni okur: `LANG`/`LC_ALL` (`--lang` yoksa kart dili) ve `CLAUDE_PROJECT_DIR` (`--root` yoksa kök). Ajanın tuttuğu dosyalar (`truth-overrides.yaml`, `glossary.yaml`, `cell-rules.yaml`, `live-telemetry.json`, `impact-ledger.json`) çıktı klasöründe durur.
+Yalnız bu beş anahtar okunur; yollar proje köküne göredir. Komut satırında verilen değer her zaman dosyadakinden önce gelir. Bilinmeyen anahtar ve yanlış tür bildirilir ve yok sayılır; dosyada gizli değer için yer yoktur. Config'deki `out` proje içinde göreli bir klasör olmalıdır (başka yer için `--out`); config'deki `url` canlı site okunmadan önce ekrana yazılır. Kendi yazmadığın repolarda `growth-compass.json` dosyasına bak. Tarayıcı yalnız üç ortam değişkeni okur: `LANG`/`LC_ALL` (`--lang` yoksa kart dili) ve `CLAUDE_PROJECT_DIR` (`--root` yoksa kök). Ajanın tuttuğu dosyalar (`truth-overrides.yaml`, `glossary.yaml`, `cell-rules.yaml`, `live-telemetry.json`, `impact-ledger.json`) çıktı klasöründe durur.
 
 ## İlkeler
 
