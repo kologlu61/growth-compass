@@ -472,10 +472,13 @@ function detectMarketingCopy(base, i18n, surfaces) {
       const s = m[1].trim(); if (!/[a-zA-ZçğıöşüÇĞİÖŞÜ]{3}/.test(s)) continue;
       const tags = CLAIM_PATTERNS.filter(([, re]) => re.test(s)).map(([tg]) => tg);
       hard.push({ file: `${f}:${lineOf(t, m.index)}`, text: s.slice(0, 200), tags });
+      if (tags.length) candidates.push({ source: 'hardcoded', file: `${f}:${lineOf(t, m.index)}`, text: s.slice(0, 240), tags });
     }
     for (const m of t.matchAll(/([₺$€]\s?\d[\d.,]*|\d[\d.,]*\s?(?:TL|USD|₺))/g)) candidates.push({ source: 'hardcoded', file: `${f}:${lineOf(t, m.index)}`, text: m[1], tags: ['money', 'static_price_candidate'] });
   }
-  return { claim_candidates: candidates, hardcoded_text_in_marketing_pages: hard.slice(0, 300), hardcoded_text_count: hard.length };
+  const skipped = [];
+  if (!surfaces.marketing.length && !candidates.length) skipped.push({ part: 'claims:storefront', reason: 'vitrin sayfası tanınmadı; sayfalara gömülü iddialar kontrol edilmedi (--landing ya da --url ile verilebilir)' });
+  return { claim_candidates: candidates, hardcoded_text_in_marketing_pages: hard.slice(0, 300), hardcoded_text_count: hard.length, coverage: { skipped } };
 }
 
 // ---------- 7. Yetenek bayrakları / kapılar ----------

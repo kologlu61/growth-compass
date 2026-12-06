@@ -46,3 +46,18 @@ test('Django şablonları yüzey sayılır: ana sayfa/fiyat vitrin, panel ve gir
   const all = Object.values(s).flatMap((x) => x.files || []);
   assert.ok(!all.includes('templates/emails/reminder.html') && !all.includes('templates/partials/nav.html'));
 });
+
+test('vitrin sayfasına gömülü mutlak iddialar iddia adayı olur; vitrin yoksa kapsam notu', () => {
+  const d = mk({
+    'package.json': JSON.stringify({ dependencies: { next: '15' } }),
+    'src/app/page.tsx': 'export default function P(){return <main><h1>%100 doğru özet, saniyeler içinde</h1><p>Verileriniz asla saklanmaz, hiçbir zaman.</p><p>Yapay zekâ hata yapmaz ve her zaman doğru.</p></main>}\n',
+  });
+  const mc = scanFull(d).map.workspace.marketing_copy;
+  const texts = mc.claim_candidates.filter((c) => c.source === 'hardcoded' && c.tags.includes('absolute')).map((c) => c.text);
+  assert.ok(texts.some((t) => /%100/.test(t)), JSON.stringify(texts));
+  assert.ok(texts.some((t) => /asla saklanmaz/.test(t)), JSON.stringify(texts));
+  assert.ok(texts.some((t) => /hata yapmaz/.test(t)), JSON.stringify(texts));
+  const e = mk({ 'package.json': JSON.stringify({ dependencies: { next: '15' } }), 'src/app/(app)/dashboard/page.tsx': 'export default function P(){return <main>x</main>}\n' });
+  const mc2 = scanFull(e).map.workspace.marketing_copy;
+  assert.ok(mc2.coverage.skipped.some((s) => s.part === 'claims:storefront'));
+});
