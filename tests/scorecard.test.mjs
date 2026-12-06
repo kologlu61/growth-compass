@@ -79,6 +79,13 @@ test('scorecardCounts: aile satırı yalnız aile varsa; boş girdi atmaz', () =
   assert.ok(/related repos/i.test(buildScorecard(fixture(), OPTS).svg));
 });
 
+test('registry_rows: gerçek biçim (row_ids sayı) ve dizi yedeği', () => {
+  const real = { workspace: { context: { claim_registries: [{ file: 'x.md', row_ids: 12 }, { file: 'y.md', row_ids: 3 }] } } };
+  assert.equal(scorecardCounts(real).claims.registry_rows, 15);
+  const mixed = { workspace: { context: { claim_registries: [{ row_ids: 4 }, { row_ids: ['a', 'b'] }, { row_ids: 'x' }] } } };
+  assert.equal(scorecardCounts(mixed).claims.registry_rows, 6);
+});
+
 test('SVG geçerli', () => {
   const { svg } = buildScorecard(fixture(), OPTS);
   assert.ok(svg.startsWith('<svg'));

@@ -84,7 +84,7 @@ export function scorecardCounts(codeMap) {
     },
     claims: {
       candidates: arr(obj(w.marketing_copy).claim_candidates).length + arr(obj(l.marketing_copy).claim_candidates).length,
-      registry_rows: arr(obj(w.context).claim_registries).reduce((n, r) => n + arr(obj(r).row_ids).length, 0),
+      registry_rows: arr(obj(w.context).claim_registries).reduce((n, r) => n + (Number.isFinite(obj(r).row_ids) ? obj(r).row_ids : arr(obj(r).row_ids).length), 0),
     },
     // İlişkili repo sayısı: related varsa onun, yoksa family listesinin uzunluğu.
     family: arr(cm.related).length || arr(cm.family).length,
