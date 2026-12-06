@@ -184,3 +184,21 @@ test('renk kontrastı >= 4.5 açık arka planda', async () => {
   for (const k of ['high', 'medium', 'low', 'text', 'muted']) assert.ok(ratio(COLORS[k], COLORS.bg) >= 4.5, k);
   for (const k of ['badgeLeft', 'badgeHigh', 'badgeMed', 'badgeOk']) assert.ok(ratio(COLORS[k], '#ffffff') >= 4.5, k);
 });
+
+test('içerik tohumu: sayım, skipped süzgeci, TR/EN satır ve sığma', () => {
+  const cm = fixture();
+  cm.workspace.content = { seeds: [{ id: 'x:1', title_hint: 'GIZLI-TOHUM-BASLIK' }, { id: 'x:2' }, { id: 'x:3' }] };
+  const base = scorecardCounts(fixture()).checks.skipped;
+  cm.workspace.panel_surfaces = { coverage: { skipped: [...(fixture().workspace.panel_surfaces?.coverage?.skipped || []), { part: 'content:shipped', reason: 'git geçmişi yok' }] } };
+  const c = scorecardCounts(cm);
+  assert.equal(c.content.seeds, 3);
+  assert.equal(scorecardCounts(fixture()).content.seeds, 0);
+  assert.equal(c.checks.skipped, scorecardCounts({ ...cm, workspace: { ...cm.workspace, panel_surfaces: fixture().workspace.panel_surfaces } }).checks.skipped);
+  assert.ok(base >= 0);
+  const tr = buildScorecard(cm, { lang: 'tr' }), en = buildScorecard(cm, { lang: 'en' });
+  assert.match(tr.svg, /İçerik tohumu/); assert.match(en.svg, /Content seeds/);
+  assert.match(tr.md, /İçerik tohumu/); assert.match(en.md, /Content seeds/);
+  assert.ok(!tr.svg.includes('GIZLI-TOHUM-BASLIK') && !tr.md.includes('GIZLI-TOHUM-BASLIK'));
+  const ys = [...en.svg.matchAll(/<text x="24" y="(\d+)" font-size="13"/g)].map((m) => Number(m[1]));
+  assert.ok(Math.max(...ys) < 240, String(ys));
+});

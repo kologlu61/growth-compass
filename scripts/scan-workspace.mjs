@@ -25,6 +25,7 @@ import { djangoRoutes, railsRoutes, sveltekitRoutes, nuxtRoutes } from './lib/ro
 import { extractRoles, detectModes, modeChecks, finalizeModeChecks } from './lib/modes.mjs';
 import { parseRelatedArg, collectFacts, analyzeFamily, familySignals } from './lib/family.mjs';
 import { analyzeSeo, seoSignals } from './lib/seo.mjs';
+import { parseGitLog, existingContent, contentSeeds } from './lib/content.mjs';
 import { resolveLang, badgeEmbedPath, buildScorecard } from './lib/scorecard.mjs';
 const PKG_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -685,7 +686,7 @@ function panelSignals(ps, add) {
   if (strong.length) add('term-drift', 1, `Vitrinin öne çıkardığı terimler panelde geçmiyor: ${strong.slice(0, 5).join(', ')} (eşanlam varsa .growth-context/glossary.yaml).`, `vitrin ilk terimler: ${ps.terms.storefront_top.slice(0, 5).map((x) => `${x.term}×${x.count}`).join(', ')}`);
   const t = ps.trust_entries;
   if (t && t.checked_files > 0 && !t.help && !t.support && !t.status && !t.security_2fa) add('panel-no-help', 1, 'Panel düzeninde/menüsünde yardım, destek, durum ya da 2FA girişi bulunamadı.', `${t.checked_files} düzen/menü dosyası tarandı`);
-  const gaps = ps.coverage.skipped.filter((s) => s.part !== 'all' && !/^(mode|seo):/.test(s.part));
+  const gaps = ps.coverage.skipped.filter((s) => s.part !== 'all' && !/^(mode|seo|content):/.test(s.part));
   if (gaps.length) add('panel-coverage-gap', 1, `Panel taramasında kontrol edilmeyen bölümler var (bu bölümler 0 değil, kontrol edilmedi: ajan elle doğrulasın): ${gaps.map((g) => `${g.part}: ${g.reason}`).join('; ')}.`, `yığın: ${ps.coverage.stack.join(', ')}`);
 }
 // Tür sinyalleri: önem 2 yalnız tür güveni yüksekse; orta güvende önem 1 ve metin "doğrula" ile biter.
@@ -879,6 +880,24 @@ if (landing) delete landing._mode_hints;
   });
   const sk = primary.panel_surfaces?.coverage?.skipped;
   if (sk) for (const e of primary.seo.coverage.skipped) if (!sk.some((x) => x.part === e.part && x.reason === e.reason)) sk.push({ part: e.part, reason: e.reason });
+}
+
+// ---------- İçerik tohumları (v0.5.1) ----------
+{
+  // Git yalnız tarama kökü git kökü ise okunur; GIT_* ortamı temizlenir.
+  const gitEnv = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')));
+  const gitOut = (a) => execFileSync('git', a, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], env: gitEnv, maxBuffer: 16 * 1024 * 1024 });
+  let commits = null;
+  try {
+    if (gitOut(['-C', ROOT, 'rev-parse', '--show-prefix']).trim() === '') {
+      commits = parseGitLog(gitOut(['-c', 'core.quotepath=false', '-C', ROOT, 'log', '--since=14.days', '--name-only', '--format=%x1e%h%x1f%s']));
+    }
+  } catch { commits = null; }
+  const sources = [{ files: primary._files, rd: (f) => read(ROOT, f), pre: '' }];
+  if (landing) sources.push({ files: landing._files, rd: (f) => read(LANDING, f), pre: 'landing:' });
+  primary.content = contentSeeds({ w: primary, gitCommits: commits, existing: existingContent(sources) });
+  const sk = primary.panel_surfaces?.coverage?.skipped;
+  if (sk) for (const e of primary.content.coverage.skipped) if (!sk.some((x) => x.part === e.part && x.reason === e.reason)) sk.push({ part: e.part, reason: e.reason });
 }
 
 // ---------- ürün ailesi ----------
@@ -1081,6 +1100,19 @@ function seoMd(seo) {
   for (const c of seo.checks) out.push(`- ${c.check}: ${c.status}${c.reason ? ` — ${c.reason}` : ''}`);
   return out.join('\n');
 }
+function contentMd(c) {
+  const out = ['## İçerik tohumları'];
+  const kinds = ['undersold', 'shipped', 'calculator', 'pseo_hub', 'stuck_screen'];
+  for (const k of kinds) {
+    const list = c.seeds.filter((s) => s.kind === k);
+    out.push(`- ${k}: ${list.length}`);
+    for (const s of list.slice(0, 3)) out.push(`  - \`${s.id}\` ${s.title_hint}${s.duplicate_of !== undefined ? ' (tekrar adayı)' : ''}`);
+  }
+  if (c.truncated) out.push(`- kesilen tohum: ${c.truncated}`);
+  out.push(`- Mevcut içerik: ${c.existing.count} başlık`);
+  for (const s of c.coverage.skipped) out.push(`- kapsam: ${s.part} — ${s.reason}`);
+  return out.join('\n');
+}
 function familyMd() {
   const out = ['## Ürün ailesi'];
   family.forEach((f, i) => {
@@ -1096,6 +1128,7 @@ safeWrite(OUT, 'code-map.summary.md', [
   '',
   summaryMd(primary, 'Çalışma alanı'),
   '\n' + seoMd(primary.seo),
+  '\n' + contentMd(primary.content),
   landing ? '\n' + summaryMd(landing, 'Ayrı vitrin') : '',
   family.length ? '\n' + familyMd() : '',
   liveSite ? `\n## Canlı vitrin: ${liveSite.start_url || args.url}\n${liveSite.error ? `- HATA: ${liveSite.error}` : `- ${liveSite.page_count} sayfa (sitemap: ${liveSite.sitemap_found ? 'var' : 'yok'})\n` + liveSite.pages.map((pg) => `- ${pg.url} — ${pg.status}${pg.title ? ` · "${pg.title}"` : ''}${pg.claim_candidates ? ` · iddia adayı ${pg.claim_candidates.length}` : ''}`).join('\n')}` : '',

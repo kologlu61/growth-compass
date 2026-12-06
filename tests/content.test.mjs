@@ -145,3 +145,13 @@ test('kanıt sayısı ve key sırası deterministik', () => {
   assert.deepEqual(r1, r2);
   assert.deepEqual(r1.seeds.map((s) => s.key), ['c', 'a', 'b']);
 });
+test('landing önekli docs/ kaynağı sayılmaz (önek yalnız gruplama anahtarı)', () => {
+  const docs = ['a', 'b', 'c', 'd', 'e'].map((n) => `docs/${n}.md`);
+  assert.equal(existingContent([{ files: docs, rd: () => '# T\n', pre: 'landing:' }]).count, 0);
+});
+test('license-guide.md gibi dosyalar sayılır, LICENSE.md dışlanır', () => {
+  const files = ['a', 'b', 'c', 'd', 'license-guide'].map((n) => `content/blog/${n}.md`);
+  assert.equal(existingContent([{ files, rd: () => '# T\n', pre: '' }]).count, 5);
+  const ex = existingContent([{ files: [...files.slice(0, 4), 'content/blog/LICENSE.md', 'content/blog/readme.md'], rd: () => '# T\n', pre: '' }]);
+  assert.equal(ex.count, 0);
+});

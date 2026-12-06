@@ -9,7 +9,7 @@ const MAX_TITLES = 200;
 const SHIPPED_SUBJECT = /^(feat(\([^)]*\))?!?:|(add|added|ekle|eklendi|yeni|new)\b)/i;
 const MD_FILE = /\.(md|mdx|mdoc)$/i;
 const CONTENT_DIR = /(^|\/)(content|posts|blog|docs|guides)(\/|$)/;
-const EXCLUDED_NAME = /(readme|changelog|license|contributing)/i;
+const EXCLUDED_NAME = /^(readme|changelog|license|contributing)(\.|$)/i;
 const KIND_ORDER = ['undersold', 'shipped', 'calculator', 'pseo_hub', 'stuck_screen'];
 const cut = (s) => String(s || '').slice(0, 120);
 const base = (f) => String(f).split('/').pop();
@@ -46,8 +46,8 @@ export function existingContent(sources) {
   const cand = [];
   for (const { files, rd, pre } of sources || []) {
     for (const f of files || []) {
+      if (!MD_FILE.test(f) || !isEvidencePath(f) || /^(docs|\.github)\//.test(f) || EXCLUDED_NAME.test(base(f))) continue;
       const p = `${pre || ''}${f}`;
-      if (!MD_FILE.test(p) || !isEvidencePath(p) || /^(docs|\.github)\//.test(p) || EXCLUDED_NAME.test(base(p))) continue;
       const dir = p.split('/').slice(0, -1).join('/');
       if (CONTENT_DIR.test(dir)) cand.push({ f, p, dir, rd });
     }

@@ -16,7 +16,7 @@ const DICT = {
   en: {
     title: 'growth-compass', signals: 'Signals', high: 'high', medium: 'medium', low: 'low',
     checks: 'Checks', done: 'done', skipped: 'skipped', pseo: 'pSEO', candidates: 'candidates',
-    published: 'published', jsonld: 'with JSON-LD', claims: 'Claim candidates', family: 'Related repos',
+    published: 'published', jsonld: 'with JSON-LD', claims: 'Claim candidates', content: 'Content seeds', family: 'Related repos',
     badgeHigh: 'high', badgeMed: 'med', noSignals: 'no signals', date: 'Date',
     mdTitle: 'growth-compass scorecard', mdMetric: 'Metric', mdValue: 'Count',
     surfaces: 'Surfaces', storefront: 'storefront', panel: 'panel', routes: 'routes', registry: 'registry rows',
@@ -26,7 +26,7 @@ const DICT = {
   tr: {
     title: 'growth-compass', signals: 'Sinyaller', high: 'yüksek', medium: 'orta', low: 'düşük',
     checks: 'Kontroller', done: 'yapılan', skipped: 'yapılamayan', pseo: 'pSEO', candidates: 'aday',
-    published: 'yayında', jsonld: 'JSON-LD\'li', claims: 'İddia adayları', family: 'İlişkili repolar',
+    published: 'yayında', jsonld: 'JSON-LD\'li', claims: 'İddia adayları', content: 'İçerik tohumu', family: 'İlişkili repolar',
     badgeHigh: 'yüksek', badgeMed: 'orta', noSignals: 'sinyal yok', date: 'Tarih',
     mdTitle: 'growth-compass skor kartı', mdMetric: 'Ölçüt', mdValue: 'Sayı',
     surfaces: 'Yüzeyler', storefront: 'vitrin', panel: 'panel', routes: 'rota', registry: 'kayıt satırı',
@@ -65,7 +65,7 @@ export function scorecardCounts(codeMap) {
   for (const f of arr(cm.family)) tally(obj(f).checks);
   tally(obj(w.seo).checks);
   for (const r of arr(obj(obj(w.panel_surfaces).coverage).skipped)) {
-    if (!/^(mode|family|seo):/.test(String(r?.part ?? ''))) skipped++;
+    if (!/^(mode|family|seo|content):/.test(String(r?.part ?? ''))) skipped++;
   }
   const routeN = (x) => arr(obj(x.routes).web).length + arr(obj(x.routes).api).length;
   const items = arr(obj(obj(w.seo).pseo).items);
@@ -86,6 +86,7 @@ export function scorecardCounts(codeMap) {
       candidates: arr(obj(w.marketing_copy).claim_candidates).length + arr(obj(l.marketing_copy).claim_candidates).length,
       registry_rows: arr(obj(w.context).claim_registries).reduce((n, r) => n + (Number.isFinite(obj(r).row_ids) ? obj(r).row_ids : arr(obj(r).row_ids).length), 0),
     },
+    content: { seeds: arr(obj(w.content).seeds).length },
     // İlişkili repo sayısı: related varsa onun, yoksa family listesinin uzunluğu.
     family: arr(cm.related).length || arr(cm.family).length,
   };
@@ -123,6 +124,7 @@ function renderSvg(c, t, date, version) {
   row(t.checks, `${c.checks.done} ${t.done} · ${c.checks.skipped} ${t.skipped}`, COLORS.text);
   row(t.pseo, `${c.pseo.candidates} ${t.candidates} · ${c.pseo.published} ${t.published} · ${c.pseo.with_jsonld} ${t.jsonld}`, COLORS.text);
   row(t.claims, String(c.claims.candidates), COLORS.text);
+  row(t.content, String(c.content.seeds), COLORS.text);
   if (c.family > 0) row(t.family, String(c.family), COLORS.text);
   let y = 78, body = '';
   for (const r of rows) {
@@ -159,6 +161,7 @@ function renderMd(c, t, opts) {
   r(`${t.pseo} (${t.jsonld})`, c.pseo.with_jsonld);
   r(`${t.claims}`, c.claims.candidates);
   r(`${t.claims} (${t.registry})`, c.claims.registry_rows);
+  r(t.content, c.content.seeds);
   if (c.family > 0) r(t.family, c.family);
   lines.push('', `![growth-compass](${opts.embedPath || './badge.svg'})`, '', t.note, '');
   return lines.join('\n');
