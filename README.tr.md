@@ -137,6 +137,7 @@ MIT
 - **Koddan gerçek, `dosya:satır` kanıtıyla.** "Bence" yok. Her bulgu bir dosyaya, bir satıra, bir tabloya bağlı. Vitrinin vaat ettiği ama kodun yapmadığı şey de, kodun yaptığı ama vitrinin hiç söylemediği şey de ortaya çıkar.
 - **Sessiz sıfır yok.** Tarayıcı bakamadığı yeri "sorun yok" diye geçmez. Okuyamadığı her şeyi açıkça `kontrol edilmedi` olarak yazar; doküman ya da mağaza bağlantısı gibi repo dışında yaşayabilen şeyler asla "yok" sayılmaz.
 - **Ürününü tanır.** API ürünü mü, mobil uygulama mı, pazaryeri mi, çok dilli mi? Türü koddan bulur ve her türün kendi sorusunu sorar: quickstart var mı, satıcı nasıl katılıyor, uygulamaya derin bağlantı var mı, hreflang var mı.
+- **Ürün aileni birlikte okur.** Araç ile platform, mobil uygulama ile web paneli gibi ayrı repolardaki ürünleri `--related` ile yan yana koyar: köprüyü, ikinci kayıt duvarını, ölçülmeyen devri ve terim kaymasını bulur. İlişki kanıtlanmadan "yok" demez.
 - **Paneline girer.** Giriş yaptıktan sonra ne oluyor? Sonraki adımı göstermeyen boş ekranlar, yükseltme yolu olmadan reddeden limitler, kayıttan hemen sonra gelen ödeme duvarı, vitrinle panelin farklı dil konuşması.
 - **Önce ölçüm.** Huninin en fazla 8 olayını, tetikleneceği dosyayla birlikte önerir. Ölçülmeyen bir şeyi büyütmeye çalışmazsın.
 - **Emeğin nereye gittiğini gösterir.** Son iki haftanın commit'lerini huniye yerleştirir: en zayıf halkada mı çalışıyorsun, yoksa zaten güçlü olanı mı parlatıyorsun?

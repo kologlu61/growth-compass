@@ -1,6 +1,6 @@
 # Ürün ailesi: ilişkili repolar arası akış
 
-Tarama `--related <klasör>[:rol]` (tekrar edilebilir, en çok 3; rol: `feeder`, `companion`, `admin`, `sdk`) ile verilen her repoyu tam tarar ve ana repoyla karşılaştırır. Çıktı `workspace.family[]`: `label` (`r1`…), `role`, `role_source` (`kullanıcı | tahmin | bilinmiyor`), `checks[]` (`check`, `status`, `evidence`, `reason?`, `detail?`) ve `coverage.skipped[]`. Durum: `var | yok | kontrol edilmedi`. Özetteki `## Ürün ailesi` bölümü aynı veridir. İlişkili reponun kendi sinyalleri ana sinyallere karışmaz; kanıt öneki ilişkili repoda `r1:`, `r2:`…, ana repoda `p:`.
+Tarama `--related <klasör>[:rol]` (tekrar edilebilir, en çok 3; rol: `feeder`, `companion`, `admin`, `sdk`) ile verilen her repoyu tam tarar ve ana repoyla karşılaştırır. Çıktı `code-map.json` → `family[]` (ilişkili repoların kendi taramaları `related[]`): `label` (`r1`…), `role`, `role_source` (`kullanıcı | tahmin | bilinmiyor`), `checks[]` (`check`, `status`, `evidence`, `reason?`, `detail?`) ve `coverage.skipped[]`. Durum: `var | yok | kontrol edilmedi`. Özetteki `## Ürün ailesi` bölümü aynı veridir. İlişkili reponun kendi sinyalleri ana sinyallere karışmaz; kanıt öneki ilişkili repoda `r1:`, `r2:`…, ana repoda `p:`.
 
 **Genel kurallar**
 - `bridge` (iki repo arasındaki çağrı bağı) `var` değilse `panel_hops` dışındaki tüm kontroller `kontrol edilmedi` olur: ilişkisi kanıtlanmamış iki repo için boşluk iddiası kurulmaz. `bridge` hiçbir zaman `yok` olmaz; bağlantı yapılandırmada ya da çalışma zamanında olabilir.
