@@ -68,8 +68,10 @@ const TEXT_EXT = new Set([
 ]);
 const MAX_BYTES = 512 * 1024;
 
+// İç içe git deposu (ajan worktree'si, alt modül, gömülü repo) ayrı bir projedir: taranmaz, yolu raporlanır.
+const NESTED_REPOS = new Map();
 function walk(base) {
-  const files = [];
+  const files = []; const nested = [];
   // Çıktı klasörü taranan kökün içindeyse (--out ya da growth-compass.json) kaynak sayılmaz.
   const outRel = path.relative(base, OUT).split(path.sep).join('/');
   const skipOut = outRel && !outRel.startsWith('..') && !path.isAbsolute(outRel) ? outRel : null;
@@ -82,12 +84,14 @@ function walk(base) {
       const r = rel ? `${rel}/${e.name}` : e.name;
       if (e.isDirectory()) {
         if (IGNORE_DIRS.has(e.name) || IGNORE_DIRS.has(r) || r === skipOut) continue;
+        if (fs.existsSync(path.join(base, r, '.git'))) { nested.push(r); continue; }
         stack.push(r);
       } else if (e.isFile()) {
         files.push(r);
       }
     }
   }
+  NESTED_REPOS.set(base, nested.sort());
   return files.sort();
 }
 
@@ -281,13 +285,31 @@ function laravelAuthGroups(t) {
   return out;
 }
 const escRe = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+// Dosya adı dizini: büyük repolarda (on binlerce dosya × binlerce rota) her rota için listeyi baştan taramamak için.
+// Sonuç eski doğrusal aramayla aynıdır: aynı adlı dosyalardan listede ilk geçen döner.
+const FILE_INDEX = new WeakMap();
+function byBaseName(files, name) {
+  let ix = FILE_INDEX.get(files);
+  if (!ix) {
+    ix = new Map();
+    for (const f of files) { const b = f.slice(f.lastIndexOf('/') + 1); const l = ix.get(b); if (l) l.push(f); else ix.set(b, [f]); }
+    FILE_INDEX.set(files, ix);
+  }
+  return ix.get(name) || [];
+}
+function firstInOrder(files, cands) {
+  if (cands.length < 2) return cands[0];
+  const set = new Set(cands);
+  return files.find((f) => set.has(f));
+}
 function pageFromName(files, name) {
   const re = new RegExp(`(^|/)[Pp]ages/${escRe(name)}\\.(tsx|jsx|vue|svelte)$`);
-  return files.find((f) => re.test(f));
+  const last = String(name).split('/').pop();
+  return firstInOrder(files, ['tsx', 'jsx', 'vue', 'svelte'].flatMap((x) => byBaseName(files, `${last}.${x}`)).filter((f) => re.test(f)));
 }
 function bladeView(files, dotted) {
   const want = `resources/views/${dotted.replace(/\./g, '/')}.blade.php`;
-  return files.find((f) => f === want || f.endsWith('/' + want));
+  return byBaseName(files, want.slice(want.lastIndexOf('/') + 1)).find((f) => f === want || f.endsWith('/' + want));
 }
 function renderTarget(files, text) {
   let m = text.match(/(?:inertia|Inertia::render)\(\s*['"]([^'"]+)['"]/);
@@ -302,7 +324,7 @@ function laravelPage(base, files, stmt) {
   if (direct) return direct;
   if ((m = stmt.match(/Route::view\(\s*['"][^'"]*['"]\s*,\s*['"]([\w.-]+)['"]/))) return bladeView(files, m[1]);
   if ((m = stmt.match(/\[\s*\\?([\w\\]+)::class\s*,\s*['"](\w+)['"]\s*\]/))) {
-    const cls = m[1].split('\\').pop(); const file = files.find((f) => f.endsWith(`/${cls}.php`));
+    const cls = m[1].split('\\').pop(); const file = byBaseName(files, `${cls}.php`).find((f) => f.includes('/'));
     const src = file ? read(base, file) || '' : '';
     const at = src.search(new RegExp(`function\\s+${m[2]}\\s*\\(`));
     if (at >= 0) { const rest = src.slice(at + 8); const body = rest.slice(0, (rest.search(/\bfunction\s+\w+\s*\(/) + 1 || rest.length + 1) - 1); return renderTarget(files, body); }
@@ -829,7 +851,7 @@ function scan(base, role, opts = {}) {
   const texts = collectTexts({ i18nRaw: i18n._raw, marketingFiles: surfaces.marketing, panelFiles: panelSurfaces ? panelSurfaces.pages.map((p) => p.file) : [], rd: rdB, stack });
   delete i18n._raw;
   return {
-    role, root: base, file_count: files.length, scan_ms: Date.now() - t0,
+    role, root: base, file_count: files.length, nested_repos_skipped: NESTED_REPOS.get(base) || [], scan_ms: Date.now() - t0,
     stack, lifecycle, topology: { monorepo: files.some((f) => /^(apps|packages)\/[^/]+\/package\.json$/.test(f)) || Boolean(readJson(base, 'package.json')?.workspaces), separate_landing: Boolean(LANDING) },
     domains, surfaces: Object.fromEntries(Object.entries(surfaces).map(([k, v]) => [k, { count: v.length, files: v }])),
     routes: { count: routes.length, web: routes.filter((r) => r.kind === 'web'), api: routes.filter((r) => r.kind === 'api') },
@@ -989,6 +1011,7 @@ function summaryMd(w, title) {
   const L = (s = '') => out.push(s);
   L(`## ${title}: \`${w.root}\``);
   L(`- Dosya: ${w.file_count} · tarama: ${w.scan_ms} ms`);
+  if (w.nested_repos_skipped?.length) L(`- **Atlanan iç içe git deposu (${w.nested_repos_skipped.length}):** ${w.nested_repos_skipped.slice(0, 5).map((x) => `\`${x}\``).join(', ')}${w.nested_repos_skipped.length > 5 ? ' …' : ''} (ayrı proje sayılır; gerekiyorsa --related ile ver)`);
   L(`- **Evre (tahmin):** ${w.lifecycle.phase} · **yaşam döngüsü (tahmin, teyit edilecek):** ${w.lifecycle.lifecycle_guess}`);
   L(`- Git: ${w.lifecycle.git.commits} commit (${w.lifecycle.git.first_commit} → ${w.lifecycle.git.last_commit}), son 14 günde ${w.lifecycle.git.commits_last_14d}; etiketler: ${w.lifecycle.git.tags.join(', ') || 'yok'}; üretim sinyalleri: ${w.lifecycle.production_signals.join(', ') || 'yok'}`);
   L(`- **Stack:** ${[...w.stack.languages].join(', ')} · ${[...w.stack.frameworks, ...w.stack.frontend].join(', ')} · DB: ${w.stack.database.join(', ') || '-'} · ödeme: ${w.stack.payments.join(', ') || '-'} · analitik: ${w.stack.analytics.join(', ') || '-'} · altyapı: ${w.stack.infra.join(', ') || '-'} · test: ${w.stack.testing.join(', ') || '-'}`);
