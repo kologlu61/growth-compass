@@ -117,6 +117,37 @@ function fromString(s, { interp = true } = {}) {
   return { base: null, host: null, path: normPath(s) };
 }
 
+// "/a/" + x + "/b" birleştirmesini argüman sonuna dek yürür (iç içe, dize farkındalıklı).
+// { text, end, partial } | null (literalin ardından '+' yoksa). Literaller aynen eklenir, literal olmayan işlenen bir ':p' segmentidir.
+function walkConcat(t, lit) {
+  let i = lit.end; while (/[ \t]/.test(t[i] || '')) i++;
+  if (t[i] !== '+') return null;
+  const ops = []; let cur = ''; let depth = 0; let q = null; const limit = Math.min(t.length, lit.end + 400);
+  let k = i + 1; let closed = false;
+  for (; k < limit; k++) {
+    const c = t[k];
+    if (q) { cur += c; if (c === '\\') cur += t[++k] || ''; else if (c === q) q = null; continue; }
+    if (/['"`]/.test(c)) { q = c; cur += c; continue; }
+    if ('([{'.includes(c)) { depth++; cur += c; continue; }
+    if (depth === 0 && (c === ',' || c === ')' || c === ']' || c === '}' || c === ';' || c === '\n')) { closed = true; break; }
+    if (')]}'.includes(c)) { depth--; cur += c; continue; }
+    if (c === '+' && depth === 0) { ops.push(cur.trim()); cur = ''; continue; }
+    cur += c;
+  }
+  if (cur.trim()) ops.push(cur.trim());
+  const end = k;
+  if (!closed && k >= limit && k < t.length) return { text: lit.s, end, partial: true };
+  let acc = lit.s; let partial = false; let prevDyn = false;
+  for (const op of ops) {
+    if (acc.includes('?')) break;
+    const l = op.match(/^(['"`])((?:[^\\]|\\.)*?)\1$/);
+    if (l) { if (prevDyn && !/^[/?]/.test(l[2]) && l[2] !== '') { partial = true; break; } acc += l[2]; prevDyn = false; continue; }
+    if (!op || prevDyn || !/\/$/.test(acc)) { partial = true; break; }
+    acc += ':p'; prevDyn = true;
+  }
+  return { text: acc.split('?')[0], end, partial };
+}
+
 // Çağrı argümanı: literal, 'IDENT + "/x"', env('X') . '/x', Go Sprintf("%s/x", base)
 function parseArg(t, i, lang) {
   let j = i; while (/\s/.test(t[j] || '')) j++;
@@ -126,6 +157,11 @@ function parseArg(t, i, lang) {
   if (lit) {
     const interp = lang !== 'js' || lit.quote === '`';
     const r = fromString(lit.s, { interp });
+    const cat = walkConcat(t, lit);
+    if (cat) {
+      const w = cat.partial ? r : fromString(cat.text, { interp });
+      return { raw: t.slice(j, cat.end), ...w, ...(cat.partial ? { partial: true } : {}) };
+    }
     return { raw: t.slice(j, lit.end), ...r };
   }
   const concat = t.slice(j, j + 240).match(/^((?:(?:env|config|getenv|os\.getenv|os\.Getenv)\(\s*['"][^'"]+['"][^)]*\))|[$\w.]+)\s*[+.]\s*(['"`])([^'"`\n]*)\2/);
@@ -180,7 +216,7 @@ function scanBases(F, f, t, lang, line) {
 function pushCall(F, f, line, idx, method, a, boundName, interpCtx) {
   if (!a) return;
   const base = a.base || boundName || null;
-  F.calls.push({ method: method.toUpperCase(), raw: a.raw, path: a.path, base, host: a.host, file: f, line: line(idx), ...interpCtx });
+  F.calls.push({ method: method.toUpperCase(), raw: a.raw, path: a.path, base, host: a.host, file: f, line: line(idx), ...(a.partial ? { partial: true } : {}), ...interpCtx });
 }
 const bodyMethod = (t, i) => (t.slice(i, i + 300).match(/\bmethod\s*[:=]\s*['"](\w+)['"]/i) || [])[1] || 'GET';
 
@@ -190,7 +226,7 @@ function scanCandidates(F, f, t, line, lang, skip) {
   for (const m of t.matchAll(re)) {
     if (skip.has(m[1]) || (lang === 'dart' && /dio/i.test(m[1]))) continue;
     const a = parseArg(t, m.index + m[0].length, lang);
-    if (a) F.cands.push({ method: (m[2] === 'request' ? bodyMethod(t, m.index) : m[2]).toUpperCase(), raw: a.raw, path: a.path, base: m[1], host: a.host, file: f, line: line(m.index) });
+    if (a) F.cands.push({ method: (m[2] === 'request' ? bodyMethod(t, m.index) : m[2]).toUpperCase(), raw: a.raw, path: a.path, base: m[1], host: a.host, file: f, line: line(m.index), ...(a.partial ? { partial: true } : {}) });
   }
 }
 
@@ -263,7 +299,7 @@ function scanWrappers(F, f, t, line) {
     if (!a) continue;
     const args = callArgs(t, m.index + m[0].length);
     const method = (args.match(/\bmethod\s*:\s*['"](\w+)['"]/) || [])[1] || 'GET';
-    F._w.cands.push({ name: m[1], method: method.toUpperCase(), raw: a.raw, path: a.path, host: a.host, file: f, line: line(m.index) });
+    F._w.cands.push({ name: m[1], method: method.toUpperCase(), raw: a.raw, path: a.path, host: a.host, file: f, line: line(m.index), ...(a.partial ? { partial: true } : {}) });
   }
 }
 
@@ -288,7 +324,7 @@ function scanCallsDart(F, f, t, line, bound) {
   for (const m of t.matchAll(/\b(\w*[dD]io\w*)\.(get|post|put|patch|delete|request)(?:<[^>]*>)?\(\s*/g)) {
     const a = parseArg(t, m.index + m[0].length, 'dart');
     if (bound.has(m[1])) pushCall(F, f, line, m.index, m[2], a, m[1]);
-    else if (a) F.cands.push({ method: m[2].toUpperCase(), raw: a.raw, path: a.path, base: m[1], host: a.host, file: f, line: line(m.index), fallback: true });
+    else if (a) F.cands.push({ method: m[2].toUpperCase(), raw: a.raw, path: a.path, base: m[1], host: a.host, file: f, line: line(m.index), fallback: true, ...(a.partial ? { partial: true } : {}) });
   }
   for (const m of t.matchAll(/\bUri\.parse\(\s*/g)) if (!seen.has(m.index + m[0].length)) pushCall(F, f, line, m.index, 'ANY', parseArg(t, m.index + m[0].length, 'dart'), null);
 }
@@ -551,7 +587,7 @@ function matchCalls(calls, facts, host, targetRoutes, own) {
     const m = matchRoute(c.path, cand.basePath, targetRoutes, !!c.base);
     const eff = cand.basePath ? joinPath(cand.basePath, c.path) : c.path;
     if (m) matched.push({ method: c.method, path: c.path, full: eff, route: routePath(m.route), prefix: m.prefix, file: c.file, line: c.line, hostBound: cand.hostBound || (!!host && baseInfo(c, facts).host === host), base: c.base, host: c.host });
-    else rest.push({ method: c.method, path: c.path, file: c.file, line: c.line, base: c.base, host: c.host });
+    else if (!c.partial) rest.push({ method: c.method, path: c.path, file: c.file, line: c.line, base: c.base, host: c.host });
   }
   return { matched, rest };
 }
