@@ -224,7 +224,9 @@ Her tohum şu alanları taşır: `{ id, kind, key, title_hint, audience_hint: nu
 
 ### 7. Fixture'lar ve testler
 
-**`content-saas` fixture'ı:**
+**Fixture (plan kararı, yapanın seçimi):** yeni `content-saas` fixture'ı yerine mevcut `laravel-mini`, `panel-mini`, `seo-next` ve `seo-none` kullanılabilir; mevcut içerik testi geçici kopyaya yazılan Markdown dosyalarıyla yapılır. Aşağıdaki durumların hepsi kapsanmalıdır.
+
+**Kapsanacak durumlar:**
 - iddia kaydı: en az 5 satır, biri izinli olup vitrinde geçmiyor;
 - plan tablosu migration'ında iki limit sütunu;
 - panel sayfasında eylemsiz boş durum;
