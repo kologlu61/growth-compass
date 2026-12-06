@@ -869,3 +869,53 @@ test('perf: yalnız ilgili dosyalar okunur, uzun satır doğrusal taranır', () 
   const big = collectFacts(['x.js'], () => `fetch('/a');${'a'.repeat(6000)}`);
   assert.deepEqual(big.calls, []);
 });
+
+test('r2-1: test/benchmark/fixture dosyalarındaki çağrı ve tabanlar toplanmaz', () => {
+  const f = facts({
+    'src/x.test.ts': "fetch('https://a.x.dev/v1/one');",
+    'benchmarks/a/smoke-test.mjs': "fetch('https://a.x.dev/v1/two');",
+    'src/__mocks__/m.ts': "fetch('/three'); const BASE_URL = 'https://t.x.dev';",
+    'e2e/a.ts': "fetch('/four')", 'src/a.stories.tsx': "fetch('/five')", 'tools/smoke_test.js': "fetch('/six')",
+    'src/real.ts': "fetch('https://a.x.dev/v1/real');",
+  });
+  assert.deepEqual(f.calls.map((c) => c.path), ['/v1/real']);
+  assert.equal(f.bases.some((b) => b.name === 'BASE_URL'), false);
+});
+
+test('r2-2: tümü :p olan rota eşleşmez; tümü :p olan çağrı aday değildir', () => {
+  const p = mem({ 'server.js': 'x' }, [{ method: 'GET', path: '/{slug}', file: 's.js' }, { method: 'GET', path: '/{a}/{b}', file: 's.js' }, { method: 'GET', path: '/api/v1/me', file: 's.js' }]);
+  const r = mem({ 'src/a.ts': "const api = axios.create({ baseURL: 'https://x.dev/api/v1' });\nfetch('https://x.dev/get-session');\nfetch('https://x.dev/saglik');\napi.get('/me');\nfetch(`https://x.dev/${a}/${b}`);" });
+  const b = bridgeCheck(p.c, p.f, r.c, r.f, 'x.dev');
+  assert.deepEqual(b.detail.matched.map((m) => m.path), ['/me']);
+  assert.equal(b.detail.matched[0].route, '/api/v1/me');
+  assert.ok(!b.detail.unmatched.some((u) => u.path === '/:p/:p'));
+});
+
+test('r2-3: yerel istek sarmalayıcıları', () => {
+  const f = facts({
+    'src/client/client.ts': [
+      "function apiRoot(b: string) { return b + '/api/v1'; }",
+      'async function request<T>(path: string, schema: unknown, status: number, opts?: any) {',
+      '  const root = apiRoot(process.env.APP_BASE);',
+      '  const res = await fetch(`${root}${path}`, opts);',
+      '  return res;',
+      '}',
+      "function other(name: string) { return name + '/x'; }",
+      "export const me = () => request('/me', null, 200);",
+      "export const create = () => request<Site>('/sites/create', null, 201, { method: 'POST' });",
+      "export const dev = () => request(\"/auth/device\", null, 200, { method: 'POST', body: '' });",
+      "other('/not-a-call');",
+    ].join('\n'),
+    'src/features/b.ts': "request('/team', null, 200);",
+  });
+  const by = (p) => f.calls.find((c) => c.path === p);
+  assert.ok(by('/me').base && by('/sites/create').base && by('/auth/device').base);
+  assert.deepEqual([by('/me').method, by('/sites/create').method, by('/auth/device').method], ['GET', 'POST', 'POST']);
+  assert.equal(by('/me').base, by('/team').base);
+  assert.equal(by('/not-a-call'), undefined);
+});
+
+test('r2-3: fetch içermeyen yerel işlev sarmalayıcı değildir', () => {
+  const f = facts({ 'src/a.ts': "function request(path) { return path + '/x'; }\nrequest('/y');" });
+  assert.deepEqual(f.calls, []);
+});

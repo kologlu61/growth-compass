@@ -64,6 +64,7 @@ const langOf = (f) => Object.keys(CODE_EXT).find((k) => CODE_EXT[k].test(f)) || 
 const ENV_FILE = /(^|\/)\.env[\w.-]*$/;
 const MANIFEST = /(^|\/)(package\.json|pubspec\.yaml|Gemfile|go\.mod|composer\.json|requirements[\w.-]*\.txt|Podfile|build\.gradle(\.kts)?|pyproject\.toml)$/;
 const COMPILED = /\.min\.|\.bundle\.js$|(^|\/)public\/(build|assets|js)\//;
+const TEST_CODE = /(^|\/)(?:tests?|__tests__|spec|e2e|benchmarks?|fixtures?|mocks?|__mocks__|stories)\/|\.(?:test|spec|stories|bench)\.[a-z]+$|(^|\/)smoke[-_]test/i;
 const LONG_LINE_LEN = 5000;
 // Doğrusal tarama: 5000 karakterden uzun satır var mı (erken çıkış).
 const hasLongLine = (t) => {
@@ -136,7 +137,7 @@ function parseArg(t, i, lang) {
   return null;
 }
 
-function newFacts() { return { cands: [], calls: [], bases: [], analytics: null, errorCodes: [], opens: [], authDeps: [], ownRoutes: [], skipped: [] }; }
+function newFacts() { return { _w: { defs: new Map(), cands: [] }, cands: [], calls: [], bases: [], analytics: null, errorCodes: [], opens: [], authDeps: [], ownRoutes: [], skipped: [] }; }
 
 function addBase(F, b) { F.bases.push({ name: b.name, value: b.value ?? null, host: null, path: null, kind: b.kind, ref: b.ref ?? null, file: b.file, line: b.line }); }
 
@@ -190,6 +191,60 @@ function scanCandidates(F, f, t, line, lang, skip) {
     if (skip.has(m[1]) || (lang === 'dart' && /dio/i.test(m[1]))) continue;
     const a = parseArg(t, m.index + m[0].length, lang);
     if (a) F.cands.push({ method: (m[2] === 'request' ? bodyMethod(t, m.index) : m[2]).toUpperCase(), raw: a.raw, path: a.path, base: m[1], host: a.host, file: f, line: line(m.index) });
+  }
+}
+
+// Yerel istek sarmalayıcıları: ilk parametresi yol olan ve gövdesinde `${taban}${yol}` ile fetch/axios çağıran işlev.
+// Nesne yöntemi olarak bildirilen sarmalayıcılar (apiClient = { request(path) {} }) kapsam dışı: atlanır.
+const WRAP_PARAM = 'path|url|endpoint|route|p|uri|pathname';
+const WRAP_DEF = [
+  new RegExp(String.raw`\bfunction\s+([A-Za-z_$][\w$]*)\s*(?:<[^(]*>)?\(\s*(${WRAP_PARAM})\b`, 'g'),
+  new RegExp(String.raw`\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*(?::[^=]+?)?=\s*(?:async\s+)?(?:function\s*[\w$]*\s*)?\(\s*(${WRAP_PARAM})\b`, 'g'),
+];
+function bodyOf(t, from) {
+  const arrow = t.indexOf('=>', from); const brace = t.indexOf('{', from);
+  const inline = arrow !== -1 && arrow - from < 300 && !/^\s*\{/.test(t.slice(arrow + 2, arrow + 40)) && (brace === -1 || brace > arrow);
+  const win = t.slice(from, from + 4000).split('\n').slice(0, inline ? 5 : 60).join('\n');
+  if (inline) return win;
+  const o = win.indexOf('{'); if (o === -1) return win;
+  let d = 0;
+  for (let i = o; i < win.length; i++) { if (win[i] === '{') d++; else if (win[i] === '}' && --d === 0) return win.slice(o, i + 1); }
+  return win;
+}
+function wrapperBase(t, body, param) {
+  const q = param.replace(/[$]/g, '\\$');
+  const tpl = body.match(new RegExp(String.raw`(?:fetch|axios|[\w$]+\.request)\(\s*\x60\$\{([^}]+)\}\/?\$\{${q}\}`));
+  const cat = tpl ? null : body.match(new RegExp(String.raw`(?:fetch|axios|[\w$]+\.request)\(\s*([\w$.]+(?:\([^)]*\))?)\s*\+\s*${q}\b`));
+  const expr = ((tpl || cat) || [])[1];
+  if (!expr) return null;
+  const call = expr.match(/^([\w$.]+)\(/);
+  if (call) return lastSeg(call[1]);
+  const id = lastSeg(expr);
+  const decl = t.match(new RegExp(String.raw`\b(?:const|let|var)\s+${id.replace(/[$]/g, '\\$')}\s*=\s*(?:await\s+)?([A-Za-z_$][\w$.]*)\(`));
+  return decl ? lastSeg(decl[1]) : id;
+}
+// Çağrının kendi parantezi içindeki metin (en çok 400 karakter).
+function callArgs(t, from) {
+  let d = 1;
+  for (let i = from; i < Math.min(t.length, from + 400); i++) { if (t[i] === '(') d++; else if (t[i] === ')' && --d === 0) return t.slice(from, i); }
+  return t.slice(from, from + 400);
+}
+function scanWrappers(F, f, t, line) {
+  for (const re of WRAP_DEF) {
+    for (const m of t.matchAll(re)) {
+      if (F._w.defs.has(m[1])) continue;
+      const base = wrapperBase(t, bodyOf(t, m.index + m[0].length), m[2]);
+      if (!base) continue;
+      F._w.defs.set(m[1], base);
+      if (!F.bases.some((b) => b.name === base)) F.bases.push({ name: base, value: null, host: null, path: null, kind: 'client', ref: null, file: f, line: line(m.index) });
+    }
+  }
+  for (const m of t.matchAll(/(?<![.\w$])([A-Za-z_$][\w$]*)(?:<[^()]*>)?\(\s*(?=['"\x60]\/)/g)) {
+    const a = parseArg(t, m.index + m[0].length, 'js');
+    if (!a) continue;
+    const args = callArgs(t, m.index + m[0].length);
+    const method = (args.match(/\bmethod\s*:\s*['"](\w+)['"]/) || [])[1] || 'GET';
+    F._w.cands.push({ name: m[1], method: method.toUpperCase(), raw: a.raw, path: a.path, host: a.host, file: f, line: line(m.index) });
   }
 }
 
@@ -346,7 +401,7 @@ export function collectFacts(files = [], rd = () => null, { routes = [] } = {}) 
   for (const f of files) {
     if (!relevantPath(f) || !isEvidencePath(f) || COMPILED.test(f)) continue;
     const t = rd(f);
-    if (ENV_FILE.test(f)) { if (typeof t === 'string') scanBases(F, f, t, null, mkLine(t)); continue; }
+    if (ENV_FILE.test(f)) { if (typeof t === 'string' && !TEST_CODE.test(f)) scanBases(F, f, t, null, mkLine(t)); continue; }
     if (typeof t !== 'string') { if (isCodePath(f)) unreadable.push(f); continue; }
     if (hasLongLine(t)) continue;
     const line = mkLine(t);
@@ -359,12 +414,14 @@ export function collectFacts(files = [], rd = () => null, { routes = [] } = {}) 
       continue;
     }
     if (!COVERED_BY_EVENTS.test(f)) uncovered.add(lang);
-    scanBases(F, f, t, lang, line);
-    const bound = new Set(F.bases.filter((b) => b.file === f && b.kind !== 'env').map((b) => b.name));
-    if (lang === 'js') scanCallsJs(F, f, t, line, bound);
-    else if (lang === 'dart') scanCallsDart(F, f, t, line, bound);
-    else scanCallsOther(F, f, t, line, lang, bound);
-    if (lang === 'js' || lang === 'dart' || lang === 'rb') scanCandidates(F, f, t, line, lang, new Set([...bound, 'axios', 'ky', 'got', 'http', 'https']));
+    if (!TEST_CODE.test(f)) {
+      scanBases(F, f, t, lang, line);
+      const bound = new Set(F.bases.filter((b) => b.file === f && b.kind !== 'env').map((b) => b.name));
+      if (lang === 'js') { scanCallsJs(F, f, t, line, bound); scanWrappers(F, f, t, line); }
+      else if (lang === 'dart') scanCallsDart(F, f, t, line, bound);
+      else scanCallsOther(F, f, t, line, lang, bound);
+      if (lang === 'js' || lang === 'dart' || lang === 'rb') scanCandidates(F, f, t, line, lang, new Set([...bound, 'axios', 'ky', 'got', 'http', 'https']));
+    }
     scanOpens(F, f, t, line);
     if (!/(^|\/)(tests?|__tests__)\/|\.(test|spec)\.[a-z]+$/.test(f)) { scanErrorCodes(F, f, t, line); scanAnalyticsCode(A, f, t, line); scanErrorExtras(F, f, t, line); }
   }
@@ -378,6 +435,8 @@ export function collectFacts(files = [], rd = () => null, { routes = [] } = {}) 
     else if (fallback) F.calls.push({ ...c, base: null });
   }
   delete F.cands;
+  for (const c of F._w.cands) { const base = F._w.defs.get(c.name); if (base) { const { name, ...rest } = c; F.calls.push({ ...rest, base }); } }
+  delete F._w;
   resolveBases(F);
   F.ownRoutes = routes.slice();
   for (const l of unsupported.keys()) F.skipped.push({ part: 'family:bridge', reason: `bu dil için istemci deseni yok (${l})` });
@@ -401,16 +460,19 @@ function segEq(a, b) {
   const x = a.split('/'); const y = b.split('/');
   return x.length === y.length && x.every((s, i) => s === y[i] || s === ':p' || y[i] === ':p');
 }
+const allParam = (p) => p !== '/' && p.split('/').slice(1).every((x) => x === ':p');
 const joinPath = (a, b) => normPath(`${a === '/' ? '' : a}/${b}`);
 
 // Aday yol (taban yolu ile birleşik ya da değil) ana rotalarla eşleşir mi? { route, prefix } | null
 function matchRoute(callPath, basePath, routes) {
+  if (allParam(callPath)) return null;
   const bp = basePath && basePath !== '/' ? basePath : null;
   const cands = [{ p: callPath, joined: false }];
   if (bp) cands.unshift({ p: joinPath(bp, callPath), joined: true });
   for (const { p, joined } of cands) {
     for (const r of routes) {
       const rp = routePath(r);
+      if (allParam(rp)) continue;
       if (segEq(p, rp)) return { route: r, prefix: joined ? bp : null };
       if (rp === '/') continue;
       const ps = p.split('/').slice(1); const rs = rp.split('/').slice(1);
@@ -436,6 +498,7 @@ const ownMatch = (path, own) => own.some((r) => routePath(r) === path);
 
 // Köprü adayı mı? (aday, tabana ait yol)
 function candidate(call, facts, host, own) {
+  if (allParam(call.path)) return null;
   const { names, path: basePath, host: ch } = baseInfo(call, facts);
   const third = names.some((n) => THIRD_PARTY_BASE.test(n));
   const anyHost = host === undefined;                                            // ters yön: hedef host bilinmiyor
