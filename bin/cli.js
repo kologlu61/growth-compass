@@ -31,6 +31,7 @@ function runScan(extra = []) {
 function passThrough() {
   const a = [];
   for (const k of ['landing', 'url', 'lang']) { const v = opt(k); if (v) a.push(`--${k}`, v); }
+  if (rest.includes('--quiet')) a.push('--quiet');
   // --related tekrar edilebilir: her biri ayrı geçer.
   rest.forEach((x, i) => { if (x === '--related' && rest[i + 1] && !rest[i + 1].startsWith('--')) a.push('--related', rest[i + 1]); });
   return a;
@@ -40,6 +41,7 @@ switch (cmd) {
   case 'scan':
   case 'init': {
     runScan();
+    if (rest.includes('--quiet')) break;
     console.log(`\nSonraki adım: ajanınızda "growth-compass" skill'ini çalıştırın (ör. Claude Code: "growth compass ile projeyi analiz et").`);
     if (cmd === 'init') console.log(`Skill kurulu değilse: npx growth-compass install-skills --target claude|cursor|agents`);
     break;
