@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { isEvidencePath, normName } from './modes.mjs';
+import { isEvidencePath, normName, SDK_MANIFEST } from './modes.mjs';
+import { nounCandidates, stem } from './terms.mjs';
 import { NOT_LIMIT, ROUTE_ADAPTED } from './panel.mjs';
 
 // Ürün ailesi (v0.4.2): ilişkili repo argümanı + repo başına tek geçişte olgu toplama.
@@ -778,4 +779,162 @@ export function paywallCheck(ctxs, facts, bridge, { label = 'r1' } = {}) {
   if (h402.length) return unchecked('paywall_path', 'genel 402 işleme var', { evidence: h402.slice(0, 3).map((e) => evAt(label, e)), detail });
   if (unread.length || (facts.related?.skipped || []).some((s) => /okunamadı/.test(s.reason))) return unchecked('paywall_path', 'ilişkili repoda okunamayan kaynak dosya var', { detail });
   return { check: 'paywall_path', status: 'yok', evidence: [...pcodes.values()].slice(0, 3).map((e) => evAt(pLabel, e)), detail };
+}
+
+// ---------- 6. terminology, panel_hops, rol tahmini, analyzeFamily, sinyaller (Task 4) ----------
+const NO_VERSION_SEG = /^(?:v\d+|api|:p)$/;
+const lc = (x) => String(x || '').toLowerCase();
+
+// Köprü kaynak adları: eşleşen ana rota yollarının anlamlı segmentleri (tekil, küçük harf, ≥4 harf).
+function bridgeResources(bridge) {
+  const out = new Set();
+  for (const m of bridge?.detail?.matched || []) {
+    for (const seg of normPath(m.route || m.path || '').split('/').filter((s) => s && !NO_VERSION_SEG.test(s))) {
+      for (const w of seg.split(/[_-]+/).filter(Boolean)) {
+        const n = normName(w);
+        if (/^[a-z\u00c0-\u024f]{4,}$/i.test(n)) out.add(n);
+      }
+    }
+  }
+  return [...out];
+}
+
+const termMap = (items) => {
+  const by = {};
+  for (const t of nounCandidates(items, 1e6)) (by[t.lang] ??= new Map()).set(t.term, t.count);
+  return by;
+};
+const synonymsOf = (term, lang, glossary) => {
+  const out = [];
+  for (const [a, b] of glossary || []) {
+    const sa = lc(a).split(/\s+/).map((w) => stem(w, lang)); const sb = lc(b).split(/\s+/).map((w) => stem(w, lang));
+    if (sa.includes(term)) out.push(...sb);
+    if (sb.includes(term)) out.push(...sa);
+  }
+  return out;
+};
+
+export function terminologyCheck({ primaryTexts = [], relatedTexts = [], bridge, glossary = [] } = {}) {
+  if (bridge?.status !== 'var') return unchecked('terminology', NO_BRIDGE_REASON);
+  const P = termMap(primaryTexts); const R = termMap(relatedTexts);
+  const shared = Object.keys(P).filter((l) => R[l]);
+  if (!shared.length) return unchecked('terminology', 'iki arayüzün ortak dili yok');
+  const strong = (m) => new Set([...m].filter(([, c]) => c >= 2).map(([t]) => t));
+  let lang = null; let enough = false;
+  for (const l of shared) {
+    const a = strong(P[l]); const b = strong(R[l]);
+    if (a.size >= 10 && b.size >= 10) {
+      enough = true;
+      if ([...a].filter((t) => b.has(t)).length >= 3) { lang = l; break; }
+    }
+  }
+  if (!lang) return unchecked('terminology', enough ? 'iki arayüzün ortak adı (≥3) yok; ilgisiz sözlükler' : 'arayüz metni az (her tarafta sayısı ≥2 olan ≥10 ad gerekir)');
+  const resources = bridgeResources(bridge).map((r) => stem(r, lang));
+  const used = resources.filter((r) => P[lang].has(r));
+  if (!used.length) return unchecked('terminology', 'köprü kaynak adları ana arayüzde geçmiyor');
+  const relTop = [...R[lang]].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 5).map(([t]) => t);
+  const drift = used.filter((r) => !R[lang].has(r) && !synonymsOf(r, lang, glossary).some((s) => R[lang].has(s)))
+    .map((r) => ({ resource: r, primary_term: r, related_top: relTop }));
+  if (drift.length) return { check: 'terminology', status: 'yok', evidence: [], detail: { lang, drift } };
+  return { check: 'terminology', status: 'var', evidence: [], detail: { lang, resources: used } };
+}
+
+export function panelHopsCheck(relatedFacts, host, { label = 'r1' } = {}) {
+  if (!host) return unchecked('panel_hops', 'ana host bilinmiyor');
+  const hits = (relatedFacts?.opens || []).filter((o) => lc(o.host) === lc(host));
+  if (!hits.length) return unchecked('panel_hops', 'ilişkili repoda ana host\'a giden dış bağlantı yok');
+  const targets = uniq(hits.map((o) => normPath(o.path || '/') || '/')).slice(0, 15);
+  return { check: 'panel_hops', status: 'var', evidence: uniq(hits.map((o) => ev(label, o))).slice(0, 10), detail: { targets } };
+}
+
+// ---------- rol tahmini ----------
+const ADMIN_PATH = /^\/(?:admin|internal|backoffice|staff)(?:\/|$)/i;
+const flatRoutes = (r) => (Array.isArray(r) ? r : Object.values(r || {}).filter(Array.isArray).flat());
+
+// Not: `relatedWs._files` ve `opts.rd` dosya kaynaklı olgular içindir (tarayıcı analyzeFamily sonrasına kadar tutar).
+export function suggestRole(relatedWs, relatedFacts, { bridge, bridgeWrites, rd = () => null } = {}) {
+  const ws = relatedWs || {};
+  const files = ws._files || [];
+  if ((ws.product_modes?.modes || []).some((m) => m.mode === 'mobile')) return 'companion';
+  const desktop = (ws.stack?.frameworks || []).some((f) => /^(?:electron|tauri)$/i.test(f)) || files.some((f) => /(^|\/)src-tauri\/tauri\.conf\.json$/.test(f));
+  const ownPanel = (ws.panel_surfaces?.pages?.length || 0) > 0 || (ws.surfaces?.panel?.count || 0) > 0;
+  if ((desktop || ownPanel) && bridgeWrites) return 'feeder';
+  const routes = flatRoutes(ws.routes);
+  if (routes.length && routes.filter((r) => ADMIN_PATH.test(String(r.path || ''))).length / routes.length > 0.6) return 'admin';
+  if (bridge?.status === 'var') {
+    let pkg = null;
+    if (files.includes('package.json')) { try { pkg = JSON.parse(rd('package.json')); } catch { pkg = null; } }
+    const sdk = (pkg && (pkg.bin || (!pkg.private && pkg.exports))) || files.some((f) => SDK_MANIFEST.test(f) && isEvidencePath(f));
+    if (sdk) return 'sdk';
+  }
+  return null;
+}
+
+// ---------- analyzeFamily ----------
+const WRITE_BRIDGE = /^(?:POST|PUT|PATCH)$/i;
+export function analyzeFamily({ index = 1, primary, related, url = null, glossary = [] } = {}) {
+  const label = `r${index}`;
+  const ctxs = { primary: primary.ctx, related: related.ctx };
+  const facts = { primary: primary.facts, related: related.facts };
+  const host = primaryHost({ url, primary: primary.ctx, relatedFacts: related.facts });
+  const bridge = bridgeCheck(primary.ctx, primary.facts, related.ctx, related.facts, host, { label });
+  const writes = (bridge.detail?.matched || []).some((m) => WRITE_BRIDGE.test(m.method));
+  let role = related.role || null; let role_source = related.role ? (related.role_source || 'kullanıcı') : null;
+  if (!role) {
+    role = suggestRole(related.ws, related.facts, { bridge, bridgeWrites: writes, rd: related.ctx?.rd });
+    role_source = role ? 'tahmin' : 'bilinmiyor';
+  }
+  const checks = [
+    bridge,
+    contractCheck(primary.ctx, related.ctx, { label }),
+    identityCheck(ctxs, facts, bridge, { label }),
+    trackingCheck(ctxs, facts, bridge, { label }),
+    paywallCheck(ctxs, facts, bridge, { label }),
+    terminologyCheck({ primaryTexts: primary.texts, relatedTexts: related.texts, bridge, glossary }),
+    panelHopsCheck(related.facts, host, { label }),
+  ];
+  const seen = new Set(); const skipped = [];
+  const push = (part, reason) => { const k = `${part}|${reason}`; if (!seen.has(k)) { seen.add(k); skipped.push({ part, reason }); } };
+  for (const c of checks) if (c.status === 'kontrol edilmedi') push(`family:${c.check}`, c.reason || 'kanıt yok');
+  for (const s of related.facts?.skipped || []) push(s.part, s.reason);
+  return { label, role, role_source, checks, coverage: { skipped } };
+}
+
+// ---------- sinyaller ----------
+const SIGNALS = [
+  { id: 'family-route-missing', check: 'bridge', when: (c) => c.status === 'var' && (c.detail?.unmatched || []).length > 0,
+    sev: (c) => (c.detail?.adapter_complete ? 2 : 1),
+    text: (l) => `${l}: ilişkili ürün ana ürünün sunucusunda karşılığı olmayan rotalara çağrı yapıyor (kırık çağrı ya da eksik rota)` },
+  { id: 'family-contract-drift', check: 'contract', when: (c) => c.status === 'yok', sev: (c) => ((c.detail?.only_related || []).length ? 2 : 1),
+    text: (l) => `${l}: iki üründeki API sözleşmesi birbirinden ayrılmış` },
+  { id: 'family-second-signup', check: 'identity', when: (c) => c.status === 'yok', sev: (c, f) => (['feeder', 'companion'].includes(f.role) ? 2 : 1),
+    text: (l) => `${l}: ilişkili ürün ayrı hesap açtırıyor; kullanıcı ikinci kez kayıt olmak zorunda` },
+  { id: 'family-handoff-untracked', check: 'handoff_tracking', when: (c) => c.status === 'yok', sev: () => 2,
+    text: (l, note) => `${l}: ürünler arası devir ölçülmüyor${note ? ' (ana üründe de ' + note + ' sinyali var)' : ''}` },
+  { id: 'family-paywall-unhandled', check: 'paywall_path', when: (c) => c.status === 'yok', sev: () => 1,
+    text: (l) => `${l}: ana ürünün ödeme/limit hata kodlarını ilişkili ürün hiç ele almıyor; duvar yanlış üründe çarpıyor olabilir` },
+  { id: 'family-term-drift', check: 'terminology', when: (c) => c.status === 'yok', sev: () => 1,
+    text: (l) => `${l}: iki ürün aynı kaynağa farklı ad veriyor` },
+];
+
+export function familySignals(family, add, { primarySignals = [] } = {}) {
+  const hasNoConv = (primarySignals || []).some((s) => (typeof s === 'string' ? s : s?.id) === 'no-conversion-events');
+  for (const def of SIGNALS) {
+    const hits = [];
+    for (const f of family || []) {
+      const c = (f.checks || []).find((x) => x.check === def.check);
+      if (!c || !def.when(c)) continue;
+      let sev = def.sev(c, f); let verify = false;
+      if (sev === 2 && f.role_source !== 'kullanıcı') { sev = 1; verify = true; }
+      hits.push({ f, c, sev, verify });
+    }
+    if (!hits.length) continue;
+    const max = Math.max(...hits.map((h) => h.sev));
+    const verify = hits.some((h) => h.sev === max && h.verify);
+    const labels = hits.map((h) => h.f.label).join(', ');
+    let text = def.text(labels, hasNoConv ? 'no-conversion-events' : null);
+    if (verify) text += '; doğrula';
+    const evidence = uniq(hits.flatMap((h) => h.c.evidence || [])).slice(0, 10).join(', ') || hits.map((h) => `${h.f.label}: ${h.c.check}`).join(', ');
+    add(def.id, max, text, evidence);
+  }
 }
