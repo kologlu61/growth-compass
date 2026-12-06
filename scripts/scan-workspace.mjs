@@ -143,10 +143,11 @@ function detectStack(base, files) {
     for (const [d, [k, v]] of Object.entries(cMap)) if (c[d]) add(k, v);
     for (const d of Object.keys(c)) if (/iyzico|iyzipay/i.test(d)) add('payments', 'iyzico');
   }
-  for (const f of files.filter((x) => /(^|\/)(requirements[^/]*\.txt|pyproject\.toml)$/.test(x))) {
+  for (const f of files.filter((x) => /(^|\/)(requirements[^/]*\.txt|requirements\/[^/]+\.txt|pyproject\.toml)$/.test(x))) {
     add('languages', 'python');
     const t = (read(base, f) || '').toLowerCase();
-    for (const [n, v] of [['django', 'Django'], ['fastapi', 'FastAPI'], ['flask', 'Flask'], ['stripe', 'Stripe']]) if (t.includes(n)) add(n === 'stripe' ? 'payments' : 'frameworks', v);
+    for (const [n, v] of [['django', 'Django'], ['fastapi', 'FastAPI'], ['flask', 'Flask'], ['wagtail', 'Wagtail'], ['stripe', 'Stripe']]) if (t.includes(n)) add(n === 'stripe' ? 'payments' : 'frameworks', v);
+    if (t.includes('wagtail')) add('frameworks', 'Django'); // Wagtail, Django üzerinde çalışır
   }
   if (files.includes('go.mod')) add('languages', 'go');
   if (files.includes('Gemfile')) { add('languages', 'ruby'); if (/rails/.test(read(base, 'Gemfile') || '')) add('frameworks', 'Rails'); }

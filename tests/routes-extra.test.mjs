@@ -84,3 +84,19 @@ test('astro dosya rotaları, uç nokta, _ öneki, pSEO kanıtı', async () => {
   assert.equal(blog.collection, 'src/content/blog');
   assert.ok(blog.sources.includes('route') && blog.sources.includes('collection'));
 });
+
+test('python bağımlılıkları requirements/ alt klasöründe; wagtail Django getirir', async () => {
+  const fs = await import('node:fs'); const path = await import('node:path');
+  const { scanDir, copyFixture } = await import('./helpers.mjs');
+  const dir = copyFixture('django-mini');
+  fs.mkdirSync(path.join(dir, 'requirements'));
+  fs.renameSync(path.join(dir, 'requirements.txt'), path.join(dir, 'requirements', 'base.txt'));
+  fs.writeFileSync(path.join(dir, 'requirements.txt'), '-r requirements/base.txt\n');
+  const w = scanDir(dir);
+  assert.ok(w.stack.frameworks.includes('Django'));
+  assert.ok(w.routes.web.length > 0);
+  const d2 = copyFixture('api-only');
+  fs.writeFileSync(path.join(d2, 'requirements.txt'), 'wagtail==6.0\n');
+  const w2 = scanDir(d2);
+  assert.ok(w2.stack.frameworks.includes('Wagtail') && w2.stack.frameworks.includes('Django'));
+});
