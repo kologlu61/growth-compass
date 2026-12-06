@@ -13,6 +13,7 @@ import { ensureSafeDir, safeWrite } from './lib/safe-fs.mjs';
 import { readOverrides } from './lib/overrides.mjs';
 import { scanLiveSite } from './lib/live-site.mjs';
 import { recommendTools } from './lib/stack-tools.mjs';
+import { unauthApiRoutes } from './lib/api-auth.mjs';
 import { detectGates } from './lib/gates.mjs';
 import { parseRegistry, registryCoverage, parseLedger } from './lib/registry.mjs';
 import { effortMap, readCellRules } from './lib/effort.mjs';
@@ -794,6 +795,7 @@ function quickSignals(w, family = []) {
     const text = funnelCode && mg.length ? `Toplu huni ölçümü kodda var ama kapalı (${mg.map((g) => `${g.key}: ${g.waits_for}`).join(', ')}); olay gönderimi de yok.` : hasTrace ? 'Kodda ürün içi dönüşüm olayı yok; aktivasyon/gelir DURUMU tutuluyor ama toplu huni metriği yok.' : 'Kodda ürün içi dönüşüm olayı yok: kayıt → ilk değer → ödeme hunisi ölçülemiyor.';
     add('no-conversion-events', 3, text, `analitik: ${w.stack.analytics.join(', ') || 'yok'}${mg.length ? `; ölçüm kapısı: ${mg.map((g) => `${g.key} (${g.file})`).join(', ')}; huni kodu: ${tr.funnel_or_metrics.slice(0, 3).join(', ')}` : ''}${hasTrace ? `; durum izi: ${[...(tr.activation || []), ...(tr.revenue || [])].slice(0, 3).join(', ')}` : ''}${missing.length ? `; eksik huni olayları: ${missing.join(', ')}` : ''}`);
   }
+  if (w.api_auth?.items?.length) add('api-route-no-auth', 2, `${w.api_auth.items.length} API rotasında oturum/anahtar kontrolü görülmüyor ve kullanıcı kimliği istekten alınıyor; başkasının hesabına yazma ya da kredi harcama riski. Çatı düzeyinde koruma varsa doğrula.`, w.api_auth.items.slice(0, 3).map((x) => x.file).join(', '));
   if (Object.values(w.surfaces).every((x) => !x.count) && !w.topology.separate_landing) add('no-surfaces', 2, 'Hiç sayfa dosyası tanınmadı; vitrin, panel ve iddia kontrolleri yapılmadı (sessiz sıfır). Sayfa dizini alışılmışın dışındaysa bildirin; vitrin ayrı repo ise --landing, canlı site ise --url verin.', `taranan dosya: ${w.file_count}`);
   if (w.surfaces.panel.count > 0 && w.surfaces.marketing.count === 0 && !w.topology.separate_landing) add('no-storefront', 3, 'Panel var, vitrin bulunamadı (ayrı repo ise --landing, canlı site ise --url verin).', `panel sayfası: ${w.surfaces.panel.count}`);
   const unenforced = (w.pricing.limit_enforcement || []).filter((c) => c.code_refs === 0);
@@ -899,6 +901,7 @@ function scan(base, role, opts = {}) {
     stack, lifecycle, topology: { monorepo: files.some((f) => /^(apps|packages)\/[^/]+\/package\.json$/.test(f)) || Boolean(readJson(base, 'package.json')?.workspaces), separate_landing: Boolean(LANDING) },
     domains, surfaces: Object.fromEntries(Object.entries(surfaces).map(([k, v]) => [k, { count: v.length, files: v }])),
     routes: { count: routes.length, web: routes.filter((r) => r.kind === 'web'), api: routes.filter((r) => r.kind === 'api') },
+    api_auth: unauthApiRoutes({ routes, rd: (f) => read(base, f), files }),
     schema: { table_count: schema.length, tables: schema },
     i18n, marketing_copy: copy, flags: { count: flags.length, items: flags }, pricing,
     analytics_events: { count: events.length, items: events.slice(0, 200) }, context,
@@ -1066,6 +1069,7 @@ function summaryMd(w, title) {
   L(`- **i18n:** ${w.i18n.languages.join(', ') || 'yok'} · eşlik sorunu olan ad alanı: ${w.i18n.parity_issues.map((p) => `${p.namespace}(${p.counts.join('/')})`).join(', ') || 'yok'}`);
   L(`- **Vitrin iddia adayı:** ${w.marketing_copy.claim_candidates.length} (etiket dağılımı: ${Object.entries(w.marketing_copy.claim_candidates.flatMap((c) => c.tags).reduce((a, t) => ((a[t] = (a[t] || 0) + 1), a), {})).map(([k, v]) => `${k} ${v}`).join(', ') || '-'}) · vitrin sayfasına gömülü metin: ${w.marketing_copy.hardcoded_text_count}`);
   L(`- **Bayrak/kapı:** ${w.flags.count} · **analitik/dönüşüm olayı:** ${w.analytics_events.count}${w.analytics_events.count === 0 ? ' ⚠ kodda ürün içi dönüşüm olayı bulunamadı' : ''}`);
+  if (w.api_auth) { if (w.api_auth.items.length) L(`- **Oturumsuz API rotası adayı:** ${w.api_auth.items.map((x) => `\`${x.path}\``).join(', ')}`); for (const k of w.api_auth.coverage.skipped) L(`  - kapsam: ${k.part} — ${k.reason}`); }
   L(`- **Fiyat/plan:** tablolar ${w.pricing.plan_tables.join(', ') || 'yok'} · config ${w.pricing.plan_config_files.join(', ') || 'yok'}`);
   for (const k of w.pricing.coverage?.skipped || []) L(`  - kapsam: ${k.part} — ${k.reason}`);
   L(`- **Mevcut büyüme bağlamı:** ${w.context.context_docs.join(', ') || 'yok'} · pazarlama dokümanı ${w.context.marketing_docs.length}`);
