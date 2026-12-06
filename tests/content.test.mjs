@@ -155,3 +155,9 @@ test('license-guide.md gibi dosyalar sayılır, LICENSE.md dışlanır', () => {
   const ex = existingContent([{ files: [...files.slice(0, 4), 'content/blog/LICENSE.md', 'content/blog/readme.md'], rd: () => '# T\n', pre: '' }]);
   assert.equal(ex.count, 0);
 });
+
+test('landing önekli kökteki content klasörü sayılır', () => {
+  const files = ['content/a.md', 'content/b.md', 'content/c.md', 'content/d.md', 'content/e.md'];
+  const ex = existingContent([{ files, rd: () => '# Başlık', pre: 'landing:' }]);
+  assert.equal(ex.count, 5);
+});

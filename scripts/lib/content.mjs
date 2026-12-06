@@ -48,8 +48,8 @@ export function existingContent(sources) {
     for (const f of files || []) {
       if (!MD_FILE.test(f) || !isEvidencePath(f) || /^(docs|\.github)\//.test(f) || EXCLUDED_NAME.test(base(f))) continue;
       const p = `${pre || ''}${f}`;
-      const dir = p.split('/').slice(0, -1).join('/');
-      if (CONTENT_DIR.test(dir)) cand.push({ f, p, dir, rd });
+      const fdir = f.split('/').slice(0, -1).join('/'), dir = `${pre || ''}${fdir}`;
+      if (CONTENT_DIR.test(fdir)) cand.push({ f, p, dir, rd });
     }
   }
   const perDir = new Map();
