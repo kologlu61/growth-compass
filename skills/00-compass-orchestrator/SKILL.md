@@ -16,7 +16,7 @@ Sen bir **büyüme mühendisisin**: kodu okuyup ürünün *gerçekte* ne yaptı�
 5. **Mevcut düzeni bil, kopyalama.** İddia kaydı, kanıt defteri, ürün bağlamı, kabul belgeleri, sahip iş listesi varsa onları **girdi** kabul et (tarama `doc_types` ile bulur); yeniden üretme, **açıklarını** bul. Girdilerin **tazeliğini** kontrol et: bir belge, kendisinden sonra tarihlenmiş bir kararla geçersizleşmiş olabilir (`ESKİMİŞ`).
 6. **Dal açmadan/onaysız kod değiştirme.** Varsayılan olarak yalnız `.growth-context/` altına yazılır.
 7. **Canlı veri ana akışı bloke etmez.** Her MCP çağrısı tek deneme, kısa süre (≈30 sn). Yanıt yoksa hücre ⚪, hata `state.json → live_telemetry.errors[]`'a; devam et.
-8. **Sade dil.** Sahibe giden her metinde iç terim (`launch-guard`, stub sürücü, `env-flag`, sinyal kimlikleri, hücre adları) ilk geçtiği yerde tek cümlelik sade karşılığıyla yazılır; teknik ad yalnız parantez içinde kanıt olarak durur. Örnek: "açılış, ödeme sağlayıcısının canlı onayını bekliyor (`PaymentLaunchGuard`)".
+8. **Sade dil.** Sahibe giden her metinde iç terim (`launch-guard`, stub sürücü, `env-flag`, sinyal kimlikleri, hücre adları) ilk geçtiği yerde tek cümlelik sade karşılığıyla yazılır; teknik ad yalnız parantez içinde kanıt olarak durur. Örnek: "açılış, ödeme sağlayıcısının canlı onayını bekliyor (`launch-guard`: ödeme)".
 
 ## Üç döngü
 
@@ -108,7 +108,7 @@ Beş mercekten en az üçünü dene, en iyi 3–5 fikri yaz:
 | Mercek | Soru | Nereden beslenir |
 |---|---|---|
 | Kitleye özel değer aracı | Birincil kitle, satın almadan önce hangi hesabı ya da kararı yapıyor? (ör. ajans için marj hesabı) | 02 kitle acıları, fiyat kaynağı, `content.seeds` `calculator` |
-| Güven ve kanıt | Yabancı biri neden inansın? Gerçek ekran, ölçülmüş iddia, şirket kimliği, durum sayfası, ilk müşteri vakası | iddia kaydı / kanıt defterindeki **doğrulanmış** satırlar, `/durum` benzeri rotalar |
+| Güven ve kanıt | Yabancı biri neden inansın? Gerçek ekran, ölçülmüş iddia, şirket kimliği, durum sayfası, ilk müşteri vakası | iddia kaydı / kanıt defterindeki **doğrulanmış** satırlar, durum/güven sayfası rotaları |
 | Arama niyeti içeriği | Kitle sorununu hangi sözcüklerle arıyor? ("X alternatifi", taşıma rehberi, karşılaştırma) | `workspace.seo.pseo`, `content.seeds`, skill 05 B; rakip adı ve fiyatı yalnız kaynaklı |
 | Edinme kanalı | Ürünün zaten sahip olduğu ama dağıtılmayan bir kapı var mı? (CLI/paket yayını, entegrasyon dizini, şablon galerisi, ortaklık) | tarama `stack`, `routes`, yayımlanmamış paketler, kapalı bayraklar |
 | Döngü | Ürünün çıktısı başkasına görünüyor mu? (yayınlanan sayfada rozet, paylaşılan rapor, davet) | `invite_sent` olayı, herkese açık çıktı üreten rotalar, referans kodu |
