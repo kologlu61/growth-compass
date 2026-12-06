@@ -638,3 +638,7 @@ test('yakalayıcı * segmenti ayrıntı sayfası sayılır (Astro)', () => {
   assert.deepEqual(c.sources, ['route', 'collection']);
   assert.equal(c.public, 'kanıtlı'); assert.equal(c.published, true);
 });
+test('_ ile başlayan klasör koleksiyon değildir', () => {
+  const r = run(memCtx({ ...mdN('content/posts/_drafts', 5) }, [pageRoute('/', 'app/page.tsx')], NEXT));
+  assert.equal(r.items.length, 0);
+});

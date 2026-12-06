@@ -146,7 +146,7 @@ export function pseoCandidates({ ctx, landingCtx = null, classifySurface, liveSi
     }
     for (const [dir, n] of dirs) {
       // Repo kökündeki docs/ ve .github/ sayılmaz; yol content|posts|blog|docs|guides|data içermeli.
-      if (n < 5 || !dir || !COLLECTION_DIR.test(dir) || /^(docs|\.github)(\/|$)/.test(dir)) continue;
+      if (n < 5 || !dir || dir.split('/').some((x) => x.startsWith('_')) || !COLLECTION_DIR.test(dir) || /^(docs|\.github)(\/|$)/.test(dir)) continue;
       const base = dir.replace(/^.*\//, '');
       collections.push({ entity: entityName(base), path: dir, name: base, count: n, src });
     }
